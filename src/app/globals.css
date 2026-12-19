@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+:root {
+  --night: #07090f;
+  --ink: #10131c;
+  --chalk: #f3efe4;
+  --kit: #ff4a1c;
+  --turf: #2fa35b;
+  --gold: #e9b44c;
+  --navy: #141b2b;
+}
+
+@theme inline {
+  --color-night: var(--night);
+  --color-ink: var(--ink);
+  --color-chalk: var(--chalk);
+  --color-kit: var(--kit);
+  --color-turf: var(--turf);
+  --color-gold: var(--gold);
+  --color-navy: var(--navy);
+  --font-display: var(--font-anton);
+  --font-sans: var(--font-barlow);
+  --font-mono: var(--font-jetbrains);
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--night);
+  color: var(--chalk);
+}
+
+::selection {
+  background: var(--kit);
+  color: var(--chalk);
+}
+
+@keyframes bounce-ball {
+  0%,
+  100% {
+    transform: translateY(0) scale(1.1, 0.9);
+  }
+  50% {
+    transform: translateY(-28px) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
