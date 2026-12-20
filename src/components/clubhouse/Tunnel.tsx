@@ -178,7 +178,7 @@ function TunnelModel({ floorLight }: { floorLight: Texture }) {
     if (mesh.name === "Floor") return new MeshBasicMaterial({ map: floorLight });
     // mirror-polished gold reflects the dark room and reads as black; satin reads as gold
     if (mat.name === "PortalGold") return new MeshStandardMaterial({ color: mat.color, metalness: 1, roughness: 0.34, envMapIntensity: 2 });
-  });
+  }, { merge: true });
   return <primitive object={object} />;
 }
 preloadModel("tunnel.glb");

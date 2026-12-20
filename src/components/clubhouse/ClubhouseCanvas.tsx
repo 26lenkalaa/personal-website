@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { BallLoader } from "@/components/SoccerBall";
+import { setSoftwareRenderer } from "@/lib/renderTier";
 import { markRoomReady, useRoomReady } from "@/lib/roomReady";
 import { usePath } from "@/lib/usePath";
 import { Component, useEffect, useState, type ReactNode } from "react";
@@ -11,13 +12,30 @@ import { Component, useEffect, useState, type ReactNode } from "react";
 // The loader overlay below covers the wait, so the dynamic import shows nothing itself.
 const Scene = dynamic(() => import("./Scene"), { ssr: false, loading: () => null });
 
-function hasWebGL() {
+/** "none" if the browser can't draw 3D; "software" if it draws it without a GPU. */
+function webGLSupport(): "none" | "software" | "gpu" {
   try {
-    const c = document.createElement("canvas");
-    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+    const gl = document.createElement("canvas").getContext("webgl2") ?? document.createElement("canvas").getContext("webgl");
+    if (!gl) return "none";
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    const renderer = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    gl.getExtension("WEBGL_lose_context")?.loseContext(); // free the probe's context
+    return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(renderer) ? "software" : "gpu";
   } catch {
-    return false;
+    return "none";
   }
+}
+
+/**
+ * The room's textures letter in Archivo and Inter (and its labels use the
+ * marker face). Only the fonts the first screen needs are preloaded, so load
+ * these explicitly before drawing; a font that fails to load just falls back.
+ */
+function loadRoomFonts() {
+  const root = getComputedStyle(document.documentElement);
+  const face = (v: string) => root.getPropertyValue(v).trim();
+  const wanted = [`800 64px ${face("--font-archivo")}`, `500 64px ${face("--font-inter")}`, `400 64px ${face("--nf-marker")}`];
+  return Promise.all(wanted.map((f) => document.fonts.load(f).catch(() => []))).then(() => document.fonts.ready);
 }
 
 /** Shown instead of the room when the browser can't draw 3D, or drawing it failed. */
@@ -68,10 +86,15 @@ export function ClubhouseCanvas() {
     return () => clearTimeout(t);
   }, []);
   // Canvas textures draw text with the page fonts, so wait until they've loaded.
-  const [ready, setReady] = useState<"wait" | "ok" | "no-webgl">("wait");
+  const [ready, setReady] = useState<"wait" | "gpu" | "software" | "no-webgl">("wait");
   useEffect(() => {
     let alive = true;
-    document.fonts.ready.then(() => alive && setReady(hasWebGL() ? "ok" : "no-webgl"));
+    loadRoomFonts().then(() => {
+      if (!alive) return;
+      const support = webGLSupport();
+      setSoftwareRenderer(support === "software");
+      setReady(support === "none" ? "no-webgl" : support);
+    });
     return () => {
       alive = false;
     };
@@ -80,9 +103,9 @@ export function ClubhouseCanvas() {
   if (pathname.startsWith("/simple")) return null;
   return (
     <div className="fixed inset-0 z-0">
-      {ready === "ok" && (
+      {(ready === "gpu" || ready === "software") && (
         <RoomErrorBoundary>
-          <Scene />
+          <Scene software={ready === "software"} />
         </RoomErrorBoundary>
       )}
       {ready === "no-webgl" && <NoWebGL />}

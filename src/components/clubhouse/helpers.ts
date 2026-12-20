@@ -1,4 +1,5 @@
 import { usePath } from "@/lib/usePath";
+import { isSoftwareRenderer } from "@/lib/renderTier";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { CanvasTexture, MathUtils, RepeatWrapping, SRGBColorSpace } from "three";
@@ -38,6 +39,10 @@ const SHARP = PHONE ? 1.25 : 2;
 // graphics memory; they also get a smaller size cap.
 const MAX_SCALE = PHONE ? 2 : Infinity;
 const MAX_SIDE = PHONE ? 2048 : 3072;
+// Without a GPU every texel is uploaded and mipmapped on the CPU: draw at 1x.
+const limits = () => (isSoftwareRenderer() ? { scale: 1, side: 1024 } : { scale: MAX_SCALE, side: MAX_SIDE });
+// Phones, and software renderers, get the smaller procedural patterns.
+const small = () => PHONE || isSoftwareRenderer();
 
 /**
  * Draws once into a 2D canvas and returns it as a texture. Draw functions work
@@ -54,7 +59,7 @@ export function useCanvasTexture(
   // Drawn once per mount: draw functions only read static content.
   return useMemo(() => {
     const wanted = scale ?? (repeat ? 1 : SHARP);
-    const s = Math.min(wanted, MAX_SCALE, MAX_SIDE / Math.max(width, height));
+    const s = Math.min(wanted, limits().scale, limits().side / Math.max(width, height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(width * s);
     canvas.height = Math.round(height * s);
@@ -164,7 +169,7 @@ export function useCanvasMask(
   scale = SHARP,
 ) {
   return useMemo(() => {
-    const s = Math.min(scale, MAX_SCALE, MAX_SIDE / Math.max(width, height));
+    const s = Math.min(scale, limits().scale, limits().side / Math.max(width, height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(width * s);
     canvas.height = Math.round(height * s);
@@ -225,8 +230,8 @@ const woodCache = new Map<string, CanvasTexture>();
  * Every period is whole, so it tiles in both directions.
  */
 function drawWood(base: string, seed: number) {
-  const W = PHONE ? 512 : 1024;
-  const H = PHONE ? 1024 : 2048;
+  const W = small() ? 512 : 1024;
+  const H = small() ? 1024 : 2048;
   const s = W / 1024;
   const canvas = document.createElement("canvas");
   canvas.width = W;
@@ -279,12 +284,12 @@ function drawWood(base: string, seed: number) {
   // broad growth bands: the figure you see from across the room
   streaks(46, () => [r() < 0.5 ? shade(base, 26, pick([0.05, 0.08])) : shade(base, -30, pick([0.06, 0.1])), pick([10, 18, 30, 44])], 6);
   // fine grain lines, mostly darker latewood
-  streaks(PHONE ? 420 : 820, () => (r() < 0.68 ? [shade(base, -45, pick([0.07, 0.12, 0.18])), pick([0.8, 1.2, 1.8])] : [shade(base, 30, pick([0.06, 0.1])), pick([1, 1.6])]), 2.5);
+  streaks(small() ? 420 : 820, () => (r() < 0.68 ? [shade(base, -45, pick([0.07, 0.12, 0.18])), pick([0.8, 1.2, 1.8])] : [shade(base, 30, pick([0.06, 0.1])), pick([1, 1.6])]), 2.5);
   // pores: short dark dashes along the grain
   for (const alpha of [0.08, 0.14, 0.2]) {
     ctx.fillStyle = shade(base, -55, alpha);
     ctx.beginPath();
-    for (let i = 0; i < (PHONE ? 1500 : 3200); i++) {
+    for (let i = 0; i < (small() ? 1500 : 3200); i++) {
       const x = r() * W;
       const y0 = r() * H;
       ctx.rect(x, y0 + wander(x, y0), (3 + r() * 12) * s, (0.8 + r() * 0.8) * s);
@@ -325,7 +330,7 @@ export function useWoodTexture(base = C.wood, repeat: [number, number] = [1, 1],
 export function usePlasterTexture(base: string, repeat: [number, number]) {
   return useSharedPattern(
     `plaster:${base}`,
-    PHONE ? 512 : 1024,
+    small() ? 512 : 1024,
     (ctx, w, h) => {
       const r = rng(3);
       const s = w / 1024;
@@ -345,7 +350,7 @@ export function usePlasterTexture(base: string, repeat: [number, number]) {
         ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
       }
       // roller stipple
-      speckle(ctx, r, base, PHONE ? 9000 : 30000, 22, 0.14, (rr) => [(1 + rr() * 1.5) * s, (1 + rr() * 1.5) * s], w, h);
+      speckle(ctx, r, base, small() ? 9000 : 30000, 22, 0.14, (rr) => [(1 + rr() * 1.5) * s, (1 + rr() * 1.5) * s], w, h);
     },
     repeat,
   );

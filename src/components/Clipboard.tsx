@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { projects } from "@/content/projects";
@@ -84,7 +84,7 @@ export function Clipboard() {
   const toggle = () => writeTucked(!tucked);
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y: 60, rotate: -9 }}
       animate={{ opacity: 1, y: tucked ? "calc(100% - 70px)" : 0, rotate: tucked ? -2 : -4 }}
       exit={{ opacity: 0, y: 60, rotate: -9 }}
@@ -165,6 +165,6 @@ export function Clipboard() {
           </div>
         </div>
       </div>
-    </motion.div>
+    </m.div>
   );
 }

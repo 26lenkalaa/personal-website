@@ -167,7 +167,7 @@ function BoardModel({ tex }: { tex: Texture }) {
     if (mesh.name !== "Board") return;
     // the pitch; the model's UVs match three's plane, so no flip
     return crispMaps(new MeshStandardMaterial({ map: tex, roughness: mat.roughness, metalness: 0 }));
-  });
+  }, { merge: true });
   return <primitive object={object} />;
 }
 preloadModel("whiteboard.glb");

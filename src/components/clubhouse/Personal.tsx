@@ -85,7 +85,7 @@ function TVModel({ tex }: { tex: Texture }) {
     screen.flipY = false; // glTF UVs
     screen.needsUpdate = true;
     return crispMaps(new MeshBasicMaterial({ map: screen, color: new Color(0.95, 0.95, 0.95), toneMapped: false }));
-  });
+  }, { merge: true });
   // the Hotspot sits 6 cm off the wall; the model's mount reaches 8.6 cm back
   return <primitive object={object} position-z={0.026} />;
 }
@@ -169,8 +169,14 @@ function LaptopModel() {
     const tex = screen.clone();
     tex.flipY = false; // glTF UVs
     tex.needsUpdate = true;
-    return crispMaps(new MeshBasicMaterial({ map: tex, color: new Color(0.95, 0.95, 0.95), toneMapped: false }));
-  });
+    // the screen lies flush in the lid; lift it in depth so it never loses to
+    // the lid behind it, whatever order the two are drawn in
+    const screenMat = new MeshBasicMaterial({ map: tex, color: new Color(0.95, 0.95, 0.95), toneMapped: false });
+    screenMat.polygonOffset = true;
+    screenMat.polygonOffsetFactor = -1;
+    screenMat.polygonOffsetUnits = -2;
+    return crispMaps(screenMat);
+  }, { merge: true });
   return <primitive object={object} />;
 }
 preloadModel("laptop.glb");

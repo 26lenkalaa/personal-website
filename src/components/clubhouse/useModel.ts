@@ -2,15 +2,24 @@
 
 import { useGLTF } from "@react-three/drei";
 import { useMemo } from "react";
-import type { Material, Mesh, MeshStandardMaterial, Object3D } from "three";
+import { type BufferGeometry, type Material, Matrix4, Mesh, type MeshStandardMaterial, type Object3D, type Texture } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { withBase } from "@/lib/withBase";
 
 /**
  * A model from public/models (made in Blender, see blender/), cloned so each
  * use can have its own materials. `tweak` sees every mesh with a copy of its
  * material and may return a replacement (or null to hide the mesh).
+ *
+ * With `merge`, parts that end up with identical materials are then merged
+ * into one mesh (see mergeByMaterial): fewer draw calls, for models whose
+ * parts nothing moves or looks up by name afterwards.
  */
-export function useModel(file: string, tweak?: (mesh: Mesh, mat: MeshStandardMaterial) => Material | null | void) {
+export function useModel(
+  file: string,
+  tweak?: (mesh: Mesh, mat: MeshStandardMaterial) => Material | null | void,
+  { merge = false }: { merge?: boolean } = {},
+) {
   const { scene } = useGLTF(withBase(`/models/${file}`));
   return useMemo(() => {
     const o = scene.clone(true);
@@ -24,13 +33,85 @@ export function useModel(file: string, tweak?: (mesh: Mesh, mat: MeshStandardMat
       if (out === null) mesh.visible = false;
       else mesh.material = out ?? mat;
     });
-    return o;
+    return merge ? mergeByMaterial(o) : o;
     // tweak is defined inline by callers; the model only needs building once per file
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene]);
 }
 
 export const preloadModel = (file: string) => useGLTF.preload(withBase(`/models/${file}`));
+
+// A stable number per object, for building comparison keys.
+const ids = new WeakMap<object, number>();
+let nextId = 1;
+const idOf = (o: object | null | undefined) => {
+  if (!o) return 0;
+  if (!ids.has(o)) ids.set(o, nextId++);
+  return ids.get(o)!;
+};
+const texKey = (t: Texture | null | undefined) =>
+  t ? [idOf(t.source), t.offset.x, t.offset.y, t.repeat.x, t.repeat.y, t.rotation, t.flipY, t.wrapS, t.wrapT, t.colorSpace].join(",") : "-";
+
+/**
+ * Everything about a material that changes how it draws, so two copies made
+ * the same way compare equal. Materials of other kinds (physical glass...)
+ * get a key of their own and are never merged.
+ */
+function materialKey(mat: Material) {
+  const m = mat as MeshStandardMaterial & { emissive?: { r: number; g: number; b: number } };
+  if (mat.type !== "MeshStandardMaterial" && mat.type !== "MeshBasicMaterial") return `own:${idOf(mat)}`;
+  const c = m.color, e = m.emissive;
+  return [
+    mat.type, c && [c.r, c.g, c.b], e && [e.r, e.g, e.b], m.emissiveIntensity, m.roughness, m.metalness, m.envMapIntensity,
+    texKey(m.map), texKey(m.emissiveMap), texKey(m.alphaMap), texKey(m.normalMap), texKey(m.roughnessMap),
+    texKey(m.metalnessMap), texKey(m.aoMap), texKey(m.lightMap), m.lightMapIntensity, m.aoMapIntensity,
+    mat.transparent, mat.opacity, mat.side, mat.blending, mat.depthWrite, mat.depthTest, mat.alphaTest, mat.toneMapped,
+    mat.polygonOffset, mat.polygonOffsetFactor, mat.polygonOffsetUnits, mat.vertexColors, m.wireframe, m.flatShading,
+    idOf(mat.onBeforeCompile),
+  ].join("|");
+}
+
+const sameLayout = (a: BufferGeometry, b: BufferGeometry) =>
+  Object.keys(a.attributes).sort().join() === Object.keys(b.attributes).sort().join() && !!a.index === !!b.index;
+
+/**
+ * Merges a model's visible parts that draw identically (same material
+ * settings and shadow flags) into one mesh each, so a boot is 3 draw calls
+ * instead of 17. Only for static models: merged parts can no longer be moved,
+ * hidden or found by name. Parts with children, or mismatched vertex data,
+ * are left alone.
+ */
+export function mergeByMaterial<T extends Object3D>(root: T): T {
+  root.updateMatrixWorld(true);
+  const toRoot = new Matrix4().copy(root.matrixWorld).invert();
+  const groups = new Map<string, Mesh[]>();
+  root.traverse((o) => {
+    const m = o as Mesh;
+    // a mesh with children (a lid carrying its screen) stays, or they'd go with it
+    if (!m.isMesh || !m.visible || m.children.length || Array.isArray(m.material) || m.morphTargetInfluences || (m as { isInstancedMesh?: boolean }).isInstancedMesh) return;
+    const key = `${materialKey(m.material)}|${m.castShadow}|${m.receiveShadow}|${m.renderOrder}|${m.raycast === Mesh.prototype.raycast}`;
+    const list = groups.get(key) ?? [];
+    list.push(m);
+    groups.set(key, list);
+  });
+  for (const meshes of groups.values()) {
+    if (meshes.length < 2 || !meshes.every((m) => sameLayout(m.geometry, meshes[0].geometry))) continue;
+    const parts = meshes.map((m) => m.geometry.clone().applyMatrix4(new Matrix4().multiplyMatrices(toRoot, m.matrixWorld)));
+    const merged = mergeGeometries(parts, false);
+    parts.forEach((g) => g.dispose());
+    if (!merged) continue;
+    const first = meshes[0];
+    const mesh = new Mesh(merged, first.material);
+    mesh.name = (first.material as Material).name;
+    mesh.castShadow = first.castShadow;
+    mesh.receiveShadow = first.receiveShadow;
+    mesh.renderOrder = first.renderOrder;
+    mesh.raycast = first.raycast;
+    root.add(mesh);
+    meshes.forEach((m) => m.removeFromParent());
+  }
+  return root;
+}
 
 // Four taps on a rotated grid, a quarter-pixel apart, from one mip level finer
 // than the GPU would pick. Plain trilinear filtering blends in a mip level that

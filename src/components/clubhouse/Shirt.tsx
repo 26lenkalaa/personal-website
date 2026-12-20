@@ -168,11 +168,12 @@ export function drawKitName(
 }
 
 // The back's number is this tall; the name's capitals are 0.29 of it, as on
-// real kits, centred between the collar (its shadow ends at y = 66) and the
-// number's top (y = 266).
+// real kits. The name sits just under the collar (its shadow ends at y = 66),
+// a quarter of the way down to the number's top (y = 266), leaving a clear
+// gap above the number.
 const NUMBER_H = 192;
 const NUMBER_Y = 362;
-const NAME_Y = (66 + (NUMBER_Y - NUMBER_H / 2)) / 2;
+const NAME_Y = 66 + (NUMBER_Y - NUMBER_H / 2 - 66) * 0.25;
 
 function drawShirt(
   ctx: CanvasRenderingContext2D,
@@ -340,7 +341,7 @@ function ShirtModel({ back }: { back: Texture }) {
     map.flipY = false; // glTF UVs
     map.needsUpdate = true;
     return crispMaps(new MeshStandardMaterial({ map, roughness: 0.8 }));
-  });
+  }, { merge: true });
   return <primitive object={object} />;
 }
 preloadModel("shirt.glb");

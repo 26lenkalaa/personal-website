@@ -124,12 +124,15 @@ function Lights() {
   );
 }
 
-export default function Scene() {
+export default function Scene({ software = false }: { software?: boolean }) {
   const router = useRouter();
   const pathname = usePath();
   const focused = stationIndex(pathname) >= 0;
   // Phones get fewer effects so they stay smooth.
   const [lite] = useState(() => window.matchMedia("(max-width: 767px)").matches);
+  // Without a GPU (software WebGL) every pixel is drawn on the CPU and frames
+  // stall the page, so draw at 1x with no realtime shadows or extra smoothing
+  // passes; the tone mapping stays, so colours match.
   const [ready, setReady] = useState(false);
   const onReady = useCallback(() => {
     setReady(true);
@@ -143,11 +146,11 @@ export default function Scene() {
     <Canvas
       // Hold rendering until shaders have compiled in the background.
       frameloop={ready ? "always" : "never"}
-      shadows
+      shadows={!software}
       // Up to 2x everywhere: phone screens are 3x, and the old 1.5x cap on phones
       // stretched the room to twice its rendered size, so lettering looked soft.
       // Phones skip MSAA instead, which is where their frame time would go.
-      dpr={[1, 2]}
+      dpr={software ? 1 : [1, 2]}
       // A near plane this tight was wasting depth precision and made layered
       // surfaces (wall washes, decals) flicker; nothing gets closer than ~0.4m.
       camera={{ position: homeView.position, fov: 45, near: 0.3, far: 40 }}
@@ -186,7 +189,7 @@ export default function Scene() {
       {/* 4x multisampling smooths geometric edges (light strips, glass frames, shelf
           noses) far better than SMAA alone, which left them stair-stepped and dotted.
           Phones keep SMAA only: their dense screens hide jaggies and MSAA costs fill rate. */}
-      <EffectComposer multisampling={lite ? 0 : 4} enableNormalPass={false}>
+      <EffectComposer multisampling={lite || software ? 0 : 4} enableNormalPass={false}>
         {/* The composer switches the renderer's tone mapping off, so without this the
             room had none: highlights clipped flat (the white light strips) and the
             pale walls washed out. Neutral rolls highlights off gently while keeping
@@ -194,7 +197,7 @@ export default function Scene() {
         <ToneMapping mode={ToneMappingMode.NEUTRAL} />
         <Vignette offset={0.32} darkness={0.6} />
         {/* SMAA softens small lettering, so only phones (no MSAA) use it */}
-        {lite ? <SMAA /> : null}
+        {lite && !software ? <SMAA /> : null}
       </EffectComposer>
     </Canvas>
     </>

@@ -2,7 +2,7 @@
 
 import { useRoomReady } from "@/lib/roomReady";
 import { usePath } from "@/lib/usePath";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -50,7 +50,7 @@ export function HUD() {
       <AnimatePresence mode="wait" initial={false}>
         {focused ? (
           // Zoomed in: the corner becomes an obvious way back out.
-          <motion.div
+          <m.div
             key="back"
             initial={{ opacity: 0, x: -12 }}
             animate={{ opacity: 1, x: 0 }}
@@ -69,9 +69,9 @@ export function HUD() {
                 Esc
               </kbd>
             </Link>
-          </motion.div>
+          </m.div>
         ) : (
-          <motion.div
+          <m.div
             key="intro"
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -116,14 +116,14 @@ export function HUD() {
                 Quick portfolio view <Arrow />
               </Link>
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 
       <div className="pointer-events-none fixed inset-x-0 bottom-6 z-10 flex justify-center px-4">
         <AnimatePresence mode="wait">
           {focused ? (
-            <motion.nav
+            <m.nav
               key="flip"
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
@@ -150,9 +150,9 @@ export function HUD() {
               <Link href={next.href} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-lily/70 transition hover:bg-lily/10 hover:text-lily">
                 {next.section} <Arrow />
               </Link>
-            </motion.nav>
+            </m.nav>
           ) : (
-            <motion.div
+            <m.div
               key="all"
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0, transition: { delay: 0.4 } }}
@@ -171,7 +171,7 @@ export function HUD() {
                   </Link>
                 ))}
               </nav>
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
       </div>

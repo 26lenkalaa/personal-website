@@ -111,7 +111,7 @@ function Boots({ style }: { style: BootStyle }) {
 
 /** A walnut hanger with a chrome hook, modelled in Blender to sit inside the shirt. */
 function Hanger() {
-  const object = useModel("hanger.glb");
+  const object = useModel("hanger.glb", undefined, { merge: true });
   return <primitive object={object} position={[0, 1.38, -LD / 2 + 0.14]} />;
 }
 preloadModel("hanger.glb");
@@ -274,13 +274,13 @@ function LockerModel({ oak, back, mine }: { oak: Texture; back: Texture; mine: b
       const [w, h] = plateSize(mine);
       mesh.geometry = nineSlice(mesh.geometry, (w - MODEL_PLATE[0]) / 2, (h - MODEL_PLATE[1]) / 2);
     }
-  });
+  }, { merge: true });
   return <primitive object={object} />;
 }
 preloadModel("locker.glb");
 
 function LockerEnds() {
-  return <primitive object={useModel("locker-ends.glb")} />;
+  return <primitive object={useModel("locker-ends.glb", undefined, { merge: true })} />;
 }
 preloadModel("locker-ends.glb");
 
@@ -325,7 +325,7 @@ function BenchModel({ oak }: { oak: Texture }) {
     if (mat.name === "Oak") return new MeshStandardMaterial({ map: oak, roughness: 0.5 });
     // the strip glows, unlit, as before
     if (mat.name === "LED") return new MeshBasicMaterial({ color: new Color(0.6, 0.72, 1.0), toneMapped: false });
-  });
+  }, { merge: true });
   return <primitive object={object} />;
 }
 preloadModel("bench.glb");
