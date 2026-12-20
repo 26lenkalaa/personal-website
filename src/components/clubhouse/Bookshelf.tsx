@@ -1,100 +1,143 @@
 "use client";
 
+import { RoundedBox } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
+import { useRef } from "react";
+import type { Group } from "three";
 import { posts } from "@/content/posts";
-import { C, body, display, useCanvasTexture } from "./helpers";
+import { C, display, smooth, text, useCanvasTexture, useEased, useIsAt } from "./helpers";
 import { Hotspot } from "./Hotspot";
+import { MiniBall } from "./Props";
 
-const W = 2.4;
+const W = 2.3;
 const H = 2.3;
 const D = 0.38;
-const SHELF_Y = [0.06, 0.56, 1.06, 1.56, 2.06];
-const BOOK_COLORS = [C.kit, "#2c4a8a", C.turf, C.gold, "#7a3b8f", C.chalk];
+const SHELF_Y = [0.08, 0.58, 1.08, 1.58, 2.08];
+const BOOK_COLORS = [C.navy, C.lily, C.navySoft, C.gold, "#5b6b8c", "#2e4a3b"];
+export const SHELF_POS: [number, number, number] = [-5.4, 0, -2.0];
+export const SHELF_ROT = Math.PI / 2 - 0.35;
 
-function PreseasonSign() {
-  const tex = useCanvasTexture(512, 300, (ctx, w, h) => {
-    ctx.fillStyle = C.chalk;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = C.kit;
-    ctx.fillRect(0, 0, w, 56);
-    ctx.fillStyle = C.chalk;
-    ctx.font = `600 30px ${body()}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("NOTICE TO SUPPORTERS", w / 2, 30);
-    ctx.fillStyle = "#10131c";
-    ctx.font = `92px ${display()}`;
-    ctx.fillText("PRE-SEASON", w / 2, 140);
-    ctx.font = `500 30px ${body()}`;
-    ctx.fillText("First posts are still in training.", w / 2, 230);
-  });
-  return (
-    <mesh position={[0, 1.06 + 0.22, -D / 2 + 0.06]} rotation-x={-0.08}>
-      <planeGeometry args={[0.62, 0.36]} />
-      <meshStandardMaterial map={tex} roughness={0.8} />
-    </mesh>
-  );
-}
-
-function Bookend({ x, y }: { x: number; y: number }) {
-  return (
-    <group position={[x, y, 0]}>
-      <mesh position={[0, 0.005, 0]}>
-        <boxGeometry args={[0.14, 0.01, 0.16]} />
-        <meshStandardMaterial color="#2a2f3a" metalness={0.8} roughness={0.3} />
-      </mesh>
-      <mesh position={[0, 0.09, 0]}>
-        <boxGeometry args={[0.01, 0.18, 0.16]} />
-        <meshStandardMaterial color="#2a2f3a" metalness={0.8} roughness={0.3} />
-      </mesh>
-    </group>
-  );
-}
-
-/** Lays books out left to right, starting one shelf up, wrapping to the next shelf. */
+/** Books for posts, left to right from the middle shelf up. */
 function layoutBooks() {
-  let shelf = 1;
-  let x = -W / 2 + 0.12;
+  let shelf = 2;
+  let x = -W / 2 + 0.15;
   return posts.map((post, i) => {
     const w = 0.05 + ((i * 37) % 4) * 0.012;
     const h = 0.28 + ((i * 53) % 5) * 0.02;
     if (x + w > W / 2 - 0.1) {
       shelf = Math.min(shelf + 1, SHELF_Y.length - 1);
-      x = -W / 2 + 0.12;
+      x = -W / 2 + 0.15;
     }
     const position: [number, number, number] = [x + w / 2, SHELF_Y[shelf] + h / 2 + 0.02, 0];
     x += w + 0.006;
     return { post, w, h, position, color: BOOK_COLORS[i % BOOK_COLORS.length] };
   });
 }
-
 const BOOKS = layoutBooks();
 
-function Books() {
-  const books = BOOKS;
+/** The notebook of drafts. On the Blog page it slides off the shelf and stands up facing you. */
+function Notebook() {
+  const t = useEased(useIsAt("/blog"), 2.6);
+  const ref = useRef<Group>(null);
+  const cover = useCanvasTexture(400, 520, (ctx, w, h) => {
+    ctx.fillStyle = C.navy;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "rgba(255,255,255,0.08)";
+    ctx.fillRect(0, 0, 26, h);
+    ctx.strokeStyle = C.lily;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(60, 70, w - 120, 120);
+    ctx.fillStyle = C.lily;
+    ctx.textAlign = "center";
+    ctx.font = display(46);
+    ctx.fillText("DRAFTS", w / 2, 145);
+    ctx.font = text(24, 500);
+    ctx.fillText("first posts coming soon", w / 2, h - 60);
+  });
+  useFrame((state) => {
+    const g = ref.current;
+    if (!g) return;
+    const k = smooth(t.current);
+    g.position.set(
+      0.45 - k * 0.45,
+      1.08 + 0.035 + k * 0.32 + Math.sin(state.clock.elapsedTime * 1.4) * 0.01 * k,
+      k * 0.65,
+    );
+    g.rotation.set(-Math.PI / 2 + k * (Math.PI / 2 - 0.12), 0, -0.2 + k * 0.2);
+  });
   return (
-    <>
-      {books.map(({ post, w, h, position, color }) => (
-        <mesh key={post.slug} position={position} castShadow>
-          <boxGeometry args={[w, h, 0.22]} />
-          <meshStandardMaterial color={color} roughness={0.7} />
-        </mesh>
-      ))}
-    </>
+    <group ref={ref}>
+      <mesh castShadow>
+        <boxGeometry args={[0.3, 0.39, 0.03]} />
+        <meshStandardMaterial attach="material-0" color={C.lily} />
+        <meshStandardMaterial attach="material-1" color={C.lily} />
+        <meshStandardMaterial attach="material-2" color={C.lily} />
+        <meshStandardMaterial attach="material-3" color={C.lily} />
+        <meshStandardMaterial attach="material-4" map={cover} roughness={0.6} />
+        <meshStandardMaterial attach="material-5" color={C.navy} />
+      </mesh>
+    </group>
+  );
+}
+
+function Photo() {
+  const tex = useCanvasTexture(300, 220, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, "#1b2a63");
+    g.addColorStop(0.55, "#33478f");
+    g.addColorStop(0.56, C.grass);
+    g.addColorStop(1, "#2a8a4f");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    for (const x of [40, 260]) {
+      ctx.fillRect(x - 3, 20, 6, 60);
+      ctx.beginPath();
+      ctx.arc(x, 20, 12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = "rgba(255,255,255,0.7)";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(100, 150, 100, 70);
+  });
+  return (
+    <group position={[-0.55, 1.58 + 0.16, -0.08]} rotation-x={-0.12}>
+      <mesh>
+        <boxGeometry args={[0.36, 0.28, 0.025]} />
+        <meshStandardMaterial color={C.woodDark} />
+      </mesh>
+      <mesh position={[0, 0, 0.013]}>
+        <planeGeometry args={[0.3, 0.22]} />
+        <meshStandardMaterial map={tex} roughness={0.4} />
+      </mesh>
+    </group>
+  );
+}
+
+function Scarf() {
+  const tex = useCanvasTexture(64, 512, (ctx, w, h) => {
+    for (let i = 0; i < 8; i++) {
+      ctx.fillStyle = i % 2 ? C.lily : C.navy;
+      ctx.fillRect(0, (i * h) / 8, w, h / 8);
+    }
+  });
+  return (
+    <group position={[0.75, 2.1, 0.1]}>
+      <mesh position={[0, -0.25, 0.09]} rotation-x={0.08}>
+        <planeGeometry args={[0.16, 0.5]} />
+        <meshStandardMaterial map={tex} side={2} roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.005, -0.03]} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[0.16, 0.25]} />
+        <meshStandardMaterial map={tex} side={2} roughness={0.9} />
+      </mesh>
+    </group>
   );
 }
 
 export function Bookshelf() {
-  const empty = posts.length === 0;
   return (
-    <Hotspot
-      href="/blog"
-      label="Bookshelf"
-      sub="Blog"
-      position={[-6 + D / 2 + 0.02, 0, -1.6]}
-      rotation={[0, Math.PI / 2, 0]}
-      labelPosition={[0, H + 0.35, 0.4]}
-    >
-      {/* Carcass */}
+    <Hotspot href="/blog" label="Bookshelf" position={SHELF_POS} rotation={[0, SHELF_ROT, 0]} labelPosition={[0, H + 0.3, 0.4]}>
       <mesh position={[0, H / 2, -D / 2 + 0.01]} receiveShadow>
         <boxGeometry args={[W, H, 0.02]} />
         <meshStandardMaterial color={C.woodDark} roughness={0.8} />
@@ -112,30 +155,51 @@ export function Bookshelf() {
         </mesh>
       ))}
 
-      <Books />
+      {BOOKS.map(({ post, w, h, position, color }) => (
+        <mesh key={post.slug} position={position} castShadow>
+          <boxGeometry args={[w, h, 0.22]} />
+          <meshStandardMaterial color={color} roughness={0.7} />
+        </mesh>
+      ))}
 
-      {empty && (
-        <>
-          <PreseasonSign />
-          <Bookend x={-0.7} y={0.56 + 0.02} />
-          <Bookend x={0.7} y={1.56 + 0.02} />
-          {/* Mini ball and a plant so the empty shelves don't look abandoned */}
-          <mesh position={[0.55, 0.56 + 0.1, 0]} castShadow>
-            <sphereGeometry args={[0.08, 24, 16]} />
-            <meshStandardMaterial color={C.chalk} roughness={0.5} />
+      {/* Bits and pieces so the shelf feels lived-in until the posts arrive */}
+      <Notebook />
+      <Photo />
+      <Scarf />
+      <group position={[0.5, 0.58 + 0.1, 0]}>
+        <MiniBall radius={0.085} />
+      </group>
+      {[0, 1, 2, 3].map((i) => (
+        <mesh key={i} position={[-0.6, 0.58 + 0.03 + i * 0.018, 0.02]} rotation-y={i * 0.12 - 0.15}>
+          <boxGeometry args={[0.24, 0.016, 0.3]} />
+          <meshStandardMaterial color={[C.lily, C.navySoft, C.gold, C.lily][i]} roughness={0.6} />
+        </mesh>
+      ))}
+      <group position={[-0.8, 2.1, 0]}>
+        <mesh position={[0, 0.07, 0]}>
+          <cylinderGeometry args={[0.07, 0.055, 0.14, 20]} />
+          <meshStandardMaterial color={C.lily} roughness={0.6} />
+        </mesh>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <mesh
+            key={i}
+            position={[Math.cos(i * 1.3) * 0.05, 0.2 + (i % 2) * 0.05, Math.sin(i * 1.3) * 0.05]}
+            rotation={[Math.cos(i) * 0.6, i, Math.sin(i) * 0.6]}
+          >
+            <sphereGeometry args={[0.06, 8, 6]} />
+            <meshStandardMaterial color={C.grass} roughness={0.8} flatShading />
           </mesh>
-          <group position={[-0.75, 2.06 + 0.02, 0]}>
-            <mesh position={[0, 0.07, 0]}>
-              <cylinderGeometry args={[0.07, 0.055, 0.14, 20]} />
-              <meshStandardMaterial color={C.kit} roughness={0.6} />
-            </mesh>
-            <mesh position={[0, 0.2, 0]}>
-              <icosahedronGeometry args={[0.1, 0]} />
-              <meshStandardMaterial color={C.turf} roughness={0.8} flatShading />
-            </mesh>
-          </group>
-        </>
-      )}
+        ))}
+      </group>
+      <mesh position={[0.15, 1.6 + 0.09, 0]}>
+        <cylinderGeometry args={[0.035, 0.05, 0.18, 16]} />
+        <meshStandardMaterial color={C.gold} metalness={1} roughness={0.3} />
+      </mesh>
+      {[-0.06, 0.06].map((x) => (
+        <RoundedBox key={x} args={[0.09, 0.08, 0.26]} radius={0.03} position={[0.75 + x, 0.08 + 0.06, 0]}>
+          <meshStandardMaterial color="#0b0f1a" roughness={0.4} />
+        </RoundedBox>
+      ))}
     </Hotspot>
   );
 }

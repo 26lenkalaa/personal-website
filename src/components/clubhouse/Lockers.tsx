@@ -1,213 +1,150 @@
 "use client";
 
 import { RoundedBox } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
+import { useRef } from "react";
+import type { Group } from "three";
 import { site } from "@/content/site";
-import { C, body, display, useCanvasTexture } from "./helpers";
+import { C, display, smooth, useCanvasTexture, useEased, useIsAt } from "./helpers";
 import { Hotspot } from "./Hotspot";
+import { ROOM } from "./Room";
+import { Shirt } from "./Shirt";
 
-const N = 5;
-const LW = 0.86;
-const LH = 2.15;
-const LD = 0.55;
-const GAP = 0.04;
-const MINE = 2; // the open locker in the middle
-const NUMBERS = [7, 23, site.number, 4, 11];
+const N = 6;
+const LW = 0.92;
+const LH = 2.2;
+const LD = 0.5;
+const GAP = 0.02;
+const MINE = 2;
+const NUMBERS = [1, 5, site.number, 7, 17, 23];
+export const LOCKERS_X = -0.75;
+export const lockerX = (i: number) => (i - (N - 1) / 2) * (LW + GAP);
 
-function Jersey() {
-  const tex = useCanvasTexture(512, 600, (ctx, w) => {
-    // Shirt seen from the back
-    ctx.fillStyle = C.kit;
-    ctx.beginPath();
-    ctx.moveTo(150, 30);
-    ctx.quadraticCurveTo(256, 70, 362, 30);
-    ctx.lineTo(500, 110);
-    ctx.lineTo(450, 230);
-    ctx.lineTo(395, 205);
-    ctx.lineTo(400, 590);
-    ctx.lineTo(112, 590);
-    ctx.lineTo(117, 205);
-    ctx.lineTo(62, 230);
-    ctx.lineTo(12, 110);
-    ctx.closePath();
-    ctx.fill();
-    // Sleeve cuffs and collar
-    ctx.strokeStyle = C.chalk;
-    ctx.lineWidth = 12;
-    ctx.beginPath();
-    ctx.moveTo(500, 110);
-    ctx.lineTo(450, 230);
-    ctx.moveTo(12, 110);
-    ctx.lineTo(62, 230);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(165, 36);
-    ctx.quadraticCurveTo(256, 76, 347, 36);
-    ctx.stroke();
-
-    ctx.fillStyle = C.chalk;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    const surname = site.name.split(" ").slice(-1)[0].toUpperCase();
-    ctx.font = `600 54px ${body()}`;
-    ctx.fillText(surname, w / 2, 150);
-    ctx.font = `290px ${display()}`;
-    ctx.fillText(String(site.number), w / 2, 370);
-  });
-  return (
-    <mesh position={[0, 1.38, -LD / 2 + 0.12]}>
-      <planeGeometry args={[0.66, 0.77]} />
-      <meshStandardMaterial map={tex} transparent roughness={0.7} side={2} />
-    </mesh>
-  );
-}
-
-function NameRail() {
-  const tex = useCanvasTexture(2048, 96, (ctx, w, h) => {
-    ctx.fillStyle = "#0d1320";
+function Nameplate({ number, mine }: { number: number; mine: boolean }) {
+  const tex = useCanvasTexture(256, 96, (ctx, w, h) => {
+    ctx.fillStyle = mine ? C.lily : "#dfe4ec";
     ctx.fillRect(0, 0, w, h);
-    const slot = w / N;
+    ctx.fillStyle = C.navy;
+    ctx.font = display(58);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    NUMBERS.forEach((n, i) => {
-      const mine = i === MINE;
-      if (mine) {
-        ctx.fillStyle = C.kit;
-        ctx.fillRect(i * slot + 8, 8, slot - 16, h - 16);
-      }
-      ctx.fillStyle = C.chalk;
-      ctx.font = `60px ${display()}`;
-      ctx.fillText(String(n).padStart(2, "0"), i * slot + slot / 2, h / 2 + 2);
-    });
+    ctx.fillText(String(number), w / 2, h / 2 + 3);
   });
-  const width = N * LW + (N - 1) * GAP;
   return (
-    <mesh position={[0, LH + 0.1, LD / 2 - 0.01]}>
-      <boxGeometry args={[width, 0.12, 0.02]} />
-      <meshStandardMaterial attach="material-4" map={tex} roughness={0.5} />
-      <meshStandardMaterial attach="material-0" color="#0d1320" />
-      <meshStandardMaterial attach="material-1" color="#0d1320" />
-      <meshStandardMaterial attach="material-2" color="#0d1320" />
-      <meshStandardMaterial attach="material-3" color="#0d1320" />
-      <meshStandardMaterial attach="material-5" color="#0d1320" />
+    <mesh position={[0, LH - 0.09, LD / 2 + 0.012]}>
+      <planeGeometry args={[0.32, 0.12]} />
+      <meshStandardMaterial map={tex} roughness={0.5} />
     </mesh>
   );
 }
 
-function Door({ tone }: { tone: string }) {
+function Boots({ x }: { x: number }) {
   return (
-    <group>
-      <mesh castShadow>
-        <boxGeometry args={[LW - 0.04, LH - 0.06, 0.025]} />
-        <meshStandardMaterial color={tone} metalness={0.55} roughness={0.45} />
-      </mesh>
-      {/* vents */}
-      {[0, 1, 2, 3].map((i) => (
-        <mesh key={i} position={[0, LH / 2 - 0.22 - i * 0.06, 0.014]}>
-          <boxGeometry args={[LW * 0.55, 0.02, 0.005]} />
-          <meshStandardMaterial color="#090d16" />
-        </mesh>
+    <group position={[x, 0.05, LD / 2 + 0.22]}>
+      {[-0.07, 0.07].map((bx) => (
+        <RoundedBox key={bx} args={[0.09, 0.08, 0.26]} radius={0.03} position={[bx, 0, 0]} castShadow>
+          <meshStandardMaterial color={bx < 0 ? "#0b0f1a" : "#0b0f1a"} roughness={0.35} />
+        </RoundedBox>
       ))}
-      {/* handle */}
-      <mesh position={[LW / 2 - 0.12, 0, 0.025]}>
-        <boxGeometry args={[0.03, 0.16, 0.03]} />
-        <meshStandardMaterial color="#c9ced8" metalness={1} roughness={0.25} />
-      </mesh>
+    </group>
+  );
+}
+
+/** My shirt: hangs in the locker, then comes out to meet you on the About page. */
+function MyShirt() {
+  const at = useIsAt("/about");
+  const t = useEased(at, 2.6);
+  const ref = useRef<Group>(null);
+  const spin = useRef(0);
+
+  useFrame((state, dt) => {
+    const g = ref.current;
+    if (!g) return;
+    const k = smooth(t.current);
+    // hanging spot -> floating in front of the locker
+    g.position.set(0, 1.38 + k * 0.12 + Math.sin(state.clock.elapsedTime * 1.6) * 0.015 * k, -LD / 2 + 0.14 + k * 0.8);
+    spin.current = at ? spin.current + dt * 0.6 : spin.current * (1 - Math.min(dt * 3, 1));
+    g.rotation.y = spin.current * k;
+    g.scale.setScalar(1 + k * 0.1);
+  });
+
+  return (
+    <group ref={ref}>
+      <Shirt number={site.number} name={site.name.split(" ").slice(-1)[0]} />
     </group>
   );
 }
 
 function Locker({ index }: { index: number }) {
-  const x = (index - (N - 1) / 2) * (LW + GAP);
   const mine = index === MINE;
-  const tone = index % 2 ? C.metal : C.metalDark;
   return (
-    <group position={[x, 0, 0]}>
-      {/* body: an open-front box built from panels so the inside is visible */}
+    <group position={[lockerX(index), 0, 0]}>
+      {/* back panel and frame */}
       <mesh position={[0, LH / 2, -LD / 2 + 0.01]} receiveShadow>
         <boxGeometry args={[LW, LH, 0.02]} />
-        <meshStandardMaterial color={mine ? "#0c111c" : tone} roughness={0.7} />
+        <meshStandardMaterial color={C.navySoft} roughness={0.7} />
       </mesh>
       {[-1, 1].map((s) => (
         <mesh key={s} position={[(s * LW) / 2, LH / 2, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.02, LH, LD]} />
-          <meshStandardMaterial color={tone} metalness={0.5} roughness={0.5} />
+          <boxGeometry args={[0.03, LH, LD]} />
+          <meshStandardMaterial color={C.navy} roughness={0.5} />
         </mesh>
       ))}
-      <mesh position={[0, LH, 0]}>
-        <boxGeometry args={[LW, 0.02, LD]} />
-        <meshStandardMaterial color={tone} />
+      <mesh position={[0, LH - 0.09, 0]}>
+        <boxGeometry args={[LW, 0.18, LD]} />
+        <meshStandardMaterial color={C.navy} roughness={0.5} />
       </mesh>
-      <mesh position={[0, 0.06, 0]}>
-        <boxGeometry args={[LW, 0.12, LD]} />
-        <meshStandardMaterial color="#0a0e17" />
+      {/* shelf with a folded towel */}
+      <mesh position={[0, 1.86, 0]}>
+        <boxGeometry args={[LW - 0.03, 0.025, LD - 0.04]} />
+        <meshStandardMaterial color={C.navy} />
       </mesh>
+      <RoundedBox args={[0.34, 0.09, 0.28]} radius={0.03} position={[0.18, 1.92, 0]}>
+        <meshStandardMaterial color={C.lily} roughness={1} />
+      </RoundedBox>
+      {/* hanger rail and LED strip */}
+      <mesh position={[0, 1.8, -0.06]} rotation-z={Math.PI / 2}>
+        <cylinderGeometry args={[0.008, 0.008, LW - 0.04]} />
+        <meshStandardMaterial color={C.steel} metalness={1} roughness={0.3} />
+      </mesh>
+      <mesh position={[0, LH - 0.19, LD / 2 - 0.05]}>
+        <boxGeometry args={[LW - 0.08, 0.012, 0.02]} />
+        <meshBasicMaterial color={mine ? [2.6, 2.7, 3] : [1.3, 1.35, 1.5]} toneMapped={false} />
+      </mesh>
+      <Nameplate number={NUMBERS[index]} mine={mine} />
 
       {mine ? (
         <>
-          {/* Door swung open on its left hinge */}
-          <group position={[-LW / 2 + 0.02, LH / 2, LD / 2]} rotation-y={-1.95}>
-            <group position={[(LW - 0.04) / 2, 0, 0]}>
-              <Door tone={C.metal} />
-            </group>
-          </group>
-          {/* Top shelf, hanger rail and the light inside */}
-          <mesh position={[0, 1.88, 0]}>
-            <boxGeometry args={[LW - 0.04, 0.02, LD - 0.04]} />
-            <meshStandardMaterial color={tone} />
-          </mesh>
-          <mesh position={[0, 1.8, -0.02]} rotation-z={Math.PI / 2}>
-            <cylinderGeometry args={[0.008, 0.008, LW - 0.04]} />
-            <meshStandardMaterial color="#c9ced8" metalness={1} roughness={0.3} />
-          </mesh>
-          <mesh position={[0, LH - 0.03, 0.1]}>
-            <boxGeometry args={[LW - 0.1, 0.015, 0.03]} />
-            <meshBasicMaterial color={[3, 2.7, 2.2]} toneMapped={false} />
-          </mesh>
-          <pointLight position={[0, 1.9, 0.15]} intensity={1.2} distance={2} color="#ffe3b8" />
-          <Jersey />
-          {/* Boots */}
-          {[-0.12, 0.12].map((bx) => (
-            <group key={bx} position={[bx, 0.17, 0]}>
-              <RoundedBox args={[0.1, 0.09, 0.27]} radius={0.035}>
-                <meshStandardMaterial color="#0b0b0f" roughness={0.4} />
-              </RoundedBox>
-              <mesh position={[0.051, 0, 0]}>
-                <boxGeometry args={[0.002, 0.03, 0.18]} />
-                <meshBasicMaterial color={C.kit} />
-              </mesh>
-            </group>
-          ))}
+          <MyShirt />
+          <pointLight position={[0, 1.95, 0.3]} intensity={1.6} distance={2.4} color="#e8efff" />
         </>
       ) : (
-        <group position={[0, LH / 2, LD / 2]}>
-          <Door tone={tone} />
+        <group position={[0, 1.38, -LD / 2 + 0.14]}>
+          <Shirt number={NUMBERS[index]} />
         </group>
       )}
+      <Boots x={0} />
     </group>
   );
 }
 
 function Bench() {
+  const width = N * (LW + GAP);
   return (
-    <group position={[0, 0, 1.15]}>
-      <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
-        <boxGeometry args={[4.2, 0.06, 0.38]} />
+    <group position={[0, 0, LD / 2 + 0.3]}>
+      <RoundedBox args={[width, 0.1, 0.44]} radius={0.04} position={[0, 0.46, 0]} castShadow receiveShadow>
+        <meshStandardMaterial color={C.navy} roughness={0.55} />
+      </RoundedBox>
+      <mesh position={[0, 0.39, 0]}>
+        <boxGeometry args={[width - 0.04, 0.04, 0.4]} />
         <meshStandardMaterial color={C.wood} roughness={0.6} />
       </mesh>
-      {[-1.8, 0, 1.8].map((x) => (
-        <mesh key={x} position={[x, 0.21, 0]} castShadow>
-          <boxGeometry args={[0.05, 0.42, 0.3]} />
-          <meshStandardMaterial color="#1c2232" metalness={0.6} roughness={0.4} />
+      {[-2.4, -0.8, 0.8, 2.4].map((x) => (
+        <mesh key={x} position={[x, 0.19, -0.05]} castShadow>
+          <boxGeometry args={[0.05, 0.38, 0.3]} />
+          <meshStandardMaterial color={C.steel} metalness={0.8} roughness={0.35} />
         </mesh>
       ))}
-      {/* Kit bag */}
-      <RoundedBox args={[0.62, 0.3, 0.32]} radius={0.12} position={[1.2, 0.63, 0]} castShadow>
-        <meshStandardMaterial color={C.kit} roughness={0.55} />
-      </RoundedBox>
-      <mesh position={[1.2, 0.63, 0.161]}>
-        <planeGeometry args={[0.5, 0.04]} />
-        <meshStandardMaterial color={C.chalk} />
-      </mesh>
     </group>
   );
 }
@@ -217,14 +154,12 @@ export function Lockers() {
     <Hotspot
       href="/about"
       label="My locker"
-      sub="About"
-      position={[-1.0, 0, -5 + LD / 2]}
-      labelPosition={[0, LH + 0.45, 0.4]}
+      position={[LOCKERS_X, 0, ROOM.BACK + LD / 2]}
+      labelPosition={[lockerX(MINE), LH + 0.35, 0.4]}
     >
       {Array.from({ length: N }, (_, i) => (
         <Locker key={i} index={i} />
       ))}
-      <NameRail />
       <Bench />
     </Hotspot>
   );
