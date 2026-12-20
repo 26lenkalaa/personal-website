@@ -1,49 +1,43 @@
 "use client";
 
-import { RoundedBox } from "@react-three/drei";
-import { C } from "./helpers";
+import { useGLTF } from "@react-three/drei";
+import { Suspense, useMemo } from "react";
+import { type Mesh, type MeshStandardMaterial, type Object3D } from "three";
+import { withBase } from "@/lib/withBase";
 
 export type BootStyle = { upper: string; accent: string; sole: string; pose: "neat" | "angled" | "tipped" | "apart" };
 
-/** One football boot: sole with studs, upper, laces and a heel tab. Toe faces +z. */
-export function Boot({ style, gold = false }: { style: BootStyle; gold?: boolean }) {
-  // The Golden Boot trophy: the same boot, all in polished gold.
-  const m = (color: string, roughness: number) =>
-    gold ? <meshStandardMaterial color={C.gold} metalness={1} roughness={0.28} envMapIntensity={2.2} /> : <meshStandardMaterial color={color} roughness={roughness} />;
+const FILE = withBase("/models/cleat.glb");
+
+/**
+ * One football boot, modelled in Blender (public/models/cleat.glb), recoloured
+ * per player: upper, sole and studs, and laces. Toe faces +z, studs on the floor.
+ */
+export function Boot({ style }: { style: BootStyle }) {
   return (
-    <group>
-      <RoundedBox args={[0.092, 0.018, 0.27]} radius={0.008} position={[0, 0.009, 0]} castShadow>
-        {m(style.sole, 0.5)}
-      </RoundedBox>
-      {[-0.09, -0.03, 0.04, 0.1].map((z) =>
-        [-0.026, 0.026].map((x) => (
-          <mesh key={`${x}${z}`} position={[x, -0.004, z]}>
-            <cylinderGeometry args={[0.007, 0.006, 0.01, 8]} />
-            {m(style.sole, 0.5)}
-          </mesh>
-        )),
-      )}
-      <RoundedBox args={[0.088, 0.062, 0.24]} radius={0.028} smoothness={4} position={[0, 0.045, -0.01]} castShadow>
-        {m(style.upper, 0.32)}
-      </RoundedBox>
-      {/* laces */}
-      {[0.0, 0.025, 0.05].map((z) => (
-        <mesh key={z} position={[0, 0.077, z - 0.02]}>
-          <boxGeometry args={[0.05, 0.004, 0.008]} />
-          {m(style.accent, 0.6)}
-        </mesh>
-      ))}
-      {/* heel tab and side stripe */}
-      <mesh position={[0, 0.06, -0.127]}>
-        <boxGeometry args={[0.03, 0.05, 0.006]} />
-        {m(style.accent, 0.5)}
-      </mesh>
-      {[-1, 1].map((sd) => (
-        <mesh key={sd} position={[sd * 0.0445, 0.04, 0]} rotation-y={(sd * Math.PI) / 2}>
-          <planeGeometry args={[0.16, 0.012]} />
-          {m(style.accent, 0.5)}
-        </mesh>
-      ))}
-    </group>
+    <Suspense fallback={null}>
+      <BootModel style={style} />
+    </Suspense>
   );
 }
+
+function BootModel({ style }: { style: BootStyle }) {
+  const { scene } = useGLTF(FILE);
+  const object = useMemo(() => {
+    const o = scene.clone(true);
+    const colour: Record<string, string> = { Upper: style.upper, Sole: style.sole, Accent: style.accent };
+    o.traverse((m: Object3D) => {
+      const mesh = m as Mesh;
+      if (!mesh.isMesh) return;
+      const mat = (mesh.material as MeshStandardMaterial).clone();
+      if (colour[mat.name]) mat.color.set(colour[mat.name]);
+      mesh.material = mat;
+      mesh.castShadow = true;
+    });
+    return o;
+  }, [scene, style]);
+  // the model's toe points to -z and its studs sit just below its origin
+  return <primitive object={object} rotation-y={Math.PI} position-y={0.0085} />;
+}
+
+useGLTF.preload(FILE);

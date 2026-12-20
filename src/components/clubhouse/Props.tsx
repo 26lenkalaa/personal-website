@@ -1,45 +1,46 @@
 "use client";
 
+import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
-import { Quaternion, Vector3, type Group } from "three";
+import { Suspense, useMemo, useRef } from "react";
+import { type Group, type Mesh, type Object3D } from "three";
+import { withBase } from "@/lib/withBase";
 import { C, useCanvasTexture } from "./helpers";
 import { ROOM } from "./Room";
 
-/** The 12 pentagon centers of a classic ball sit on the vertices of an icosahedron. */
-export function usePentagons(radius: number) {
-  return useMemo(() => {
-    const t = (1 + Math.sqrt(5)) / 2;
-    const raw = [
-      [-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0],
-      [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t],
-      [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1],
-    ];
-    return raw.map(([x, y, z]) => {
-      const dir = new Vector3(x, y, z).normalize();
-      const q = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), dir);
-      return { pos: dir.multiplyScalar(radius * 1.002), q };
-    });
-  }, [radius]);
-}
-
+/**
+ * The match ball, modelled in Blender (public/models/ball.glb): navy
+ * pentagons, white hexagons and pressed-in seams. A plain sphere stands in for
+ * the moment it takes to load.
+ */
 export function MiniBall({ radius = 0.11, castShadow = true }: { radius?: number; castShadow?: boolean }) {
-  const pentagons = usePentagons(radius);
   return (
-    <group>
-      <mesh castShadow={castShadow}>
-        <sphereGeometry args={[radius, 32, 24]} />
-        <meshStandardMaterial color={C.lily} roughness={0.45} />
-      </mesh>
-      {pentagons.map(({ pos, q }, i) => (
-        <mesh key={i} position={pos} quaternion={q}>
-          <circleGeometry args={[radius * 0.33, 5]} />
-          <meshStandardMaterial color={C.navy} roughness={0.5} polygonOffset polygonOffsetFactor={-2} />
+    <Suspense
+      fallback={
+        <mesh castShadow={castShadow}>
+          <sphereGeometry args={[radius, 32, 24]} />
+          <meshStandardMaterial color={C.lily} roughness={0.45} />
         </mesh>
-      ))}
-    </group>
+      }
+    >
+      <BallModel radius={radius} castShadow={castShadow} />
+    </Suspense>
   );
 }
+
+function BallModel({ radius, castShadow }: { radius: number; castShadow: boolean }) {
+  const { scene } = useGLTF(withBase("/models/ball.glb"));
+  const object = useMemo(() => {
+    const o = scene.clone(true);
+    o.traverse((m: Object3D) => {
+      if ((m as Mesh).isMesh) m.castShadow = castShadow;
+    });
+    return o;
+  }, [scene, castShadow]);
+  return <primitive object={object} scale={radius} />;
+}
+
+useGLTF.preload(withBase("/models/ball.glb"));
 
 
 
