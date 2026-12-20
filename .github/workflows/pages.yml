@@ -31,21 +31,58 @@ jobs:
           PAGES_BASE_PATH: /personal-website
       - run: npm run lint
       - run: npm run test:smoke
-      # Browser tests: click through the real 3D room and pages in the built site.
-      - run: npx playwright install --with-deps chromium webkit
-      - run: npm run test:e2e
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-traces
-          path: test-results/
-          retention-days: 7
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out
+      # the same build, for the browser test jobs below
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: out
+          retention-days: 1
+
+  # Browser tests: click through the real 3D room and pages in the built site.
+  # Each browser/device setup runs on its own machine at the same time, which
+  # takes the tests from ~9 minutes in one job to ~2-3.
+  e2e:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: chromium
+            browser: chromium
+          - project: android
+            browser: chromium
+          - project: webkit
+            browser: webkit
+          - project: iphone
+            browser: webkit
+    name: e2e (${{ matrix.project }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: out
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npx playwright test --project=${{ matrix.project }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces-${{ matrix.project }}
+          path: test-results/
+          retention-days: 7
 
   deploy:
-    needs: build
+    # publish only once every browser test job has passed
+    needs: [build, e2e]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
