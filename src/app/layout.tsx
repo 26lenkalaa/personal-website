@@ -16,6 +16,7 @@ const varsity = Graduate({ variable: "--nf-varsity", subsets: ["latin"], weight:
 
 const description = `${site.name}: ${site.tagline}`;
 const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+const ICON_VERSION = 2;
 
 export const metadata: Metadata = {
   // Origin only: Next adds the /personal-website base path to file URLs itself.
@@ -23,14 +24,16 @@ export const metadata: Metadata = {
   title: { default: site.brand, template: `%s · ${site.brand}` },
   // Declared explicitly with the base path: on GitHub Pages the site lives in
   // /personal-website/, where browsers won't find a root /favicon.ico on their own.
+  // The ?v= suffix gives the icons fresh URLs so browsers that cached
+  // "no icon" for this site fetch them again; bump it if the icon changes.
   icons: {
     icon: [
-      { url: `${base}/favicon.ico`, sizes: "32x32 48x48" },
-      { url: `${base}/icon.svg`, type: "image/svg+xml" },
-      { url: `${base}/icon-48.png`, type: "image/png", sizes: "48x48" },
+      { url: `${base}/favicon.ico?v=${ICON_VERSION}`, sizes: "32x32 48x48" },
+      { url: `${base}/icon-48.png?v=${ICON_VERSION}`, type: "image/png", sizes: "48x48" },
+      { url: `${base}/icon.svg?v=${ICON_VERSION}`, type: "image/svg+xml" },
     ],
-    shortcut: `${base}/favicon.ico`,
-    apple: `${base}/apple-touch-icon.png`,
+    shortcut: `${base}/favicon.ico?v=${ICON_VERSION}`,
+    apple: `${base}/apple-touch-icon.png?v=${ICON_VERSION}`,
   },
   description,
   openGraph: {
