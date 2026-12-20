@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { AdditiveBlending, DoubleSide, Vector2, type Group } from "three";
 import { projects } from "@/content/projects";
-import { springOut, C, smooth, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
+import { springOut, prefersReducedMotion, C, smooth, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
 import { ROOM } from "./Room";
@@ -67,13 +67,15 @@ function Trophy({ index, slug }: { index: number; slug: string }) {
     const g = ref.current;
     if (!g) return;
     const k = springOut(t.current);
+    // With reduced motion the trophy comes forward but doesn't bob or spin.
+    const still = prefersReducedMotion();
     // Positions are relative to the trophy's own shelf spot (the hotspot sits there).
     g.position.set(
       (out[0] - home[0]) * k,
-      (out[1] - home[1]) * k + Math.sin(k * Math.PI) * 0.25 + Math.sin(state.clock.elapsedTime * 1.5) * 0.02 * k,
+      (out[1] - home[1]) * k + Math.sin(k * Math.PI) * 0.25 + (still ? 0 : Math.sin(state.clock.elapsedTime * 1.5) * 0.02 * k),
       (out[2] - home[2]) * k,
     );
-    spin.current = selected ? spin.current + dt * 0.8 : spin.current * (1 - Math.min(dt * 3, 1));
+    spin.current = selected && !still ? spin.current + dt * 0.8 : spin.current * (1 - Math.min(dt * 3, 1));
     g.rotation.y = spin.current;
     g.scale.setScalar(0.95 - (index % 3) * 0.08 + k * 0.5);
   });

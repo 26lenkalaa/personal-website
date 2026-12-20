@@ -106,7 +106,7 @@ export function HUD() {
                 href="/simple"
                 className="mt-1.5 hidden text-[13px] text-lily/80 underline decoration-lily/30 underline-offset-4 transition hover:text-lily md:inline-block"
               >
-                Prefer a plain page? Simple view
+                Quick portfolio view <Arrow />
               </Link>
             </div>
           </motion.div>
