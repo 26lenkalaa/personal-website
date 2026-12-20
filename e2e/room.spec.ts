@@ -94,6 +94,17 @@ test.describe("the team sheet", () => {
     await expect(page.getByRole("button", { name: /team sheet/ })).toHaveCount(0);
   });
 
+  test("starts pulled out on every fresh visit, even if tucked away last time", async ({ page, isMobile }) => {
+    test.skip(isMobile, "the team sheet is desktop only");
+    await page.goto("");
+    await waitForRoom(page);
+    await page.getByRole("button", { name: "Tuck the team sheet away" }).click();
+    await expect(page.getByRole("button", { name: "Pull out the team sheet" })).toBeVisible();
+    await page.reload();
+    await waitForRoom(page);
+    await expect(page.getByRole("button", { name: "Tuck the team sheet away" })).toBeVisible();
+  });
+
   test("leaves the blog out until it has a post", async ({ page, isMobile }) => {
     test.skip(isMobile, "the team sheet is desktop only");
     test.skip(navStations.some((s) => s.href === "/blog"), "the blog has posts");
