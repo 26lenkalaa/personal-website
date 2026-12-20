@@ -7,6 +7,7 @@ import type { Group } from "three";
 import { posts } from "@/content/posts";
 import { C, display, smooth, text, useCanvasTexture, useEased, useIsAt, useWoodTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
+import { Sign } from "./Sign";
 import { Flask } from "./Personal";
 import { MiniBall } from "./Props";
 
@@ -167,7 +168,7 @@ export function Bookshelf() {
   const oak = useWoodTexture("#a77d55", [1, 1], 13);
   const backing = useWoodTexture("#4a3320", [1, 2], 17);
   return (
-    <Hotspot href="/blog" label="Bookshelf" position={SHELF_POS} rotation={[0, SHELF_ROT, 0]} labelPosition={[0, H + 0.3, 0.4]}>
+    <Hotspot href="/blog" label="Bookshelf" tag="Blog" position={SHELF_POS} rotation={[0, SHELF_ROT, 0]} labelPosition={[0, H + 0.3, 0.4]}>
       <mesh position={[0, H / 2, -D / 2 + 0.01]} receiveShadow>
         <boxGeometry args={[W, H, 0.02]} />
         <meshStandardMaterial map={backing} roughness={0.7} />
@@ -192,6 +193,7 @@ export function Bookshelf() {
         </mesh>
       ))}
 
+      <Sign text="BLOG" width={0.86} height={0.25} position={[0, H + 0.135, 0.06]} />
       {/* Bits and pieces so the shelf feels lived-in until the posts arrive */}
       <Notebook />
       <Photo />

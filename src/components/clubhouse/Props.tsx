@@ -5,9 +5,10 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { DoubleSide, Quaternion, Vector2, Vector3, type Group } from "three";
 import { site } from "@/content/site";
-import { C, display, useCanvasTexture } from "./helpers";
+import { C, useCanvasTexture } from "./helpers";
 import { ROOM, TUNNEL } from "./Room";
 import { Shirt } from "./Shirt";
+import { Sign } from "./Sign";
 
 /** The 12 pentagon centers of a classic ball sit on the vertices of an icosahedron. */
 export function usePentagons(radius: number) {
@@ -287,24 +288,6 @@ function Plant({ position }: { position: [number, number, number] }) {
   );
 }
 
-function Sign() {
-  // Small backlit sign by the tunnel
-  const tex = useCanvasTexture(512, 128, (ctx, w, h) => {
-    ctx.fillStyle = C.lily;
-    ctx.font = display(64);
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.letterSpacing = "10px";
-    ctx.fillText("PITCH", w / 2, h / 2 + 2);
-  });
-  return (
-    <mesh position={[TUNNEL.x, 2.9, ROOM.BACK + 0.02]}>
-      <planeGeometry args={[0.9, 0.22]} />
-      <meshBasicMaterial map={tex} transparent color={[1.1, 1.15, 1.25]} toneMapped={false} />
-    </mesh>
-  );
-}
-
 /** Everything that makes the room feel lived-in. */
 export function Props() {
   const { BACK, HALF } = ROOM;
@@ -323,7 +306,7 @@ export function Props() {
       <FramedShirt position={[HALF - 0.04, 1.95, 1.4]} rotation={-Math.PI / 2} number={site.number} name={site.name.split(" ").slice(-1)[0]} />
       <Plant position={[HALF - 0.45, 0, 4.4]} />
       <Plant position={[-HALF + 0.45, 0, 4.6]} />
-      <Sign />
+      <Sign text="CONTACT" width={1.25} height={0.25} position={[TUNNEL.x, 2.92, ROOM.BACK + 0.03]} />
       {/* dust drifting in the light */}
       <Sparkles count={70} scale={[11, 3.2, 10]} position={[0, 1.7, 0.5]} size={1.6} speed={0.15} opacity={0.35} color="#dbe6ff" />
     </>

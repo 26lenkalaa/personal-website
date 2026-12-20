@@ -1,0 +1,148 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { projects } from "@/content/projects";
+import { site } from "@/content/site";
+
+export const metadata: Metadata = { title: "Simple view" };
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="border-t border-navy/10 py-10">
+      <h2 className="font-display text-2xl font-extrabold tracking-tight">{title}</h2>
+      <div className="mt-5">{children}</div>
+    </section>
+  );
+}
+
+function Entries({ items }: { items: typeof site.experience }) {
+  return (
+    <ul className="space-y-5">
+      {items.map((item) => (
+        <li key={item.role + item.org}>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+            <p className="font-semibold">{item.role}</p>
+            <p className="text-sm text-navy/55">{item.when}</p>
+          </div>
+          <p className="text-navy/70">{item.org}</p>
+          {item.note && <p className="mt-1 text-navy/80">{item.note}</p>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const pill =
+  "rounded-full border border-navy/20 px-4 py-1.5 text-sm font-semibold text-navy transition hover:bg-navy hover:text-lily";
+
+/**
+ * Everything on the site as one plain page: no 3D, easy to skim, works with
+ * screen readers and on any device.
+ */
+export default function Simple() {
+  return (
+    <div className="fixed inset-0 z-40 overflow-y-auto bg-lily text-navy">
+      <div className="mx-auto max-w-3xl px-5 pb-20 pt-10 md:px-8 md:pt-16">
+        <header>
+          <Link href="/" className="text-sm font-semibold text-navy/60 transition hover:text-navy">
+            ← Back to the 3D room
+          </Link>
+          <h1 className="mt-8 font-display text-4xl font-extrabold tracking-tight md:text-5xl">{site.name}</h1>
+          <p className="mt-2 text-lg text-navy/70">
+            {site.studying} at Northeastern University · {site.location}
+          </p>
+          <p className="mt-4 max-w-2xl text-lg leading-relaxed">{site.tagline}</p>
+          <div className="mt-6 flex flex-wrap gap-2">
+            <a href={`mailto:${site.email}`} className="rounded-full bg-navy px-4 py-1.5 text-sm font-semibold text-lily">
+              {site.email}
+            </a>
+            {site.links.map((l) => (
+              <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className={pill}>
+                {l.label} ↗
+              </a>
+            ))}
+            {site.resumeUrl && (
+              <a href={site.resumeUrl} className={pill}>
+                Resume PDF
+              </a>
+            )}
+          </div>
+        </header>
+
+        <div className="mt-12">
+          <Section title="About">
+            <div className="space-y-4 leading-relaxed text-navy/85">
+              {site.bio.map((p) => (
+                <p key={p}>{p}</p>
+              ))}
+            </div>
+          </Section>
+
+          <Section title="Projects">
+            <div className="space-y-8">
+              {projects.map((p) => (
+                <article key={p.slug}>
+                  <h3 className="text-xl font-bold">{p.title}</h3>
+                  <p className="mt-1 font-medium text-navy/80">{p.summary}</p>
+                  <ul className="mt-3 flex flex-wrap gap-1.5">
+                    {p.tags.map((t) => (
+                      <li key={t} className="rounded-full bg-navy/5 px-2.5 py-1 text-xs font-medium text-navy/70">
+                        {t}
+                      </li>
+                    ))}
+                  </ul>
+                  <ul className="mt-3 list-disc space-y-1.5 pl-5 text-navy/80">
+                    {p.body.map((b) => (
+                      <li key={b}>{b}</li>
+                    ))}
+                  </ul>
+                  {p.links && (
+                    <div className="mt-3 flex gap-2">
+                      {p.links.map((l) => (
+                        <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className={pill}>
+                          {l.label} ↗
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+          </Section>
+
+          <Section title="Experience">
+            <Entries items={site.experience} />
+          </Section>
+
+          <Section title="Education">
+            <Entries items={site.education} />
+          </Section>
+
+          <Section title="Skills">
+            <ul className="flex flex-wrap gap-2">
+              {site.skills.map((s) => (
+                <li key={s} className="rounded-full bg-navy/5 px-3 py-1.5 text-sm font-medium">
+                  {s}
+                </li>
+              ))}
+            </ul>
+            <ul className="mt-5 space-y-1 text-navy/80">
+              {site.certifications.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+          </Section>
+
+          <Section title="Contact">
+            <p className="text-navy/80">
+              Email is the best way to reach me:{" "}
+              <a href={`mailto:${site.email}`} className="font-semibold underline underline-offset-4">
+                {site.email}
+              </a>
+            </p>
+          </Section>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -7,6 +7,7 @@ import type { Group } from "three";
 import { site } from "@/content/site";
 import { C, display, smooth, text, useCanvasTexture, useEased, useIsAt } from "./helpers";
 import { Hotspot } from "./Hotspot";
+import { Sign } from "./Sign";
 
 const BW = 1.9;
 const BH = 1.22;
@@ -198,12 +199,14 @@ export function Whiteboard() {
     <Hotspot
       href="/resume"
       label="Tactics board"
+      tag="Resume"
       position={BOARD_POS}
       rotation={[0, BOARD_ROT, 0]}
       labelPosition={[0, CENTER_Y + BH / 2 + 0.35, 0.3]}
     >
       <group ref={ref}>
         <Frame />
+        <Sign text="RESUME" width={1.04} height={0.24} position={[0, CENTER_Y + BH / 2 + 0.17, 0.02]} />
         <group position={[0, CENTER_Y, 0]}>
           {/* aluminium edge, then the board face */}
           <RoundedBox args={[BW + 0.05, BH + 0.05, 0.035]} radius={0.014} castShadow>
