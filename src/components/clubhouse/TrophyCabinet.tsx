@@ -2,10 +2,11 @@
 
 import { usePath } from "@/lib/usePath";
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
-import { AdditiveBlending, DoubleSide, Vector2, type Group } from "three";
+import { Suspense, useMemo, useRef } from "react";
+import { AdditiveBlending, DoubleSide, Vector2, type Group, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
+import { withBase } from "@/lib/withBase";
 import { projects } from "@/content/projects";
-import { RoundedBox } from "@react-three/drei";
+import { RoundedBox, useGLTF } from "@react-three/drei";
 import { springOut, prefersReducedMotion, C, smooth, useCanvasTexture, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
 import { MiniBall } from "./Props";
 import { Hotspot } from "./Hotspot";
@@ -64,6 +65,30 @@ export function Cup({ scale = 1, color = C.gold, handles = 2 }: { scale?: number
   );
 }
 
+const CUP_FILE = withBase("/models/cabinet-cup.glb");
+
+/** The project trophy, modelled in Blender (public/models/cabinet-cup.glb). */
+function CabinetCup() {
+  const { scene } = useGLTF(CUP_FILE);
+  const object = useMemo(() => {
+    const o = scene.clone(true);
+    o.traverse((m: Object3D) => {
+      const mesh = m as Mesh;
+      if (!mesh.isMesh) return;
+      const mat = (mesh.material as MeshStandardMaterial).clone();
+      mat.envMapIntensity = 2.2;
+      // mirror-polished gold reflects the dark cabinet and reads as black; satin reads as gold
+      if (mat.name === "Gold") mat.roughness = 0.34;
+      mesh.material = mat;
+      mesh.castShadow = true;
+    });
+    return o;
+  }, [scene]);
+  // the model's base sits on y = 0; the old cup's base top did, so drop it by the base height
+  return <primitive object={object} position-y={-0.04} />;
+}
+useGLTF.preload(CUP_FILE);
+
 /** One project's trophy. Clickable from anywhere: it opens that project and lifts out. */
 function Trophy({ index, slug }: { index: number; slug: string }) {
   const pathname = usePath();
@@ -101,7 +126,9 @@ function Trophy({ index, slug }: { index: number; slug: string }) {
       labelPosition={[0, 0.62, 0.05]}
     >
       <group ref={ref}>
-        <Cup />
+        <Suspense fallback={<Cup />}>
+          <CabinetCup />
+        </Suspense>
         {/* invisible, generous click target: the cup itself is thin and hard to hit */}
         <mesh position={[0, 0.18, 0]}>
           <boxGeometry args={[0.3, 0.46, 0.3]} />
