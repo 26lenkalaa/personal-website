@@ -7,8 +7,8 @@ import { Quaternion, Vector3, type Group } from "three";
 import { MiniBall } from "./Props";
 
 const R = 0.17;
-const BOUNDS = { minX: -5.0, maxX: 5.0, minZ: -3.9, maxZ: 6 };
-const START = new Vector3(1.6, R, 1.4);
+const BOUNDS = { minX: -3.6, maxX: 3.6, minZ: -3.9, maxZ: 4.5 };
+const START = new Vector3(1.1, R, -0.3);
 
 const axis = new Vector3();
 const spin = new Quaternion();

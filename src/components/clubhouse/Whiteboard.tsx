@@ -5,15 +5,15 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group } from "three";
 import { site } from "@/content/site";
-import { C, display, smooth, text, useCanvasTexture, useEased, useIsAt } from "./helpers";
+import { C, display, springOut, text, useCanvasTexture, useEased, useIsAt } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
 
-const BW = 1.9;
-const BH = 1.22;
-const CENTER_Y = 1.42;
-export const BOARD_POS: [number, number, number] = [5.38, 0, -2.9];
-export const BOARD_ROT = -(Math.PI / 2 - 0.35);
+const BW = 1.6;
+const BH = 1.03;
+const CENTER_Y = 1.36;
+export const BOARD_POS: [number, number, number] = [3.95, 0, -2.4];
+export const BOARD_ROT = -(Math.PI / 2 - 0.25);
 
 // 4-3-3, attacking to the right. [x, y] as fractions of the pitch.
 const FORMATION: [number, number][] = [
@@ -128,15 +128,15 @@ function Magnet({ number, keeper, position }: { number: number; keeper: boolean;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(String(number), w / 2, w / 2 + 3);
-  });
+  }, undefined, 1.25);
   return (
     <group position={position} rotation-x={Math.PI / 2}>
       <mesh castShadow>
-        <cylinderGeometry args={[0.038, 0.038, 0.014, 32]} />
+        <cylinderGeometry args={[0.032, 0.032, 0.012, 32]} />
         <meshStandardMaterial color={keeper ? C.gold : C.navy} roughness={0.35} />
       </mesh>
       <mesh position={[0, 0.0072, 0]} rotation-x={-Math.PI / 2}>
-        <circleGeometry args={[0.038, 32]} />
+        <circleGeometry args={[0.032, 32]} />
         <meshStandardMaterial map={top} roughness={0.35} />
       </mesh>
     </group>
@@ -192,7 +192,7 @@ export function Whiteboard() {
   const t = useEased(useIsAt("/resume"), 2.6);
   const ref = useRef<Group>(null);
   useFrame(() => {
-    if (ref.current) ref.current.position.z = smooth(t.current) * 0.5;
+    if (ref.current) ref.current.position.z = springOut(t.current) * 0.5;
   });
 
   return (
@@ -206,7 +206,7 @@ export function Whiteboard() {
     >
       <group ref={ref}>
         <Frame />
-        <Sign text="RESUME" width={1.04} height={0.24} position={[0, CENTER_Y + BH / 2 + 0.17, 0.02]} />
+        <Sign text="RESUME" width={0.96} height={0.22} position={[0, CENTER_Y + BH / 2 + 0.17, 0.02]} />
         <group position={[0, CENTER_Y, 0]}>
           {/* aluminium edge, then the board face */}
           <RoundedBox args={[BW + 0.05, BH + 0.05, 0.035]} radius={0.014} castShadow>

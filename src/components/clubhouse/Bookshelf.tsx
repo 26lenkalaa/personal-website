@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group } from "three";
 import { posts } from "@/content/posts";
-import { C, display, smooth, text, useCanvasTexture, useEased, useIsAt, useWoodTexture } from "./helpers";
+import { springOut, C, display, text, useCanvasTexture, useEased, useIsAt, useWoodTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
 import { Flask } from "./Personal";
@@ -26,7 +26,7 @@ function Textbook({ title, index }: { title: string; index: number }) {
   });
   const t = 0.04;
   return (
-    <mesh position={[-0.6, 0.58 + 0.02 + t / 2 + index * t, 0.02]} rotation-y={index * 0.06 - 0.08} castShadow>
+    <mesh position={[-0.45, 0.58 + 0.02 + t / 2 + index * t, 0.02]} rotation-y={index * 0.06 - 0.08} castShadow>
       <boxGeometry args={[0.3, t, 0.22]} />
       <meshStandardMaterial attach="material-0" color={bg} />
       <meshStandardMaterial attach="material-1" color={bg} />
@@ -38,13 +38,13 @@ function Textbook({ title, index }: { title: string; index: number }) {
   );
 }
 
-const W = 2.3;
+const W = 1.8;
 const H = 2.3;
 const D = 0.38;
 const SHELF_Y = [0.08, 0.58, 1.08, 1.58, 2.08];
 const BOOK_COLORS = [C.navy, C.lily, C.navySoft, C.gold, "#5b6b8c", "#2e4a3b"];
-export const SHELF_POS: [number, number, number] = [-5.38, 0, -2.9];
-export const SHELF_ROT = Math.PI / 2 - 0.35;
+export const SHELF_POS: [number, number, number] = [-3.95, 0, -2.4];
+export const SHELF_ROT = Math.PI / 2 - 0.25;
 
 /** Books for posts, left to right from the middle shelf up. */
 function layoutBooks() {
@@ -86,7 +86,7 @@ function Notebook() {
   useFrame((state) => {
     const g = ref.current;
     if (!g) return;
-    const k = smooth(t.current);
+    const k = springOut(t.current);
     g.position.set(
       0.45 - k * 0.45,
       1.08 + 0.035 + k * 0.32 + Math.sin(state.clock.elapsedTime * 1.4) * 0.01 * k,
@@ -130,7 +130,7 @@ function Photo() {
     ctx.strokeRect(100, 150, 100, 70);
   });
   return (
-    <group position={[-0.55, 1.58 + 0.16, -0.08]} rotation-x={-0.12}>
+    <group position={[-0.4, 1.58 + 0.16, -0.08]} rotation-x={-0.12}>
       <mesh>
         <boxGeometry args={[0.36, 0.28, 0.025]} />
         <meshStandardMaterial color={C.woodDark} />
@@ -151,7 +151,7 @@ function Scarf() {
     }
   });
   return (
-    <group position={[0.75, 2.1, 0.1]}>
+    <group position={[0.55, 2.1, 0.1]}>
       <mesh position={[0, -0.25, 0.09]} rotation-x={0.08}>
         <planeGeometry args={[0.16, 0.5]} />
         <meshStandardMaterial map={tex} side={2} roughness={0.9} />
@@ -198,7 +198,7 @@ export function Bookshelf() {
       <Notebook />
       <Photo />
       <Scarf />
-      <group position={[0.5, 0.58 + 0.1, 0]}>
+      <group position={[0.45, 0.58 + 0.1, 0]}>
         <MiniBall radius={0.085} />
       </group>
       {/* textbooks for the degree, lying on their side */}
@@ -206,7 +206,7 @@ export function Bookshelf() {
         <Textbook key={title} title={title} index={i} />
       ))}
       <Flask position={[0.05, 0.58 + 0.02, 0.02]} />
-      <group position={[-0.8, 2.1, 0]}>
+      <group position={[-0.6, 2.1, 0]}>
         <mesh position={[0, 0.07, 0]}>
           <cylinderGeometry args={[0.07, 0.055, 0.14, 20]} />
           <meshStandardMaterial color={C.lily} roughness={0.6} />
@@ -227,7 +227,7 @@ export function Bookshelf() {
         <meshStandardMaterial color={C.gold} metalness={1} roughness={0.3} />
       </mesh>
       {[-0.06, 0.06].map((x) => (
-        <RoundedBox key={x} args={[0.09, 0.08, 0.26]} radius={0.03} position={[0.75 + x, 0.08 + 0.06, 0]}>
+        <RoundedBox key={x} args={[0.09, 0.08, 0.26]} radius={0.03} position={[0.55 + x, 0.08 + 0.06, 0]}>
           <meshStandardMaterial color="#0b0f1a" roughness={0.4} />
         </RoundedBox>
       ))}

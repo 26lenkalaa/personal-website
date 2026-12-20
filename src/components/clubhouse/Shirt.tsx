@@ -252,29 +252,41 @@ function drawShirt(
   }
 }
 
-/** A white home shirt seen from both sides (back faces +z). */
+/**
+ * A white home shirt, back facing +z. Most shirts hang with their backs out,
+ * so only shirts that turn around (mine) get a front; the rest stay light.
+ */
 export function Shirt({
   number,
   name,
   width = 0.66,
+  front = false,
 }: {
   number: number;
   name?: string;
   width?: number;
+  front?: boolean;
 }) {
-  const back = useCanvasTexture(512, 600, (ctx, w) => drawShirt(ctx, w, "back", number, name), undefined, name ? 2 : 1.5);
-  const front = useCanvasTexture(512, 600, (ctx, w) => drawShirt(ctx, w, "front", number), undefined, 1.5);
+  const back = useCanvasTexture(512, 600, (ctx, w) => drawShirt(ctx, w, "back", number, name), undefined, name ? 2 : 1);
   const h = width * (600 / 512);
   return (
     <group>
       <mesh position={[0, 0, 0.002]} castShadow>
         <planeGeometry args={[width, h]} />
-        <meshStandardMaterial map={back} transparent alphaTest={0.5} roughness={0.8} />
+        <meshStandardMaterial map={back} transparent alphaTest={0.5} roughness={0.8} side={front ? 0 : 2} />
       </mesh>
-      <mesh rotation-y={Math.PI} position={[0, 0, -0.002]}>
-        <planeGeometry args={[width, h]} />
-        <meshStandardMaterial map={front} transparent alphaTest={0.5} roughness={0.8} />
-      </mesh>
+      {front && <ShirtFront number={number} width={width} />}
     </group>
+  );
+}
+
+function ShirtFront({ number, width }: { number: number; width: number }) {
+  const tex = useCanvasTexture(512, 600, (ctx, w) => drawShirt(ctx, w, "front", number), undefined, 2);
+  const h = width * (600 / 512);
+  return (
+    <mesh rotation-y={Math.PI} position={[0, 0, -0.002]}>
+      <planeGeometry args={[width, h]} />
+      <meshStandardMaterial map={tex} transparent alphaTest={0.5} roughness={0.8} />
+    </mesh>
   );
 }

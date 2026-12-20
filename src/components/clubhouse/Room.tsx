@@ -1,6 +1,5 @@
 "use client";
 
-import { MeshReflectorMaterial } from "@react-three/drei";
 import { useLayoutEffect, useRef } from "react";
 import { AdditiveBlending, Matrix4, type InstancedMesh } from "three";
 import { site } from "@/content/site";
@@ -15,12 +14,12 @@ import {
   useWoodTexture,
 } from "./helpers";
 
-export const ROOM = { H: 3.6, BACK: -5, FRONT: 12, HALF: 6 };
+export const ROOM = { H: 3.4, BACK: -5, FRONT: 9, HALF: 4.3 };
 // The tunnel opening in the back wall
-export const TUNNEL = { x: -4.2, width: 1.5, height: 2.6 };
+export const TUNNEL = { x: -3.4, width: 1.2, height: 2.5 };
 const WAINSCOT = 1.15;
 
-/** Polished resin floor with soft reflections. */
+/** Polished resin floor. */
 function Floor() {
   const tex = useCanvasTexture(
     1024,
@@ -48,26 +47,19 @@ function Floor() {
   return (
     <mesh rotation-x={-Math.PI / 2} position={[0, 0, (ROOM.FRONT + ROOM.BACK) / 2]} receiveShadow>
       <planeGeometry args={[ROOM.HALF * 2, depth]} />
-      <MeshReflectorMaterial
-        map={tex}
-        blur={[600, 200]}
-        resolution={1024}
-        mixBlur={1}
-        mixStrength={0.9}
-        mixContrast={1}
-        depthScale={1}
-        minDepthThreshold={0.6}
-        maxDepthThreshold={1.2}
-        roughness={0.88}
-        metalness={0.1}
-        mirror={0}
-      />
+      {/* Satin resin: picks up soft highlights from the environment. A true
+          reflector re-rendered the whole room every frame and was the single
+          biggest cost on the page. */}
+      <meshStandardMaterial map={tex} roughness={0.62} metalness={0.08} envMapIntensity={1.1} />
     </mesh>
   );
 }
 
 function Crest() {
-  const tex = useCanvasTexture(1024, 1024, (ctx, w) => {
+  const tex = useCanvasTexture(
+    1024,
+    1024,
+    (ctx, w) => {
     const c = w / 2;
     ctx.strokeStyle = C.lily;
     ctx.fillStyle = C.lily;
@@ -95,10 +87,13 @@ function Crest() {
       ctx.fillText(ring[i], 0, 0);
       ctx.restore();
     }
-  });
+    },
+    undefined,
+    1.5,
+  );
   return (
-    <mesh rotation-x={-Math.PI / 2} position={[0, 0.004, 0.8]}>
-      <planeGeometry args={[3.2, 3.2]} />
+    <mesh rotation-x={-Math.PI / 2} position={[0, 0.004, -0.6]}>
+      <planeGeometry args={[2.6, 2.6]} />
       <meshStandardMaterial map={tex} transparent roughness={0.6} depthWrite={false} />
     </mesh>
   );
@@ -119,7 +114,7 @@ function Motto() {
     ctx.fillText(line, 0, 0);
   });
   return (
-    <mesh position={[0, 3.0, ROOM.BACK + 0.012]}>
+    <mesh position={[0, 2.86, ROOM.BACK + 0.012]}>
       <planeGeometry args={[4.2, 0.33]} />
       {/* no depth write, so the cove glow behind still shows through around the letters */}
       <meshStandardMaterial map={tex} transparent roughness={0.9} depthWrite={false} />
@@ -200,21 +195,21 @@ function Wall({
 function CeilingLights() {
   return (
     <>
-      {[-3.2, 0, 3.2].map((x) => (
-        <group key={x} position={[x, ROOM.H - 0.005, -1.4]}>
+      {[-2.3, 0, 2.3].map((x) => (
+        <group key={x} position={[x, ROOM.H - 0.005, -1.8]}>
           <mesh rotation-x={Math.PI / 2}>
-            <planeGeometry args={[0.24, 6.6]} />
+            <planeGeometry args={[0.24, 5.6]} />
             <meshStandardMaterial color="#05080f" />
           </mesh>
           <mesh rotation-x={Math.PI / 2} position={[0, -0.004, 0]}>
-            <planeGeometry args={[0.1, 6.4]} />
+            <planeGeometry args={[0.1, 5.4]} />
             <meshBasicMaterial color={[1.25, 1.27, 1.32]} toneMapped={false} />
           </mesh>
         </group>
       ))}
       {/* round speakers */}
-      {[-4.8, 4.8].map((x) => (
-        <mesh key={x} rotation-x={Math.PI / 2} position={[x, ROOM.H - 0.006, -3.8]}>
+      {[-3.5, 3.5].map((x) => (
+        <mesh key={x} rotation-x={Math.PI / 2} position={[x, ROOM.H - 0.006, -3.6]}>
           <circleGeometry args={[0.16, 32]} />
           <meshStandardMaterial color="#d9dee8" roughness={0.6} />
         </mesh>
