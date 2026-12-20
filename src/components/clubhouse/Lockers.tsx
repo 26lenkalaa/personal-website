@@ -26,7 +26,7 @@ function Nameplate({ number, mine }: { number: number; mine: boolean }) {
     ctx.fillStyle = mine ? C.lily : "#dfe4ec";
     ctx.fillRect(0, 0, w, h);
     if (mine) {
-      drawKitName(ctx, site.name.split(" ").slice(-1)[0], w * 0.58, h / 2 + 2, 260);
+      drawKitName(ctx, site.name.split(" ").slice(-1)[0], w * 0.6, h / 2 + 2, 260, 46);
       drawKitNumber(ctx, String(number), w * 0.16, h / 2, 74, 110);
     } else {
       drawKitNumber(ctx, String(number), w / 2, h / 2, 74, 130);
