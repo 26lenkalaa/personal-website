@@ -95,8 +95,8 @@ async function Project({
                 <Image
                   src={withBase(img.src)}
                   alt={img.alt}
-                  width={1280}
-                  height={800}
+                  width={img.width}
+                  height={img.height}
                   className="h-auto w-full"
                 />
               </Zoomable>

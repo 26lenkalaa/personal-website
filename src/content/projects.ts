@@ -9,7 +9,8 @@ export type Project = {
   tags: string[];
   links?: { label: string; href: string }[];
   /** Screenshots in /public/projects. */
-  images?: { src: string; alt: string; caption: string }[];
+  /** width and height are the file's real pixel size, so the page reserves the right space. */
+  images?: { src: string; alt: string; caption: string; width: number; height: number }[];
   body: string[];
 };
 
@@ -29,11 +30,15 @@ export const projects: Project[] = [
     images: [
       {
         src: "/projects/tabet-matches.jpg",
+        width: 942,
+        height: 588,
         alt: "TaBet's match explorer showing a Brighton v Ipswich forecast next to the market and predicted line-ups",
         caption: "The match explorer: every Premier League match, the forecast next to the market, and predicted line-ups.",
       },
       {
         src: "/projects/tabet-research.jpg",
+        width: 942,
+        height: 588,
         alt: "Line chart of TaBet's log-loss gap to the market over the 2022-26 backtest",
         caption: "The research page: the full model's gap to the market across the 2022-26 backtest (lower is better).",
       },
@@ -56,6 +61,8 @@ export const projects: Project[] = [
     images: [
       {
         src: "/projects/watertracker-imessage.jpg",
+        width: 1138,
+        height: 340,
         alt: "iMessage thread: a water reminder showing 0 of 128 oz and a progress bar, then a follow-up an hour later asking how much",
         caption: "A reminder in Messages, then the follow-up when no reply comes after an hour.",
       },
@@ -77,6 +84,8 @@ export const projects: Project[] = [
     images: [
       {
         src: "/projects/cvc-transition.jpg",
+        width: 1296,
+        height: 658,
         alt: "Plot of the absorbance ratio across ten wells from lowest to highest concentration, rising steeply then levelling off, with a dashed line marking the detected transition",
         caption: "One sample: the absorbance ratio climbs, then levels off. The dashed line is the transition the tool found, with high confidence.",
       },

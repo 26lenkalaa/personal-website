@@ -51,7 +51,7 @@ export default function Simple() {
     <div className="fixed inset-0 z-40 overflow-y-auto bg-lily text-navy">
       <div className="mx-auto max-w-3xl px-5 pb-20 pt-10 md:px-8 md:pt-16">
         <header>
-          <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy/60 transition hover:text-navy">
+          <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy/80 transition hover:text-navy">
             <Arrow dir="left" /> Back to the 3D room
           </Link>
           <h1 className="mt-8 font-display text-4xl font-extrabold tracking-tight md:text-5xl">{site.name}</h1>
@@ -117,7 +117,7 @@ export default function Simple() {
                     {p.images?.slice(0, 1).map((img) => (
                       <figure key={img.src} className="overflow-hidden rounded-2xl border border-navy/10">
                         <Zoomable label={img.caption}>
-                          <Image src={withBase(img.src)} alt={img.alt} width={1280} height={800} className="h-auto w-full" />
+                          <Image src={withBase(img.src)} alt={img.alt} width={img.width} height={img.height} className="h-auto w-full" />
                         </Zoomable>
                         <figcaption className="bg-white px-3 py-2 text-xs text-navy/60">{img.caption}</figcaption>
                       </figure>
