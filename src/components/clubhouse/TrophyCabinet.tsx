@@ -15,7 +15,10 @@ const H = 2.2;
 const D = 0.5;
 // All the trophies stand in one evenly spaced row on a single shelf.
 const SHELF_Y = 1.2;
-const SPACING = 0.32;
+// Spacing (and size) shrink to fit when more projects are added, so a fifth or
+// sixth trophy still fits on the shelf without crowding.
+const SPACING = Math.min(0.32, (W - 0.2) / projects.length);
+const SIZE = 0.9 * Math.min(1, SPACING / 0.32);
 const slotX = (i: number) => (i - (projects.length - 1) / 2) * SPACING;
 const SLOTS = projects.map((_, i) => slotX(i));
 // For see-through or decorative parts that shouldn't catch clicks.
@@ -78,7 +81,7 @@ function Trophy({ index, slug }: { index: number; slug: string }) {
     );
     spin.current = selected && !still ? spin.current + dt * 0.8 : spin.current * (1 - Math.min(dt * 3, 1));
     g.rotation.y = spin.current;
-    g.scale.setScalar(0.9 + k * 0.5);
+    g.scale.setScalar(SIZE + k * 0.5);
   });
 
   return (
@@ -174,7 +177,7 @@ export function TrophyCabinet() {
       {/* warm light falling on each trophy */}
       {SLOTS.map((x) => (
         <mesh key={x} position={[x, (H + SHELF_Y) / 2 - 0.05, 0]} raycast={noHit}>
-          <coneGeometry args={[0.15, H - SHELF_Y - 0.1, 24, 1, true]} />
+          <coneGeometry args={[0.15 * Math.min(1, SPACING / 0.32), H - SHELF_Y - 0.1, 24, 1, true]} />
           <meshBasicMaterial map={glow} color="#ffd9a0" transparent opacity={0.05} blending={AdditiveBlending} depthWrite={false} side={DoubleSide} />
         </mesh>
       ))}

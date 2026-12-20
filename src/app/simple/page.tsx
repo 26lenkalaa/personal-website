@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ProjectDiagram } from "@/components/ProjectDiagram";
+import { ProjectDiagram, diagramTitle } from "@/components/ProjectDiagram";
+import { Zoomable } from "@/components/Zoomable";
 import type { ReactNode } from "react";
 import { projects } from "@/content/projects";
 import { site } from "@/content/site";
@@ -110,10 +111,14 @@ export default function Simple() {
                     ))}
                   </ul>
                   <div className="mt-4 grid gap-3 md:grid-cols-2">
-                    <ProjectDiagram slug={p.slug} />
+                    <Zoomable label={diagramTitle(p.slug)}>
+                      <ProjectDiagram slug={p.slug} />
+                    </Zoomable>
                     {p.images?.slice(0, 1).map((img) => (
                       <figure key={img.src} className="overflow-hidden rounded-2xl border border-navy/10">
-                        <Image src={withBase(img.src)} alt={img.alt} width={1280} height={800} className="h-auto w-full" />
+                        <Zoomable label={img.caption}>
+                          <Image src={withBase(img.src)} alt={img.alt} width={1280} height={800} className="h-auto w-full" />
+                        </Zoomable>
                         <figcaption className="bg-white px-3 py-2 text-xs text-navy/60">{img.caption}</figcaption>
                       </figure>
                     ))}

@@ -3,6 +3,8 @@ import { projects } from "../src/content/projects";
 import { clickObject, trackErrors, waitForRoom } from "./helpers";
 
 test.describe("the 3D room", () => {
+  // On phones the room is wider than the screen and pans, so objects are tapped
+  // through the link bar instead (tested below); 3D clicks are checked on desktop.
   test("loads without errors", async ({ page }) => {
     const errors = trackErrors(page);
     await page.goto("");
@@ -14,7 +16,8 @@ test.describe("the 3D room", () => {
 
   // Each trophy opens its own project. The label text is the project's title.
   for (const p of projects) {
-    test(`clicking the ${p.title} trophy opens its project`, async ({ page }) => {
+    test(`clicking the ${p.title} trophy opens its project`, async ({ page, isMobile }) => {
+      test.skip(isMobile, "desktop only");
       await page.goto("");
       await waitForRoom(page);
       await clickObject(page, p.title);
@@ -31,7 +34,8 @@ test.describe("the 3D room", () => {
     { label: "the trophy cabinet", path: "projects", heading: /projects|trophy/i },
   ];
   for (const o of objects) {
-    test(`clicking ${o.label} opens ${o.path}`, async ({ page }) => {
+    test(`clicking ${o.label} opens ${o.path}`, async ({ page, isMobile }) => {
+      test.skip(isMobile, "desktop only");
       await page.goto("");
       await waitForRoom(page);
       await clickObject(page, o.label);
@@ -53,7 +57,8 @@ test.describe("the 3D room", () => {
 });
 
 test.describe("the team sheet", () => {
-  test("links to every section, shows only in the room, and tucks away", async ({ page }) => {
+  test("links to every section, shows only in the room, and tucks away", async ({ page, isMobile }) => {
+    test.skip(isMobile, "the team sheet is desktop only; phones get the link bar");
     await page.goto("");
     await waitForRoom(page);
 
@@ -76,4 +81,16 @@ test.describe("the team sheet", () => {
     await expect(page).toHaveURL(new RegExp(`/projects/${projects[0].slug}/?$`));
     await expect(page.getByRole("button", { name: /team sheet/ })).toHaveCount(0);
   });
+});
+
+test("phones get a link bar to the main sections", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "phone only");
+  await page.goto("");
+  await waitForRoom(page);
+  for (const [name, path] of [["Projects", "projects"], ["Resume", "resume"], ["Simple view", "simple"]]) {
+    await page.getByRole("link", { name, exact: true }).first().click();
+    await expect(page).toHaveURL(new RegExp(`/${path}/?$`));
+    await page.goto("");
+    await waitForRoom(page);
+  }
 });

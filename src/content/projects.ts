@@ -84,7 +84,7 @@ export const projects: Project[] = [
     body: [
       "The tool detects where vesicles transition in plate-reader spectra using an R² drop breakpoint, and reports a confidence level for each one.",
       "Plate maps are written in YAML, and every file gets its own Markdown and JSON report.",
-      "I also trained a supervised scikit-learn model to compare against the breakpoint method, and kept it as an experiment. GitHub Actions runs CI, and an optional Claude API review flags unusual results for a person to check.",
+      "I also trained a supervised scikit-learn model to compare against the breakpoint method, and kept it as an experiment. With only 20 labelled wells, I scored it with leave-one-out cross-validation: it put about 80% of wells on the correct side of the transition. GitHub Actions runs CI, and an optional Claude API review flags unusual results for a person to check.",
     ],
   },
   {

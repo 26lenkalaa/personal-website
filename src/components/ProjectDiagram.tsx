@@ -36,7 +36,7 @@ const diagrams: Record<string, Diagram> = {
     ],
   },
   watertracker: {
-    title: "One reminder, one reply, all on the Mac",
+    title: "Runs on the Mac; AI parsing is an optional cloud call",
     height: 350,
     nodes: [
       { id: "agent", x: 10, y: 10, w: 220, label: "Reminder loop", sub: "macOS LaunchAgent", tone: "navy" },
@@ -65,7 +65,7 @@ const diagrams: Record<string, Diagram> = {
       { id: "ratio", x: 100, y: 105, w: 320, label: "Ratio at a fixed wavelength pair", sub: "pair auto-picked from the data", tone: "navy" },
       { id: "groups", x: 100, y: 190, w: 320, label: "Group typing", sub: "series · replicate · baseline", tone: "navy" },
       { id: "r2", x: 10, y: 280, w: 240, label: "R² breakpoint", sub: "reported with a confidence level", tone: "gold" },
-      { id: "ml", x: 270, y: 280, w: 240, label: "Logistic regression", sub: "experiment · LOOCV ≈ 80%", tone: "soft" },
+      { id: "ml", x: 270, y: 280, w: 240, label: "Logistic regression", sub: "experiment · 80% of 20 wells (LOOCV)", tone: "soft" },
     ],
     edges: [
       { from: "csv", to: "ratio" },
@@ -117,6 +117,8 @@ function edgePoint(n: Node, tx: number, ty: number) {
 export function hasDiagram(slug: string) {
   return slug in diagrams;
 }
+
+export const diagramTitle = (slug: string) => diagrams[slug]?.title ?? "Diagram";
 
 export function ProjectDiagram({ slug }: { slug: string }) {
   const d = diagrams[slug];
