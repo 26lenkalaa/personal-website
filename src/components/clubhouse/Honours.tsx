@@ -1,11 +1,12 @@
 "use client";
 
-import { useGLTF } from "@react-three/drei";
-import { Suspense, useMemo, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { type Material, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
-import { withBase } from "@/lib/withBase";
+import { assetUrl } from "@/lib/assets";
+import { useGLB } from "./loaders";
 import { C, display, text, useCanvasTexture } from "./helpers";
 import { crispOnCompile, mergeByMaterial } from "./useModel";
+import { Optional } from "./Optional";
 
 /**
  * A nod to each legend in their locker: the honour they're best known for,
@@ -53,7 +54,7 @@ function Plaque({ title, detail }: { title: string; detail: string }) {
  * reflections. Loaded on its own so the room never waits for it.
  */
 function Model({ file, scale, rotationY = 0, lift = 0 }: { file: string; scale: number; rotationY?: number; lift?: number }) {
-  const { scene } = useGLTF(withBase(`/models/${file}`));
+  const { scene } = useGLB(assetUrl(`/models/${file}`));
   const object = useMemo(() => {
     const o = scene.clone(true);
     const copies = new Map<Material, MeshStandardMaterial>();
@@ -97,10 +98,10 @@ export function Honour({ player }: { player: string }) {
   if (!h) return null;
   return (
     <group position={[0, 0.53, -0.08]}>
-      <Suspense fallback={null}>{h.trophy}</Suspense>
+      <Optional>{h.trophy}</Optional>
       <Plaque title={h.title} detail={h.detail} />
     </group>
   );
 }
 
-for (const f of ["ballon-dor.glb", "golden-boot.glb", "champions-league.glb", "league-cup.glb"]) useGLTF.preload(withBase(`/models/${f}`));
+for (const f of ["ballon-dor.glb", "golden-boot.glb", "champions-league.glb", "league-cup.glb"]) useGLB.preload(assetUrl(`/models/${f}`));

@@ -2,13 +2,14 @@
 
 import { RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
 import { MeshStandardMaterial, type Group, type Texture } from "three";
 import { site } from "@/content/site";
 import { C, display, springOut, text, useCanvasTexture, useEased, useIsAt } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
 import { crispMaps, preloadModel, useModel } from "./useModel";
+import { Optional } from "./Optional";
 
 const BW = 1.6;
 const BH = 1.03;
@@ -133,9 +134,9 @@ function Magnet({ number, keeper, position }: { number: number; keeper: boolean;
   });
   return (
     <group position={position} rotation-x={Math.PI / 2}>
-      <Suspense fallback={null}>
+      <Optional>
         <MagnetModel top={top} keeper={keeper} />
-      </Suspense>
+      </Optional>
     </group>
   );
 }
@@ -236,9 +237,9 @@ export function Whiteboard() {
     >
       <group ref={ref}>
         {/* stand, casters, trim, tray and board face: modelled in Blender */}
-        <Suspense fallback={<Frame />}>
+        <Optional fallback={<Frame />}>
           <BoardModel tex={tex} />
-        </Suspense>
+        </Optional>
         <Sign text="RESUME" width={0.96} height={0.22} position={[0, CENTER_Y + BH / 2 + 0.17, 0.02]} />
         <group position={[0, CENTER_Y, 0]}>
           {FORMATION.map(([fx, fy], i) => {
@@ -247,9 +248,9 @@ export function Whiteboard() {
             return <Magnet key={i} number={i + 1} keeper={i === 0} position={[x, y, 0.03]} />;
           })}
           {/* markers and an eraser on the model's tray */}
-          <Suspense fallback={null}>
+          <Optional>
             <TrayProps />
-          </Suspense>
+          </Optional>
         </group>
       </group>
     </Hotspot>

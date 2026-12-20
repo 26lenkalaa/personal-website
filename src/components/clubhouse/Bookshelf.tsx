@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useRef } from "react";
+import { useRef } from "react";
 import { MeshStandardMaterial, type Group, type Texture } from "three";
 import { posts } from "@/content/posts";
 import { springOut, C, display, text, useCanvasTexture, useEased, useIsAt, useWoodTexture } from "./helpers";
@@ -9,6 +9,7 @@ import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
 import { Flask } from "./Personal";
 import { crispMaps, preloadModel, useModel } from "./useModel";
+import { Optional } from "./Optional";
 
 // The four textbooks in textbooks.glb, bottom to top, and their cloth colours.
 const TEXTBOOKS = ["Linear Algebra", "Probability", "Discrete Structures", "Program Design"];
@@ -126,9 +127,9 @@ function Notebook() {
   });
   return (
     <group ref={ref}>
-      <Suspense fallback={null}>
+      <Optional>
         <NotebookModel cover={cover} />
-      </Suspense>
+      </Optional>
     </group>
   );
 }
@@ -170,9 +171,9 @@ function Photo() {
   });
   return (
     <group position={[-0.4, 1.58 + 0.16, -0.08]} rotation-x={-0.12}>
-      <Suspense fallback={null}>
+      <Optional>
         <PhotoModel tex={tex} />
-      </Suspense>
+      </Optional>
     </group>
   );
 }
@@ -186,9 +187,9 @@ preloadModel("scarf.glb");
 function Scarf() {
   return (
     <group position={[0.55, 2.1, 0.1]}>
-      <Suspense fallback={null}>
+      <Optional>
         <ScarfModel />
-      </Suspense>
+      </Optional>
     </group>
   );
 }
@@ -214,9 +215,9 @@ export function Bookshelf() {
   const backing = useWoodTexture("#3b2819", [0.5, 0.5], 17);
   return (
     <Hotspot href="/blog" label="the bookshelf" position={SHELF_POS} rotation={[0, SHELF_ROT, 0]} labelPosition={[0, H + 0.3, 0.4]}>
-      <Suspense fallback={null}>
+      <Optional>
         <ShelfModel oak={oak} backing={backing} />
-      </Suspense>
+      </Optional>
 
       {BOOKS.map(({ post, w, h, position, color }) => (
         <mesh key={post.slug} position={position} castShadow>
@@ -231,9 +232,9 @@ export function Bookshelf() {
       <Photo />
       <Scarf />
       {/* textbooks for the degree, lying on their side */}
-      <Suspense fallback={null}>
+      <Optional>
         <TextbooksModel />
-      </Suspense>
+      </Optional>
       <Flask position={[0.05, 0.58 + 0.02, 0.02]} />
     </Hotspot>
   );

@@ -1,7 +1,7 @@
 "use client";
 
-import { useTexture } from "@react-three/drei";
-import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
+import { useLoader } from "@react-three/fiber";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import {
   AdditiveBlending,
   BufferAttribute,
@@ -17,7 +17,6 @@ import {
   type Texture,
 } from "three";
 import { site } from "@/content/site";
-import { withBase } from "@/lib/withBase";
 import { LIGHTMAPS, lightmapIntensity, type LightmapName } from "./lightmaps";
 import { preloadModel, useModel } from "./useModel";
 import {
@@ -30,6 +29,9 @@ import {
   usePlasterTexture,
   useWoodTexture,
 } from "./helpers";
+import { assetUrl } from "@/lib/assets";
+import { LightmapLoader } from "./loaders";
+import { Optional } from "./Optional";
 
 export const ROOM = { H: 3.4, BACK: -5, FRONT: 9, HALF: 4.9 };
 // The tunnel opening in the back wall
@@ -43,16 +45,10 @@ export const TUNNEL = { x: -3.75, width: 1.2, height: 2.5 };
  * lighting them every frame.
  */
 function useLightmaps(): Record<string, Texture> {
-  const urls = useMemo(() => Object.fromEntries(LIGHTMAPS.map((n) => [n, withBase(`/lightmaps/${n}.webp`)])), []);
-  const tex = useTexture(urls) as Record<string, Texture>;
-  return useMemo(() => {
-    for (const t of Object.values(tex)) {
-      t.flipY = false; // baked in Blender's UV space, like a glTF texture
-      t.colorSpace = SRGBColorSpace;
-      t.needsUpdate = true;
-    }
-    return tex;
-  }, [tex]);
+  const urls = useMemo(() => LIGHTMAPS.map((n) => assetUrl(`/lightmaps/${n}.webp`)), []);
+  // retried if a download fails; one that never loads is lit evenly (see loaders.ts)
+  const list = useLoader(LightmapLoader, urls);
+  return useMemo(() => Object.fromEntries(LIGHTMAPS.map((n, i) => [n, list[i]])), [list]);
 }
 
 /**
@@ -378,9 +374,9 @@ function Wall({
         <meshBasicMaterial map={plaster} lightMap={light} lightMapIntensity={lightmapIntensity(`shell-wall-${name}` as LightmapName)} />
       </mesh>
       {/* slats on felt, oak rail and cove light: modelled in Blender */}
-      <Suspense fallback={null}>
+      <Optional>
         <WallModules length={length} oak={oak} />
-      </Suspense>
+      </Optional>
       {/* the cove light's wash down the wall */}
       <mesh position={[0, H - 0.6, 0.01]}>
         <planeGeometry args={[length, 1.2]} />
@@ -419,9 +415,9 @@ function CeilingLights() {
   const glow = useGlowTexture();
   return (
     <>
-      <Suspense fallback={null}>
+      <Optional>
         <CeilingModules />
-      </Suspense>
+      </Optional>
       {SLOT_X.map((x) => (
         <group key={x} position={[x, ROOM.H - 0.005, -1.8]}>
           {/* light spilling onto the ceiling tiles either side of the slot */}

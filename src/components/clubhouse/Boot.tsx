@@ -1,14 +1,15 @@
 "use client";
 
-import { useGLTF } from "@react-three/drei";
-import { Suspense, useMemo } from "react";
+import { useMemo } from "react";
 import { type Material, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
-import { withBase } from "@/lib/withBase";
+import { assetUrl } from "@/lib/assets";
+import { useGLB } from "./loaders";
 import { mergeByMaterial } from "./useModel";
+import { Optional } from "./Optional";
 
 export type BootStyle = { upper: string; accent: string; sole: string; pose: "neat" | "angled" | "tipped" | "apart" };
 
-const FILE = withBase("/models/cleat.glb");
+const FILE = assetUrl("/models/cleat.glb");
 
 /**
  * One football boot, modelled in Blender (public/models/cleat.glb), recoloured
@@ -16,14 +17,14 @@ const FILE = withBase("/models/cleat.glb");
  */
 export function Boot({ style }: { style: BootStyle }) {
   return (
-    <Suspense fallback={null}>
+    <Optional>
       <BootModel style={style} />
-    </Suspense>
+    </Optional>
   );
 }
 
 function BootModel({ style }: { style: BootStyle }) {
-  const { scene } = useGLTF(FILE);
+  const { scene } = useGLB(FILE);
   const object = useMemo(() => {
     const o = scene.clone(true);
     const colour: Record<string, string> = { Upper: style.upper, Sole: style.sole, Accent: style.accent };
@@ -49,4 +50,4 @@ function BootModel({ style }: { style: BootStyle }) {
   return <primitive object={object} rotation-y={Math.PI} position-y={0.0085} />;
 }
 
-useGLTF.preload(FILE);
+useGLB.preload(FILE);

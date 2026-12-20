@@ -1,12 +1,12 @@
 "use client";
 
-import { Suspense } from "react";
 import { Color, MeshBasicMaterial, MeshPhysicalMaterial, type Texture } from "three";
 import { C, display, text, useCanvasTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { ROOM } from "./Room";
 import { CABINET_X } from "./TrophyCabinet";
 import { crispMaps, preloadModel, useModel } from "./useModel";
+import { Optional } from "./Optional";
 
 /**
  * Things in the room that are specifically mine: a TV with a TaBet forecast, my laptop on the bench, and a flask from the lab.
@@ -103,9 +103,9 @@ function TV() {
       labelPosition={[0, TV_H / 2 + 0.2, 0.2]}
     >
       {/* the TV itself is modelled in Blender; the forecast is painted on its screen */}
-      <Suspense fallback={null}>
+      <Optional>
         <TVModel tex={tex} />
-      </Suspense>
+      </Optional>
     </Hotspot>
   );
 }
@@ -145,9 +145,9 @@ function drawCode(ctx: CanvasRenderingContext2D, w: number, h: number) {
 function Laptop({ position }: { position: [number, number, number] }) {
   return (
     <group position={position} rotation-y={0.25}>
-      <Suspense fallback={null}>
+      <Optional>
         <LaptopModel />
-      </Suspense>
+      </Optional>
     </group>
   );
 }
@@ -185,9 +185,9 @@ preloadModel("laptop.glb");
 function Flask({ position }: { position: [number, number, number] }) {
   return (
     <group position={position}>
-      <Suspense fallback={null}>
+      <Optional>
         <FlaskModel />
-      </Suspense>
+      </Optional>
     </group>
   );
 }

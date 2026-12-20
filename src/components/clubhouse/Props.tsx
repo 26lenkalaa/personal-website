@@ -1,13 +1,14 @@
 "use client";
 
-import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
 import { MeshStandardMaterial, type Group, type Mesh, type Object3D, type Texture } from "three";
-import { withBase } from "@/lib/withBase";
 import { C, useCanvasTexture } from "./helpers";
 import { ROOM } from "./Room";
 import { preloadModel, useModel } from "./useModel";
+import { assetUrl } from "@/lib/assets";
+import { useGLB } from "./loaders";
+import { Optional } from "./Optional";
 
 /**
  * The match ball, modelled in Blender (public/models/ball.glb): navy
@@ -16,7 +17,7 @@ import { preloadModel, useModel } from "./useModel";
  */
 export function MiniBall({ radius = 0.11, castShadow = true }: { radius?: number; castShadow?: boolean }) {
   return (
-    <Suspense
+    <Optional
       fallback={
         <mesh castShadow={castShadow}>
           <sphereGeometry args={[radius, 32, 24]} />
@@ -25,12 +26,12 @@ export function MiniBall({ radius = 0.11, castShadow = true }: { radius?: number
       }
     >
       <BallModel radius={radius} castShadow={castShadow} />
-    </Suspense>
+    </Optional>
   );
 }
 
 function BallModel({ radius, castShadow }: { radius: number; castShadow: boolean }) {
-  const { scene } = useGLTF(withBase("/models/ball.glb"));
+  const { scene } = useGLB(assetUrl("/models/ball.glb"));
   const object = useMemo(() => {
     const o = scene.clone(true);
     o.traverse((m: Object3D) => {
@@ -41,7 +42,7 @@ function BallModel({ radius, castShadow }: { radius: number; castShadow: boolean
   return <primitive object={object} scale={radius} />;
 }
 
-useGLTF.preload(withBase("/models/ball.glb"));
+useGLB.preload(assetUrl("/models/ball.glb"));
 
 
 
@@ -72,9 +73,9 @@ function Clock({ position }: { position: [number, number, number] }) {
   return (
     <group position={position}>
       {/* case, trim and dial modelled in Blender; the dial keeps its drawn face */}
-      <Suspense fallback={null}>
+      <Optional>
         <ClockModel face={face} />
-      </Suspense>
+      </Optional>
       <group ref={hour} position={[0, 0, 0.03]}>
         <mesh position={[0, 0.06, 0]}>
           <boxGeometry args={[0.018, 0.13, 0.005]} />

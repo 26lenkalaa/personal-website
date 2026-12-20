@@ -2,17 +2,19 @@
 
 import { usePath } from "@/lib/usePath";
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
 import { AdditiveBlending, Color, MeshBasicMaterial, MeshStandardMaterial, Vector2, type Group, type Mesh, type Object3D, type Texture } from "three";
-import { withBase } from "@/lib/withBase";
 import { projects } from "@/content/projects";
-import { RoundedBox, useGLTF } from "@react-three/drei";
+import { RoundedBox } from "@react-three/drei";
+import { useGLB } from "./loaders";
 import { springOut, prefersReducedMotion, C, smooth, useCanvasTexture, useEased, useIsAt, useWoodTexture } from "./helpers";
 import { MiniBall } from "./Props";
 import { preloadModel, useModel } from "./useModel";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
 import { ROOM } from "./Room";
+import { assetUrl } from "@/lib/assets";
+import { Optional } from "./Optional";
 
 const W = 1.5;
 const H = 2.2;
@@ -66,11 +68,11 @@ export function Cup({ scale = 1, color = C.gold, handles = 2 }: { scale?: number
   );
 }
 
-const CUP_FILE = withBase("/models/cabinet-cup.glb");
+const CUP_FILE = assetUrl("/models/cabinet-cup.glb");
 
 /** The project trophy, modelled in Blender (public/models/cabinet-cup.glb). */
 function CabinetCup() {
-  const { scene } = useGLTF(CUP_FILE);
+  const { scene } = useGLB(CUP_FILE);
   const object = useMemo(() => {
     const o = scene.clone(true);
     o.traverse((m: Object3D) => {
@@ -88,7 +90,7 @@ function CabinetCup() {
   // the model's base sits on y = 0; the old cup's base top did, so drop it by the base height
   return <primitive object={object} position-y={-0.0025 / SIZE} />;
 }
-useGLTF.preload(CUP_FILE);
+useGLB.preload(CUP_FILE);
 
 /** Swings the model's two glass doors open by `angle` radians. */
 function swingDoors(cabinet: Object3D, angle: number) {
@@ -192,9 +194,9 @@ function Trophy({ index, slug }: { index: number; slug: string }) {
       labelPosition={[0, 0.62, 0.05]}
     >
       <group ref={ref}>
-        <Suspense fallback={<Cup />}>
+        <Optional fallback={<Cup />}>
           <CabinetCup />
-        </Suspense>
+        </Optional>
         {/* invisible, generous click target: the cup itself is thin and hard to hit */}
         <mesh position={[0, 0.18, 0]}>
           <boxGeometry args={[0.3, 0.46, 0.3]} />
@@ -304,9 +306,9 @@ export function TrophyCabinet() {
       labelPosition={[0, H + 0.3, 0.4]}
     >
       {/* walnut body, glass shelves, LED, plaques and opening doors: modelled in Blender */}
-      <Suspense fallback={null}>
+      <Optional>
         <CabinetModel walnut={walnut} />
-      </Suspense>
+      </Optional>
       <pointLight position={[0, H - 0.3, 0.15]} intensity={2.5} distance={3} color="#ffe7bd" />
       {/* the soft arch each trophy's downlight throws on the back panel (it
           replaces solid-looking light cones) */}
