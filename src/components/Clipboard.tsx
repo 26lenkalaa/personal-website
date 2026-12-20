@@ -128,7 +128,7 @@ export function Clipboard() {
           {/* the sheet (out of the tab order while tucked away) */}
           <div
             inert={tucked}
-            className="relative rounded-[3px] px-3.5 pb-4 pt-3 text-navy shadow-[0_1px_3px_rgba(0,0,0,0.25)]"
+            className="relative rounded-[3px] px-3.5 pb-4 pt-3 text-navy shadow-[0_1px_3px_rgba(0,0,0,0.25)] [--focus-ring:var(--navy)]"
             style={{
               background:
                 "repeating-linear-gradient(180deg, transparent 0 24px, rgba(19,34,87,0.09) 24px 25px), #f7f3ea",

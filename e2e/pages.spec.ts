@@ -44,6 +44,17 @@ test.describe("project pages", () => {
     await expect(page).toHaveURL(/\/projects\/cvc-spectrum-analysis\/?$/);
   });
 
+  test("Escape steps back from a project to the cabinet, then to the room", async ({ page }) => {
+    await page.goto(`projects/${projects[0].slug}/`);
+    await waitForRoom(page);
+    await expect(page.getByRole("heading", { level: 1, name: projects[0].title })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/\/projects\/?$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Things I've built" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/\/personal-website\/?$/);
+  });
+
   test("arrow keys step between projects", async ({ page }) => {
     await page.goto(`projects/${projects[0].slug}/`);
     await waitForRoom(page);

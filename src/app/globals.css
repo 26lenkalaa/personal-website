@@ -32,6 +32,16 @@ body {
   color: var(--lily);
 }
 
+/* Keyboard focus is always visible: a gold ring over the dark room, navy on
+   light surfaces (cards, the team sheet, the simple view), which set
+   --focus-ring. In the base layer, so a component's own focus style wins. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--focus-ring, var(--gold));
+    outline-offset: 3px;
+  }
+}
+
 ::selection {
   background: var(--sky);
   color: var(--navy-deep);

@@ -48,7 +48,7 @@ const pill =
  */
 export default function Simple() {
   return (
-    <div className="fixed inset-0 z-40 overflow-y-auto bg-lily text-navy">
+    <div className="fixed inset-0 z-40 overflow-y-auto bg-lily text-navy [--focus-ring:var(--navy)]">
       <div className="mx-auto max-w-3xl px-5 pb-20 pt-10 md:px-8 md:pt-16">
         <header>
           <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy/80 transition hover:text-navy">

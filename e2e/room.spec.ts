@@ -116,6 +116,16 @@ test.describe("first screen", () => {
     await expect(page.getByText("Northeastern Honors · Class of 2030")).toBeVisible();
     if (!isMobile) await expect(page.getByRole("link", { name: "Quick portfolio view" })).toBeVisible();
   });
+
+  test("keyboard focus reaches the quick portfolio view and shows a ring", async ({ page, isMobile }) => {
+    test.skip(isMobile, "phones have no keyboard");
+    await page.goto("");
+    const quick = page.getByRole("link", { name: "Quick portfolio view" });
+    for (let i = 0; i < 12 && !(await quick.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab");
+    await expect(quick).toBeFocused();
+    const outline = await quick.evaluate((el) => getComputedStyle(el).outlineStyle + " " + getComputedStyle(el).outlineWidth);
+    expect(outline).toBe("solid 2px");
+  });
 });
 
 test("phones get a link bar to the main sections", async ({ page, isMobile }) => {
