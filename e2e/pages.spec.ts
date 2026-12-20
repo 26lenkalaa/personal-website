@@ -104,3 +104,12 @@ test.describe("simple view", () => {
     expect(res.headers()["content-type"]).toContain("application/pdf");
   });
 });
+
+test("an unknown address says so, with ways back", async ({ page }) => {
+  const res = await page.goto("no-such-page/");
+  expect(res?.status()).toBe(404);
+  await expect(page.getByRole("heading", { level: 1, name: "This page isn't here" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Quick portfolio view" }).last()).toBeVisible();
+  await page.getByRole("link", { name: "Back to the room" }).last().click();
+  await expect(page).toHaveURL(/\/personal-website\/?$/);
+});
