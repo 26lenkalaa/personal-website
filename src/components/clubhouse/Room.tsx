@@ -1,94 +1,106 @@
 "use client";
 
 import { site } from "@/content/site";
-import { C, body, display, useCanvasTexture } from "./helpers";
+import { C, display, text, useCanvasTexture } from "./helpers";
 
-const H = 3.8; // ceiling height
-const BACK = -5;
-const FRONT = 7;
+export const ROOM = { H: 3.6, BACK: -5, FRONT: 12, HALF: 6 };
 // The tunnel opening in the back wall
-const TX = -4.4;
-const TW = 1.4;
-const TH = 2.6;
+export const TUNNEL = { x: -4.7, width: 1.5, height: 2.6 };
+const WAINSCOT = 1.15;
+
+function Floor() {
+  // Rubber tiles
+  const tex = useCanvasTexture(
+    512,
+    512,
+    (ctx, w, h) => {
+      ctx.fillStyle = C.floor;
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 4000; i++) {
+        ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.025})`;
+        ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+      }
+      ctx.strokeStyle = "rgba(0,0,0,0.35)";
+      ctx.lineWidth = 3;
+      for (let i = 0; i <= 2; i++) {
+        ctx.beginPath();
+        ctx.moveTo((i * w) / 2, 0);
+        ctx.lineTo((i * w) / 2, h);
+        ctx.moveTo(0, (i * h) / 2);
+        ctx.lineTo(w, (i * h) / 2);
+        ctx.stroke();
+      }
+    },
+    [12, 17],
+  );
+  const depth = ROOM.FRONT - ROOM.BACK;
+  return (
+    <mesh rotation-x={-Math.PI / 2} position={[0, 0, (ROOM.FRONT + ROOM.BACK) / 2]} receiveShadow>
+      <planeGeometry args={[ROOM.HALF * 2, depth]} />
+      <meshStandardMaterial map={tex} roughness={0.8} metalness={0.05} />
+    </mesh>
+  );
+}
 
 function Crest() {
   const tex = useCanvasTexture(1024, 1024, (ctx, w) => {
     const c = w / 2;
-    ctx.strokeStyle = C.chalk;
-    ctx.fillStyle = C.chalk;
-    ctx.globalAlpha = 0.85;
-    ctx.lineWidth = 10;
+    ctx.strokeStyle = C.lily;
+    ctx.fillStyle = C.lily;
+    ctx.globalAlpha = 0.7;
+    ctx.lineWidth = 8;
     ctx.beginPath();
     ctx.arc(c, c, 490, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(c, c, 330, 0, Math.PI * 2);
+    ctx.arc(c, c, 360, 0, Math.PI * 2);
     ctx.stroke();
-
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = `300px ${display()}`;
-    ctx.fillText(site.initials, c, c - 20);
-    ctx.font = `600 70px ${body()}`;
-    ctx.fillText("F · C", c, c + 190);
-
-    // Text around the ring
-    const ring = "THE CLUBHOUSE  ★  EST. 2026  ★  ";
-    ctx.font = `600 64px ${body()}`;
+    ctx.font = display(250);
+    ctx.fillText(site.initials, c, c + 10);
+    const ring = `${site.name.toUpperCase()}  ·  EST. 2026  ·  `;
+    ctx.font = text(54, 600);
     const step = (Math.PI * 2) / ring.length;
     for (let i = 0; i < ring.length; i++) {
       const a = i * step - Math.PI / 2;
       ctx.save();
-      ctx.translate(c + Math.cos(a) * 410, c + Math.sin(a) * 410);
+      ctx.translate(c + Math.cos(a) * 425, c + Math.sin(a) * 425);
       ctx.rotate(a + Math.PI / 2);
       ctx.fillText(ring[i], 0, 0);
       ctx.restore();
     }
   });
   return (
-    <mesh rotation-x={-Math.PI / 2} position={[0, 0.003, 1.2]} receiveShadow>
-      <planeGeometry args={[3.4, 3.4]} />
+    <mesh rotation-x={-Math.PI / 2} position={[0, 0.003, 0.8]}>
+      <planeGeometry args={[3.2, 3.2]} />
       <meshStandardMaterial map={tex} transparent roughness={0.8} depthWrite={false} />
     </mesh>
   );
 }
 
 function Motto() {
-  const tex = useCanvasTexture(2048, 256, (ctx, w, h) => {
-    ctx.fillStyle = C.chalk;
-    ctx.globalAlpha = 0.9;
+  const tex = useCanvasTexture(2048, 160, (ctx, w, h) => {
+    ctx.fillStyle = C.navy;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = `170px ${display()}`;
-    ctx.fillText("PLAY  ·  BUILD  ·  REPEAT", w / 2, h / 2);
+    ctx.font = display(110);
+    // Spaced-out letters
+    const word = "AUDERE  EST  FACERE";
+    ctx.letterSpacing = "18px";
+    ctx.fillText(word, w / 2, h / 2);
   });
   return (
-    <mesh position={[-5.99, 3.15, -1.6]} rotation-y={Math.PI / 2}>
-      <planeGeometry args={[4.4, 0.55]} />
+    <mesh position={[-0.75, 3.02, ROOM.BACK + 0.01]}>
+      <planeGeometry args={[4.2, 0.33]} />
       <meshStandardMaterial map={tex} transparent roughness={0.9} />
     </mesh>
   );
 }
 
+/** A wall: light upper half, navy panelling below, with a white rule between. */
 function Wall({
-  size,
-  position,
-  rotation = [0, 0, 0],
-}: {
-  size: [number, number];
-  position: [number, number, number];
-  rotation?: [number, number, number];
-}) {
-  return (
-    <mesh position={position} rotation={rotation} receiveShadow>
-      <planeGeometry args={size} />
-      <meshStandardMaterial color={C.wall} roughness={0.95} />
-    </mesh>
-  );
-}
-
-function Stripe({
   length,
   position,
   rotation = [0, 0, 0],
@@ -97,65 +109,77 @@ function Stripe({
   position: [number, number, number];
   rotation?: [number, number, number];
 }) {
+  const { H } = ROOM;
   return (
-    <mesh position={position} rotation={rotation}>
-      <boxGeometry args={[length, 0.07, 0.02]} />
-      <meshBasicMaterial color={[2.2, 0.55, 0.2]} toneMapped={false} />
-    </mesh>
-  );
-}
-
-export function Room() {
-  const depth = FRONT - BACK;
-  const midZ = (FRONT + BACK) / 2;
-  const leftPieceW = TX - TW / 2 + 6;
-  const rightPieceW = 6 - (TX + TW / 2);
-
-  return (
-    <group>
-      {/* Floor */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0, midZ]} receiveShadow>
-        <planeGeometry args={[12, depth]} />
-        <meshStandardMaterial color={C.floor} roughness={0.85} metalness={0.1} />
+    <group position={position} rotation={rotation}>
+      <mesh position={[0, H / 2, 0]} receiveShadow>
+        <planeGeometry args={[length, H]} />
+        <meshStandardMaterial color={C.wall} roughness={0.9} />
       </mesh>
-      <Crest />
-
-      {/* Back wall, in three pieces around the tunnel */}
-      <Wall size={[leftPieceW, H]} position={[-6 + leftPieceW / 2, H / 2, BACK]} />
-      <Wall size={[rightPieceW, H]} position={[6 - rightPieceW / 2, H / 2, BACK]} />
-      <Wall size={[TW, H - TH]} position={[TX, TH + (H - TH) / 2, BACK]} />
-      {/* Side walls */}
-      <Wall size={[depth, H]} position={[-6, H / 2, midZ]} rotation={[0, Math.PI / 2, 0]} />
-      <Wall size={[depth, H]} position={[6, H / 2, midZ]} rotation={[0, -Math.PI / 2, 0]} />
-      {/* Ceiling */}
-      <mesh rotation-x={Math.PI / 2} position={[0, H, midZ]}>
-        <planeGeometry args={[12, depth]} />
-        <meshStandardMaterial color="#0c111c" roughness={1} />
+      <mesh position={[0, WAINSCOT / 2, 0.02]} receiveShadow>
+        <boxGeometry args={[length, WAINSCOT, 0.04]} />
+        <meshStandardMaterial color={C.navy} roughness={0.6} />
       </mesh>
-
-      {/* Darker skirting band along the bottom of the walls */}
-      <mesh position={[6 - rightPieceW / 2, 0.35, BACK + 0.005]}>
-        <planeGeometry args={[rightPieceW, 0.7]} />
-        <meshStandardMaterial color={C.wallLow} roughness={1} />
+      <mesh position={[0, WAINSCOT + 0.02, 0.045]}>
+        <boxGeometry args={[length, 0.04, 0.03]} />
+        <meshStandardMaterial color={C.lily} roughness={0.4} />
       </mesh>
-
-      {/* Kit-colored stripe around the room */}
-      <Stripe length={leftPieceW} position={[-6 + leftPieceW / 2, 2.85, BACK + 0.02]} />
-      <Stripe length={rightPieceW} position={[6 - rightPieceW / 2, 2.85, BACK + 0.02]} />
-      <Stripe length={depth} position={[-5.98, 2.85, midZ]} rotation={[0, Math.PI / 2, 0]} />
-      <Stripe length={depth} position={[5.98, 2.85, midZ]} rotation={[0, -Math.PI / 2, 0]} />
-
-      {/* Ceiling light strips */}
-      {[-3, 0, 3].map((z) => (
-        <mesh key={z} position={[0, H - 0.03, z]}>
-          <boxGeometry args={[4, 0.04, 0.16]} />
-          <meshBasicMaterial color={[3, 2.6, 2]} toneMapped={false} />
-        </mesh>
-      ))}
-
-      <Motto />
     </group>
   );
 }
 
-export const TUNNEL = { x: TX, width: TW, height: TH, back: BACK };
+function CeilingPanels() {
+  const spots: [number, number][] = [];
+  for (const x of [-3.6, 0, 3.6]) for (const z of [-3, 1]) spots.push([x, z]);
+  return (
+    <>
+      {spots.map(([x, z]) => (
+        <group key={`${x}${z}`} position={[x, ROOM.H - 0.01, z]}>
+          <mesh rotation-x={Math.PI / 2}>
+            <planeGeometry args={[0.8, 0.8]} />
+            <meshStandardMaterial color="#0a0f1c" />
+          </mesh>
+          <mesh rotation-x={Math.PI / 2} position={[0, -0.005, 0]}>
+            <planeGeometry args={[0.7, 0.7]} />
+            <meshBasicMaterial color={[1.5, 1.55, 1.7]} toneMapped={false} />
+          </mesh>
+        </group>
+      ))}
+    </>
+  );
+}
+
+export function Room() {
+  const { H, BACK, FRONT, HALF } = ROOM;
+  const depth = FRONT - BACK;
+  const midZ = (FRONT + BACK) / 2;
+  const tl = TUNNEL.x - TUNNEL.width / 2; // tunnel left edge
+  const tr = TUNNEL.x + TUNNEL.width / 2;
+  const leftW = tl + HALF;
+  const rightW = HALF - tr;
+
+  return (
+    <group>
+      <Floor />
+      <Crest />
+
+      {/* Back wall, split around the tunnel */}
+      <Wall length={leftW} position={[-HALF + leftW / 2, 0, BACK]} />
+      <Wall length={rightW} position={[HALF - rightW / 2, 0, BACK]} />
+      <mesh position={[TUNNEL.x, TUNNEL.height + (H - TUNNEL.height) / 2, BACK]}>
+        <planeGeometry args={[TUNNEL.width, H - TUNNEL.height]} />
+        <meshStandardMaterial color={C.wall} roughness={0.9} />
+      </mesh>
+      {/* Side walls */}
+      <Wall length={depth} position={[-HALF, 0, midZ]} rotation={[0, Math.PI / 2, 0]} />
+      <Wall length={depth} position={[HALF, 0, midZ]} rotation={[0, -Math.PI / 2, 0]} />
+      {/* Ceiling */}
+      <mesh rotation-x={Math.PI / 2} position={[0, H, midZ]}>
+        <planeGeometry args={[HALF * 2, depth]} />
+        <meshStandardMaterial color={C.ceiling} roughness={1} />
+      </mesh>
+      <CeilingPanels />
+      <Motto />
+    </group>
+  );
+}

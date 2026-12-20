@@ -11,7 +11,6 @@ const target = new Vector3();
 type Props = {
   href: string;
   label: string;
-  sub?: string;
   labelPosition: [number, number, number];
   position?: [number, number, number];
   rotation?: [number, number, number];
@@ -20,11 +19,10 @@ type Props = {
   children: ReactNode;
 };
 
-/** Wraps an object in the room so hovering lifts it and clicking opens its page. */
+/** Wraps an object in the room so hovering lifts it and clicking zooms in on it. */
 export function Hotspot({
   href,
   label,
-  sub,
   labelPosition,
   position,
   rotation,
@@ -41,43 +39,40 @@ export function Hotspot({
 
   useFrame((_, dt) => {
     if (!ref.current) return;
-    const s = live ? 1.03 : 1;
+    const s = live ? 1.025 : 1;
     ref.current.scale.lerp(target.set(s, s, s), 1 - Math.exp(-dt * 12));
   });
 
-  if (!enabled) {
-    return (
-      <group position={position} rotation={rotation}>
-        {children}
-      </group>
-    );
-  }
-
+  // Keep the same group structure whether or not it's enabled: if the tree
+  // changed shape, React would reuse a child's group (and its position) here.
   return (
     <group position={position} rotation={rotation}>
       <group
         ref={ref}
-        onPointerOver={(e: ThreeEvent<PointerEvent>) => {
-          e.stopPropagation();
-          setHovered(true);
-        }}
-        onPointerOut={() => setHovered(false)}
-        onClick={(e: ThreeEvent<MouseEvent>) => {
-          e.stopPropagation();
-          if (!active) router.push(href);
-        }}
+        onPointerOver={
+          enabled
+            ? (e: ThreeEvent<PointerEvent>) => {
+                e.stopPropagation();
+                setHovered(true);
+              }
+            : undefined
+        }
+        onPointerOut={enabled ? () => setHovered(false) : undefined}
+        onClick={
+          enabled
+            ? (e: ThreeEvent<MouseEvent>) => {
+                e.stopPropagation();
+                if (!active) router.push(href);
+              }
+            : undefined
+        }
       >
         {children}
       </group>
       {live && (
         <Html position={labelPosition} center zIndexRange={[15, 10]} style={{ pointerEvents: "none" }}>
-          <div className="whitespace-nowrap rounded-full bg-chalk px-4 py-1.5 text-ink shadow-xl">
-            <span className="font-display text-base uppercase tracking-wide">{label}</span>
-            {sub && (
-              <span className="ml-2 font-mono text-[10px] uppercase tracking-[0.2em] text-kit">
-                {sub}
-              </span>
-            )}
+          <div className="whitespace-nowrap rounded-full bg-lily px-3.5 py-1.5 text-sm font-semibold text-navy shadow-lg">
+            {label}
           </div>
         </Html>
       )}

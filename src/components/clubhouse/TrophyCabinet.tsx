@@ -1,35 +1,28 @@
 "use client";
 
+import { useFrame } from "@react-three/fiber";
 import { usePathname } from "next/navigation";
-import { useMemo } from "react";
-import { Vector2 } from "three";
+import { useMemo, useRef } from "react";
+import { MathUtils, Vector2, type Group } from "three";
 import { projects } from "@/content/projects";
-import { C } from "./helpers";
+import { C, smooth, useEased, useIsAt } from "./helpers";
 import { Hotspot } from "./Hotspot";
+import { ROOM } from "./Room";
 
-const W = 2.2;
+const W = 2.0;
 const H = 2.2;
 const D = 0.5;
-const SHELVES = [0.95, 1.6]; // shelf heights that hold trophies
+const SHELVES = [0.95, 1.55];
 const PER_SHELF = 3;
+export const CABINET_X = 3.35;
 
-function Trophy({ scale = 1 }: { scale?: number }) {
+function Cup({ scale = 1 }: { scale?: number }) {
   const profile = useMemo(
     () =>
       [
-        [0, 0],
-        [0.075, 0],
-        [0.075, 0.035],
-        [0.05, 0.045],
-        [0.05, 0.065],
-        [0.016, 0.085],
-        [0.014, 0.17],
-        [0.03, 0.19],
-        [0.085, 0.24],
-        [0.1, 0.33],
-        [0.094, 0.335],
-        [0.02, 0.3],
-        [0, 0.3],
+        [0, 0], [0.075, 0], [0.075, 0.035], [0.05, 0.045], [0.05, 0.065],
+        [0.016, 0.085], [0.014, 0.17], [0.03, 0.19], [0.085, 0.24],
+        [0.1, 0.33], [0.094, 0.335], [0.02, 0.3], [0, 0.3],
       ].map(([x, y]) => new Vector2(x, y)),
     [],
   );
@@ -37,90 +30,134 @@ function Trophy({ scale = 1 }: { scale?: number }) {
     <group scale={scale}>
       <mesh castShadow>
         <latheGeometry args={[profile, 40]} />
-        <meshStandardMaterial color={C.gold} metalness={1} roughness={0.22} />
+        <meshStandardMaterial color={C.gold} metalness={1} roughness={0.32} envMapIntensity={2.2} />
       </mesh>
       {[-1, 1].map((s) => (
         <mesh key={s} position={[s * 0.1, 0.27, 0]} rotation-z={s * -0.25}>
           <torusGeometry args={[0.04, 0.008, 8, 20, Math.PI]} />
-          <meshStandardMaterial color={C.gold} metalness={1} roughness={0.22} />
+          <meshStandardMaterial color={C.gold} metalness={1} roughness={0.32} envMapIntensity={2.2} />
         </mesh>
       ))}
       <mesh position={[0, -0.02, 0]}>
         <boxGeometry args={[0.17, 0.04, 0.17]} />
-        <meshStandardMaterial color="#141414" roughness={0.4} />
+        <meshStandardMaterial color={C.navyDeep} roughness={0.4} />
       </mesh>
     </group>
   );
 }
 
-export function TrophyCabinet() {
+/** One project's trophy. When its project is open it lifts out and turns. */
+function Trophy({ index, slug, enabled }: { index: number; slug: string; enabled: boolean }) {
   const pathname = usePathname();
-  const inCabinet = pathname.startsWith("/projects");
+  const selected = pathname === `/projects/${slug}`;
+  const t = useEased(selected, 3);
+  const ref = useRef<Group>(null);
+  const spin = useRef(0);
 
+  const shelf = Math.floor(index / PER_SHELF) % SHELVES.length;
+  const slot = index % PER_SHELF;
+  const home: [number, number, number] = [(slot - (PER_SHELF - 1) / 2) * 0.58, SHELVES[shelf], 0];
+  const out: [number, number, number] = [0, 1.2, D / 2 + 0.55];
+
+  useFrame((state, dt) => {
+    const g = ref.current;
+    if (!g) return;
+    const k = smooth(t.current);
+    g.position.set(
+      MathUtils.lerp(home[0], out[0], k),
+      MathUtils.lerp(home[1], out[1], k) + Math.sin(k * Math.PI) * 0.25 + Math.sin(state.clock.elapsedTime * 1.5) * 0.02 * k,
+      MathUtils.lerp(home[2], out[2], k),
+    );
+    spin.current = selected ? spin.current + dt * 0.8 : spin.current * (1 - Math.min(dt * 3, 1));
+    g.rotation.y = spin.current;
+    g.scale.setScalar(1.1 - (index % 3) * 0.1 + k * 0.5);
+  });
+
+  return (
+    <Hotspot href={`/projects/${slug}`} label={projects[index].title} enabled={enabled} labelPosition={[0, 0.55, 0.3]}>
+      <group ref={ref}>
+        <Cup />
+      </group>
+    </Hotspot>
+  );
+}
+
+/** Glass doors that swing open while you're looking at projects. */
+function Door({ side }: { side: -1 | 1 }) {
+  const open = useEased(useIsAt("/projects"), 3);
+  const ref = useRef<Group>(null);
+  useFrame(() => {
+    if (ref.current) ref.current.rotation.y = side * smooth(open.current) * 1.9;
+  });
+  const dw = W / 2 - 0.05;
+  return (
+    <group ref={ref} position={[(side * W) / 2 - side * 0.035, 1.3, D / 2 - 0.01]}>
+      <group position={[-side * (dw / 2), 0, 0]}>
+        <mesh>
+          <planeGeometry args={[dw, 1.75]} />
+          <meshStandardMaterial color="#d8e6ff" transparent opacity={0.1} roughness={0} metalness={0.3} />
+        </mesh>
+        {/* door frame */}
+        {[-1, 1].map((s) => (
+          <mesh key={s} position={[0, (s * 1.75) / 2, 0]}>
+            <boxGeometry args={[dw, 0.02, 0.02]} />
+            <meshStandardMaterial color={C.steel} metalness={1} roughness={0.3} />
+          </mesh>
+        ))}
+        <mesh position={[(side * -dw) / 2 + side * -0.0, 0, 0]}>
+          <boxGeometry args={[0.02, 1.75, 0.02]} />
+          <meshStandardMaterial color={C.steel} metalness={1} roughness={0.3} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+export function TrophyCabinet() {
+  const inCabinet = useIsAt("/projects");
   return (
     <Hotspot
       href="/projects"
       label="Trophy cabinet"
-      sub="Projects"
-      position={[3.4, 0, -5 + D / 2]}
-      labelPosition={[0, H + 0.35, 0.4]}
+      position={[CABINET_X, 0, ROOM.BACK + D / 2]}
+      labelPosition={[0, H + 0.3, 0.4]}
     >
-      {/* Frame */}
+      {/* Carcass */}
       <mesh position={[0, H / 2, -D / 2 + 0.02]} receiveShadow>
         <boxGeometry args={[W, H, 0.04]} />
-        <meshStandardMaterial color="#1a120c" roughness={0.8} />
+        <meshStandardMaterial color={C.navyDeep} roughness={0.8} />
       </mesh>
       {[-1, 1].map((s) => (
         <mesh key={s} position={[(s * W) / 2, H / 2, 0]} castShadow>
           <boxGeometry args={[0.07, H, D]} />
-          <meshStandardMaterial color={C.woodDark} roughness={0.55} />
+          <meshStandardMaterial color={C.woodDark} roughness={0.5} />
         </mesh>
       ))}
       <mesh position={[0, H, 0]} castShadow>
-        <boxGeometry args={[W + 0.1, 0.08, D + 0.04]} />
-        <meshStandardMaterial color={C.woodDark} roughness={0.55} />
+        <boxGeometry args={[W + 0.08, 0.08, D + 0.04]} />
+        <meshStandardMaterial color={C.woodDark} roughness={0.5} />
       </mesh>
       <mesh position={[0, 0.2, 0]} castShadow>
         <boxGeometry args={[W, 0.4, D]} />
-        <meshStandardMaterial color={C.woodDark} roughness={0.55} />
+        <meshStandardMaterial color={C.woodDark} roughness={0.5} />
       </mesh>
       {SHELVES.map((y) => (
         <mesh key={y} position={[0, y - 0.015, 0]}>
-          <boxGeometry args={[W - 0.08, 0.03, D - 0.06]} />
-          <meshStandardMaterial color="#d8e4ea" transparent opacity={0.35} roughness={0.05} />
+          <boxGeometry args={[W - 0.08, 0.025, D - 0.06]} />
+          <meshStandardMaterial color="#dfe8f5" transparent opacity={0.4} roughness={0.05} />
         </mesh>
       ))}
-      {/* LED strip and glow */}
       <mesh position={[0, H - 0.06, D / 2 - 0.08]}>
-        <boxGeometry args={[W - 0.12, 0.015, 0.02]} />
-        <meshBasicMaterial color={[3, 2.6, 1.9]} toneMapped={false} />
+        <boxGeometry args={[W - 0.12, 0.012, 0.02]} />
+        <meshBasicMaterial color={[2.8, 2.6, 2.1]} toneMapped={false} />
       </mesh>
-      <pointLight position={[0, H - 0.25, 0.1]} intensity={2.5} distance={3} color="#ffd9a0" />
-      {/* Glass front */}
-      <mesh position={[0, 1.3, D / 2 - 0.01]}>
-        <planeGeometry args={[W - 0.08, 1.8]} />
-        <meshStandardMaterial color="#cfe3ff" transparent opacity={0.08} roughness={0} metalness={0.2} />
-      </mesh>
+      <pointLight position={[0, H - 0.3, 0.15]} intensity={2.5} distance={3} color="#ffe7bd" />
+      <Door side={-1} />
+      <Door side={1} />
 
-      {/* One trophy per project; each opens its project once you're at the cabinet */}
-      {projects.map((p, i) => {
-        const shelf = Math.floor(i / PER_SHELF) % SHELVES.length;
-        const slot = i % PER_SHELF;
-        const x = (slot - (PER_SHELF - 1) / 2) * 0.62;
-        return (
-          <Hotspot
-            key={p.slug}
-            href={`/projects/${p.slug}`}
-            label={p.title}
-            sub={p.year}
-            enabled={inCabinet}
-            position={[x, SHELVES[shelf], 0]}
-            labelPosition={[0, 0.5, 0.3]}
-          >
-            <Trophy scale={1.15 - (i % 3) * 0.12} />
-          </Hotspot>
-        );
-      })}
+      {projects.map((p, i) => (
+        <Trophy key={p.slug} index={i} slug={p.slug} enabled={inCabinet} />
+      ))}
     </Hotspot>
   );
 }

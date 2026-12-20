@@ -7,10 +7,10 @@ function Loader() {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-6">
       <div
-        className="h-10 w-10 rounded-full bg-chalk"
+        className="h-10 w-10 rounded-full bg-lily"
         style={{ animation: "bounce-ball 0.7s ease-in-out infinite" }}
       />
-      <p className="font-mono text-xs uppercase tracking-[0.3em] text-chalk/60">Warming up…</p>
+      <p className="text-sm text-lily/60">Loading the room…</p>
     </div>
   );
 }
