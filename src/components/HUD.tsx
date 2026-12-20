@@ -86,7 +86,7 @@ export function HUD() {
                   <span aria-hidden className="-ml-1.5 h-[2px] w-5 bg-gold" />
                 </span>
               </Link>
-              <p className="mt-4 text-[13px] text-lily/70">
+              <p className="mt-4 text-[13px] font-medium text-lily/90">
                 {site.name} · {site.studying} at Northeastern
               </p>
               <nav className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium md:hidden">
@@ -102,7 +102,7 @@ export function HUD() {
               </nav>
               <Link
                 href="/simple"
-                className="mt-1.5 hidden text-[13px] text-lily/60 underline decoration-lily/20 underline-offset-4 transition hover:text-lily md:inline-block"
+                className="mt-1.5 hidden text-[13px] text-lily/80 underline decoration-lily/30 underline-offset-4 transition hover:text-lily md:inline-block"
               >
                 Prefer a plain page? Simple view
               </Link>
