@@ -2,8 +2,8 @@
 
 import { RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
-import { AdditiveBlending, DoubleSide, type Group, type Texture } from "three";
+import { Suspense, useRef } from "react";
+import { AdditiveBlending, Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, type Group, type Texture } from "three";
 import { site } from "@/content/site";
 import { springOut, C, rng, useCanvasTexture, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
@@ -12,6 +12,7 @@ import { ROOM } from "./Room";
 import { Shirt, drawKitName, drawKitNumber } from "./Shirt";
 import { Boot, type BootStyle } from "./Boot";
 import { Honour } from "./Honours";
+import { preloadModel, useModel } from "./useModel";
 
 const N = 5;
 const LW = 0.92;
@@ -305,34 +306,27 @@ function Locker({ index, oak, back }: { index: number; oak: Texture; back: Textu
   );
 }
 
+function BenchModel({ oak }: { oak: Texture }) {
+  const object = useModel("bench.glb", (mesh, mat) => {
+    mesh.receiveShadow = true;
+    if (mat.name === "Oak") return new MeshStandardMaterial({ map: oak, roughness: 0.5 });
+    // the strip glows, unlit, as before
+    if (mat.name === "LED") return new MeshBasicMaterial({ color: new Color(0.6, 0.72, 1.0), toneMapped: false });
+  });
+  return <primitive object={object} />;
+}
+preloadModel("bench.glb");
+
 function Bench({ oak }: { oak: Texture }) {
   const width = N * (LW + GAP);
   const glow = useGlowTexture();
   return (
     <group position={[0, 0, LD / 2 + 0.3]}>
-      {/* padded leather top with a stitched seam */}
-      <RoundedBox args={[width, 0.1, 0.44]} radius={0.045} smoothness={6} position={[0, 0.47, 0]} castShadow receiveShadow>
-        <meshStandardMaterial color={C.navy} roughness={0.38} />
-      </RoundedBox>
-      <mesh position={[0, 0.521, 0]} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[width - 0.1, 0.006]} />
-        <meshBasicMaterial color="#3a4c96" />
-      </mesh>
-      <mesh position={[0, 0.4, 0]}>
-        <boxGeometry args={[width - 0.04, 0.04, 0.4]} />
-        <meshStandardMaterial map={oak} roughness={0.5} />
-      </mesh>
-      {[-2.1, -0.7, 0.7, 2.1].map((x) => (
-        <mesh key={x} position={[x, 0.19, -0.05]} castShadow>
-          <boxGeometry args={[0.05, 0.38, 0.3]} />
-          <meshStandardMaterial color={C.steel} metalness={0.9} roughness={0.25} />
-        </mesh>
-      ))}
-      {/* LED strip under the bench, and its glow on the floor */}
-      <mesh position={[0, 0.37, 0.17]}>
-        <boxGeometry args={[width - 0.1, 0.01, 0.01]} />
-        <meshBasicMaterial color={[0.6, 0.72, 1.0]} toneMapped={false} />
-      </mesh>
+      {/* upholstered top, oak shelf, steel legs and LED strip: modelled in Blender */}
+      <Suspense fallback={null}>
+        <BenchModel oak={oak} />
+      </Suspense>
+      {/* the LED's glow on the floor */}
       <mesh position={[0, 0.006, 0.45]} rotation-x={-Math.PI / 2}>
         <planeGeometry args={[width, 0.9]} />
         <meshBasicMaterial map={glow} color="#7fa8ff" transparent opacity={0.14} blending={AdditiveBlending} depthWrite={false} />

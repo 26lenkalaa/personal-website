@@ -2,12 +2,13 @@
 
 import { RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
-import type { Group } from "three";
+import { Suspense, useRef } from "react";
+import { MeshStandardMaterial, type Group, type Texture } from "three";
 import { site } from "@/content/site";
 import { C, display, springOut, text, useCanvasTexture, useEased, useIsAt } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
+import { preloadModel, useModel } from "./useModel";
 
 const BW = 1.6;
 const BH = 1.03;
@@ -144,6 +145,16 @@ function Magnet({ number, keeper, position }: { number: number; keeper: boolean;
   );
 }
 
+function BoardModel({ tex }: { tex: Texture }) {
+  const object = useModel("whiteboard.glb", (mesh, mat) => {
+    if (mesh.name !== "Board") return;
+    // the pitch; the model's UVs match three's plane, so no flip
+    return new MeshStandardMaterial({ map: tex, roughness: mat.roughness, metalness: 0 });
+  });
+  return <primitive object={object} />;
+}
+preloadModel("whiteboard.glb");
+
 function Frame() {
   const alu = { color: "#c5cbd5", metalness: 0.85, roughness: 0.35 } as const;
   const postX = BW / 2 + 0.07;
@@ -207,34 +218,25 @@ export function Whiteboard() {
       labelPosition={[0, CENTER_Y + BH / 2 + 0.42, 0.05]}
     >
       <group ref={ref}>
-        <Frame />
+        {/* stand, casters, trim, tray and board face: modelled in Blender */}
+        <Suspense fallback={<Frame />}>
+          <BoardModel tex={tex} />
+        </Suspense>
         <Sign text="RESUME" width={0.96} height={0.22} position={[0, CENTER_Y + BH / 2 + 0.17, 0.02]} />
         <group position={[0, CENTER_Y, 0]}>
-          {/* aluminium edge, then the board face */}
-          <RoundedBox args={[BW + 0.05, BH + 0.05, 0.035]} radius={0.014} castShadow>
-            <meshStandardMaterial color="#c5cbd5" metalness={0.85} roughness={0.35} />
-          </RoundedBox>
-          {/* a few mm proud of the frame so the two surfaces never fight */}
-          <mesh position={[0, 0, 0.022]}>
-            <planeGeometry args={[BW, BH]} />
-            <meshStandardMaterial map={tex} roughness={0.32} metalness={0} />
-          </mesh>
           {FORMATION.map(([fx, fy], i) => {
             const x = (PITCH.x + PITCH.w * fx - 0.5) * BW;
             const y = (0.5 - (PITCH.y + PITCH.h * fy)) * BH;
             return <Magnet key={i} number={i + 1} keeper={i === 0} position={[x, y, 0.03]} />;
           })}
-          {/* marker tray with markers and an eraser */}
-          <RoundedBox args={[0.9, 0.025, 0.07]} radius={0.008} position={[0, -BH / 2 - 0.04, 0.04]}>
-            <meshStandardMaterial color="#c5cbd5" metalness={0.85} roughness={0.35} />
-          </RoundedBox>
+          {/* markers and an eraser on the model's tray */}
           {[C.navy, "#1d3aa0", "#111"].map((color, i) => (
             <mesh key={i} position={[-0.3 + i * 0.12, -BH / 2 - 0.018, 0.045]} rotation-z={Math.PI / 2}>
               <cylinderGeometry args={[0.01, 0.01, 0.12, 12]} />
               <meshStandardMaterial color={color} roughness={0.4} />
             </mesh>
           ))}
-          <RoundedBox args={[0.13, 0.035, 0.05]} radius={0.01} position={[0.22, -BH / 2 - 0.01, 0.045]}>
+          <RoundedBox args={[0.13, 0.035, 0.042]} radius={0.01} position={[0.22, -BH / 2 - 0.01, 0.0495]}>
             <meshStandardMaterial color="#26304d" roughness={0.8} />
           </RoundedBox>
         </group>
