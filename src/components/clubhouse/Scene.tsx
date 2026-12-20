@@ -1,10 +1,12 @@
 "use client";
 
-import { Environment, Lightformer } from "@react-three/drei";
-import { Canvas } from "@react-three/fiber";
-import { Bloom, EffectComposer, Vignette } from "@react-three/postprocessing";
-import { Suspense } from "react";
-import { homeView } from "@/content/stations";
+import { Environment, Lightformer, SoftShadows } from "@react-three/drei";
+import { Canvas, useThree } from "@react-three/fiber";
+import { Bloom, EffectComposer, N8AO, SMAA, Vignette } from "@react-three/postprocessing";
+import { usePathname, useRouter } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { ACESFilmicToneMapping, type SpotLight } from "three";
+import { homeView, stationIndex } from "@/content/stations";
 import { Ball } from "./Ball";
 import { Bookshelf } from "./Bookshelf";
 import { CameraRig } from "./CameraRig";
@@ -15,42 +17,86 @@ import { TrophyCabinet } from "./TrophyCabinet";
 import { Tunnel } from "./Tunnel";
 import { Whiteboard } from "./Whiteboard";
 
+/** A spotlight aimed at a point in the room. */
+function Spot({
+  position,
+  target,
+  ...props
+}: {
+  position: [number, number, number];
+  target: [number, number, number];
+  intensity: number;
+  angle: number;
+  color: string;
+  castShadow?: boolean;
+}) {
+  const ref = useRef<SpotLight>(null);
+  const scene = useThree((s) => s.scene);
+  useEffect(() => {
+    const light = ref.current;
+    if (!light) return;
+    light.target.position.set(...target);
+    scene.add(light.target);
+    return () => {
+      scene.remove(light.target);
+    };
+  }, [scene, target]);
+  return (
+    <spotLight
+      ref={ref}
+      position={position}
+      penumbra={0.85}
+      decay={1.4}
+      shadow-mapSize={[2048, 2048]}
+      shadow-bias={-0.0003}
+      {...props}
+    />
+  );
+}
+
+const LOCKER_TARGET: [number, number, number] = [-0.75, 1.2, -4.6];
+const CABINET_TARGET: [number, number, number] = [3.35, 1.2, -4.6];
+const FLOOR_TARGET: [number, number, number] = [0, 0, 0.5];
+
 function Lights() {
   return (
     <>
-      <ambientLight intensity={0.32} color="#b9c6ff" />
-      <hemisphereLight args={["#eef3ff", "#1a2033", 0.45]} />
-      <spotLight
-        position={[0, 3.5, 0.5]}
-        angle={1.15}
-        penumbra={0.9}
-        intensity={38}
-        decay={1.5}
-        color="#f4f7ff"
-        castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-bias={-0.0004}
-      />
-      {[-3.6, 0, 3.6].map((x) => (
-        <pointLight key={x} position={[x, 3.4, -3]} intensity={5} decay={1.6} color="#f2f5ff" />
-      ))}
-      {[-3.6, 3.6].map((x) => (
-        <pointLight key={`f${x}`} position={[x, 3.4, 1]} intensity={4} decay={1.6} color="#f2f5ff" />
-      ))}
+      <ambientLight intensity={0.18} color="#9fb3ff" />
+      <hemisphereLight args={["#e8eeff", "#141a2c", 0.35]} />
+      {/* main overhead light, the only one that casts shadows */}
+      <Spot position={[0, 3.5, 2]} target={FLOOR_TARGET} angle={1.1} intensity={30} color="#f4f6ff" castShadow />
+      {/* warm pools on the lockers and the cabinet */}
+      <Spot position={[-0.75, 3.5, -1.2]} target={LOCKER_TARGET} angle={0.75} intensity={22} color="#ffe2b8" />
+      <Spot position={[3.35, 3.5, -1.8]} target={CABINET_TARGET} angle={0.5} intensity={14} color="#ffd9a0" />
+      {/* cool fill along the side walls */}
+      <pointLight position={[-4.5, 3.2, -1.5]} intensity={4} decay={1.6} color="#c9d8ff" />
+      <pointLight position={[4.5, 3.2, -1.5]} intensity={4} decay={1.6} color="#c9d8ff" />
+      <pointLight position={[0, 3.2, 4]} intensity={3} decay={1.6} color="#dfe6ff" />
     </>
   );
 }
 
 export default function Scene() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const focused = stationIndex(pathname) >= 0;
+  // Phones get fewer effects so they stay smooth.
+  const [lite] = useState(() => window.matchMedia("(max-width: 767px)").matches);
+
   return (
     <Canvas
       shadows
-      dpr={[1, 2]}
+      dpr={lite ? [1, 1.5] : [1, 2]}
       camera={{ position: homeView.position, fov: 45, near: 0.05, far: 80 }}
-      gl={{ antialias: true }}
+      gl={{ antialias: false, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
+      // Clicking anything that isn't an object takes you back to the room.
+      onPointerMissed={() => {
+        if (focused) router.push("/");
+      }}
     >
       <color attach="background" args={["#070b1a"]} />
       <fog attach="fog" args={["#070b1a", 20, 40]} />
+      <SoftShadows size={22} samples={lite ? 6 : 12} focus={0.5} />
       <Suspense fallback={null}>
         <Lights />
         <Room />
@@ -62,17 +108,19 @@ export default function Scene() {
         <Props />
         <Ball />
         {/* Soft reflections for the metal and gold, generated locally */}
-        <Environment resolution={256} environmentIntensity={0.55}>
+        <Environment resolution={256} environmentIntensity={0.5}>
           <Lightformer intensity={3} position={[0, 4, 0]} rotation-x={Math.PI / 2} scale={[8, 4, 1]} />
           <Lightformer intensity={2} position={[-5, 2, 2]} rotation-y={Math.PI / 2} scale={[4, 2, 1]} />
           <Lightformer intensity={2} position={[5, 2, 2]} rotation-y={-Math.PI / 2} scale={[4, 2, 1]} />
-          <Lightformer intensity={2.5} position={[0, 2, 9]} scale={[10, 3, 1]} />
+          <Lightformer intensity={2.5} color="#ffe6c4" position={[0, 2, 9]} scale={[10, 3, 1]} />
         </Environment>
       </Suspense>
       <CameraRig />
-      <EffectComposer>
-        <Bloom mipmapBlur luminanceThreshold={1} intensity={0.6} radius={0.6} />
-        <Vignette offset={0.35} darkness={0.55} />
+      <EffectComposer multisampling={0} enableNormalPass={false}>
+        {lite ? <></> : <N8AO aoRadius={0.8} intensity={2.2} distanceFalloff={0.6} quality="medium" halfRes />}
+        <Bloom mipmapBlur luminanceThreshold={1} intensity={0.7} radius={0.65} />
+        <Vignette offset={0.32} darkness={0.6} />
+        <SMAA />
       </EffectComposer>
     </Canvas>
   );

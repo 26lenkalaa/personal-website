@@ -34,15 +34,46 @@ export function HUD() {
 
   return (
     <>
-      <Link
-        href="/"
-        className={`fixed left-6 top-6 z-30 items-center gap-3 ${focused ? "hidden md:flex" : "flex"}`}
-      >
-        <span className="grid h-10 w-10 place-items-center rounded-full bg-lily font-display text-sm font-extrabold text-navy">
-          {site.initials}
-        </span>
-        <span className="font-display text-lg font-extrabold tracking-tight">{site.name}</span>
-      </Link>
+      <AnimatePresence mode="wait" initial={false}>
+        {focused ? (
+          // Zoomed in: the corner becomes an obvious way back out.
+          <motion.div
+            key="back"
+            initial={{ opacity: 0, x: -12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -12 }}
+            className="fixed left-4 top-4 z-30 md:left-6 md:top-6"
+          >
+            <Link
+              href="/"
+              className="group flex items-center gap-2 rounded-full bg-lily py-2.5 pl-3 pr-5 text-sm font-semibold text-navy shadow-[0_10px_30px_-10px_rgba(0,0,0,0.6)] transition hover:bg-white"
+            >
+              <span className="grid h-6 w-6 place-items-center rounded-full bg-navy text-lily transition group-hover:-translate-x-0.5">
+                ←
+              </span>
+              Back to the room
+              <kbd className="ml-1 hidden rounded border border-navy/15 px-1.5 text-[10px] font-medium text-navy/50 md:inline">
+                Esc
+              </kbd>
+            </Link>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="name"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed left-6 top-6 z-30"
+          >
+            <Link href="/" className="flex items-center gap-3">
+              <span className="grid h-10 w-10 place-items-center rounded-full bg-lily font-display text-sm font-extrabold text-navy">
+                {site.initials}
+              </span>
+              <span className="font-display text-lg font-extrabold tracking-tight">{site.name}</span>
+            </Link>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="pointer-events-none fixed inset-x-0 bottom-6 z-10 flex justify-center px-4">
         <AnimatePresence mode="wait">

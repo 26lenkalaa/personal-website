@@ -1,43 +1,67 @@
 "use client";
 
+import { MeshReflectorMaterial } from "@react-three/drei";
+import { useLayoutEffect, useRef } from "react";
+import { AdditiveBlending, Matrix4, type InstancedMesh } from "three";
 import { site } from "@/content/site";
-import { C, display, text, useCanvasTexture } from "./helpers";
+import {
+  C,
+  display,
+  rng,
+  text,
+  useCanvasTexture,
+  useGlowTexture,
+  usePlasterTexture,
+  useWoodTexture,
+} from "./helpers";
 
 export const ROOM = { H: 3.6, BACK: -5, FRONT: 12, HALF: 6 };
 // The tunnel opening in the back wall
 export const TUNNEL = { x: -4.7, width: 1.5, height: 2.6 };
 const WAINSCOT = 1.15;
 
+/** Polished resin floor with soft reflections. */
 function Floor() {
-  // Rubber tiles
   const tex = useCanvasTexture(
-    512,
-    512,
+    1024,
+    1024,
     (ctx, w, h) => {
+      const r = rng(11);
       ctx.fillStyle = C.floor;
       ctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < 4000; i++) {
-        ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.025})`;
-        ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+      // terrazzo-style flecks
+      for (let i = 0; i < 9000; i++) {
+        const v = r();
+        ctx.fillStyle =
+          v < 0.6 ? `rgba(255,255,255,${0.02 + r() * 0.05})` : v < 0.85 ? "rgba(10,14,30,0.18)" : "rgba(127,178,255,0.06)";
+        const s = 1 + r() * 2.5;
+        ctx.fillRect(r() * w, r() * h, s, s);
       }
-      ctx.strokeStyle = "rgba(0,0,0,0.35)";
-      ctx.lineWidth = 3;
-      for (let i = 0; i <= 2; i++) {
-        ctx.beginPath();
-        ctx.moveTo((i * w) / 2, 0);
-        ctx.lineTo((i * w) / 2, h);
-        ctx.moveTo(0, (i * h) / 2);
-        ctx.lineTo(w, (i * h) / 2);
-        ctx.stroke();
-      }
+      // large slab seams
+      ctx.strokeStyle = "rgba(0,0,0,0.28)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(0, 0, w, h);
     },
-    [12, 17],
+    [6, 8.5],
   );
   const depth = ROOM.FRONT - ROOM.BACK;
   return (
     <mesh rotation-x={-Math.PI / 2} position={[0, 0, (ROOM.FRONT + ROOM.BACK) / 2]} receiveShadow>
       <planeGeometry args={[ROOM.HALF * 2, depth]} />
-      <meshStandardMaterial map={tex} roughness={0.8} metalness={0.05} />
+      <MeshReflectorMaterial
+        map={tex}
+        blur={[400, 120]}
+        resolution={1024}
+        mixBlur={1}
+        mixStrength={1.6}
+        mixContrast={1}
+        depthScale={1}
+        minDepthThreshold={0.6}
+        maxDepthThreshold={1.2}
+        roughness={0.75}
+        metalness={0.2}
+        mirror={0}
+      />
     </mesh>
   );
 }
@@ -47,7 +71,7 @@ function Crest() {
     const c = w / 2;
     ctx.strokeStyle = C.lily;
     ctx.fillStyle = C.lily;
-    ctx.globalAlpha = 0.7;
+    ctx.globalAlpha = 0.75;
     ctx.lineWidth = 8;
     ctx.beginPath();
     ctx.arc(c, c, 490, 0, Math.PI * 2);
@@ -73,9 +97,9 @@ function Crest() {
     }
   });
   return (
-    <mesh rotation-x={-Math.PI / 2} position={[0, 0.003, 0.8]}>
+    <mesh rotation-x={-Math.PI / 2} position={[0, 0.004, 0.8]}>
       <planeGeometry args={[3.2, 3.2]} />
-      <meshStandardMaterial map={tex} transparent roughness={0.8} depthWrite={false} />
+      <meshStandardMaterial map={tex} transparent roughness={0.6} depthWrite={false} />
     </mesh>
   );
 }
@@ -86,20 +110,48 @@ function Motto() {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = display(110);
-    // Spaced-out letters
-    const word = "AUDERE  EST  FACERE";
     ctx.letterSpacing = "18px";
-    ctx.fillText(word, w / 2, h / 2);
+    ctx.fillText("AUDERE  EST  FACERE", w / 2, h / 2);
   });
   return (
-    <mesh position={[-0.75, 3.02, ROOM.BACK + 0.01]}>
+    <mesh position={[-0.75, 3.0, ROOM.BACK + 0.012]}>
       <planeGeometry args={[4.2, 0.33]} />
       <meshStandardMaterial map={tex} transparent roughness={0.9} />
     </mesh>
   );
 }
 
-/** A wall: light upper half, navy panelling below, with a white rule between. */
+/** Navy acoustic slats over a dark felt backing. */
+function Slats({ length }: { length: number }) {
+  const ref = useRef<InstancedMesh>(null);
+  const pitch = 0.075;
+  const count = Math.max(1, Math.floor(length / pitch));
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const m = new Matrix4();
+    const step = length / count;
+    for (let i = 0; i < count; i++) {
+      m.makeTranslation(-length / 2 + (i + 0.5) * step, WAINSCOT / 2, 0.035);
+      mesh.setMatrixAt(i, m);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }, [length, count]);
+  return (
+    <>
+      <mesh position={[0, WAINSCOT / 2, 0.012]}>
+        <planeGeometry args={[length, WAINSCOT]} />
+        <meshStandardMaterial color="#070c22" roughness={1} />
+      </mesh>
+      <instancedMesh ref={ref} args={[undefined, undefined, count]} receiveShadow>
+        <boxGeometry args={[0.048, WAINSCOT, 0.03]} />
+        <meshStandardMaterial color={C.navy} roughness={0.5} />
+      </instancedMesh>
+    </>
+  );
+}
+
+/** A wall: plaster above, slatted navy panelling below with an oak rail, and a glow at the top. */
 function Wall({
   length,
   position,
@@ -110,40 +162,56 @@ function Wall({
   rotation?: [number, number, number];
 }) {
   const { H } = ROOM;
+  const plaster = usePlasterTexture(C.wall, [Math.max(1, length / 3), 1.2]);
+  const oak = useWoodTexture(C.wood, [length / 2, 0.2], 5);
+  const glow = useGlowTexture();
   return (
     <group position={position} rotation={rotation}>
       <mesh position={[0, H / 2, 0]} receiveShadow>
         <planeGeometry args={[length, H]} />
-        <meshStandardMaterial color={C.wall} roughness={0.9} />
+        <meshStandardMaterial map={plaster} roughness={0.95} />
       </mesh>
-      <mesh position={[0, WAINSCOT / 2, 0.02]} receiveShadow>
-        <boxGeometry args={[length, WAINSCOT, 0.04]} />
-        <meshStandardMaterial color={C.navy} roughness={0.6} />
+      <Slats length={length} />
+      {/* oak rail */}
+      <mesh position={[0, WAINSCOT + 0.025, 0.04]} castShadow>
+        <boxGeometry args={[length, 0.05, 0.07]} />
+        <meshStandardMaterial map={oak} roughness={0.45} />
       </mesh>
-      <mesh position={[0, WAINSCOT + 0.02, 0.045]}>
-        <boxGeometry args={[length, 0.04, 0.03]} />
-        <meshStandardMaterial color={C.lily} roughness={0.4} />
+      {/* cove light along the top, washing down the wall */}
+      <mesh position={[0, H - 0.03, 0.06]}>
+        <boxGeometry args={[length, 0.02, 0.02]} />
+        <meshBasicMaterial color={[2.2, 2.15, 2]} toneMapped={false} />
+      </mesh>
+      <mesh position={[0, H - 0.6, 0.01]}>
+        <planeGeometry args={[length, 1.2]} />
+        <meshBasicMaterial map={glow} color="#fff1dc" transparent opacity={0.22} blending={AdditiveBlending} depthWrite={false} />
       </mesh>
     </group>
   );
 }
 
-function CeilingPanels() {
-  const spots: [number, number][] = [];
-  for (const x of [-3.6, 0, 3.6]) for (const z of [-3, 1]) spots.push([x, z]);
+/** Long recessed slot lights in the ceiling. */
+function CeilingLights() {
   return (
     <>
-      {spots.map(([x, z]) => (
-        <group key={`${x}${z}`} position={[x, ROOM.H - 0.01, z]}>
+      {[-3.2, 0, 3.2].map((x) => (
+        <group key={x} position={[x, ROOM.H - 0.005, 0]}>
           <mesh rotation-x={Math.PI / 2}>
-            <planeGeometry args={[0.8, 0.8]} />
-            <meshStandardMaterial color="#0a0f1c" />
+            <planeGeometry args={[0.24, 8.4]} />
+            <meshStandardMaterial color="#05080f" />
           </mesh>
-          <mesh rotation-x={Math.PI / 2} position={[0, -0.005, 0]}>
-            <planeGeometry args={[0.7, 0.7]} />
-            <meshBasicMaterial color={[1.5, 1.55, 1.7]} toneMapped={false} />
+          <mesh rotation-x={Math.PI / 2} position={[0, -0.004, 0]}>
+            <planeGeometry args={[0.1, 8.2]} />
+            <meshBasicMaterial color={[2, 2.05, 2.2]} toneMapped={false} />
           </mesh>
         </group>
+      ))}
+      {/* round speakers */}
+      {[-4.8, 4.8].map((x) => (
+        <mesh key={x} rotation-x={Math.PI / 2} position={[x, ROOM.H - 0.006, -3.8]}>
+          <circleGeometry args={[0.16, 32]} />
+          <meshStandardMaterial color="#d9dee8" roughness={0.6} />
+        </mesh>
       ))}
     </>
   );
@@ -153,10 +221,11 @@ export function Room() {
   const { H, BACK, FRONT, HALF } = ROOM;
   const depth = FRONT - BACK;
   const midZ = (FRONT + BACK) / 2;
-  const tl = TUNNEL.x - TUNNEL.width / 2; // tunnel left edge
+  const tl = TUNNEL.x - TUNNEL.width / 2;
   const tr = TUNNEL.x + TUNNEL.width / 2;
   const leftW = tl + HALF;
   const rightW = HALF - tr;
+  const plaster = usePlasterTexture(C.wall, [0.5, 0.4]);
 
   return (
     <group>
@@ -168,7 +237,7 @@ export function Room() {
       <Wall length={rightW} position={[HALF - rightW / 2, 0, BACK]} />
       <mesh position={[TUNNEL.x, TUNNEL.height + (H - TUNNEL.height) / 2, BACK]}>
         <planeGeometry args={[TUNNEL.width, H - TUNNEL.height]} />
-        <meshStandardMaterial color={C.wall} roughness={0.9} />
+        <meshStandardMaterial map={plaster} roughness={0.95} />
       </mesh>
       {/* Side walls */}
       <Wall length={depth} position={[-HALF, 0, midZ]} rotation={[0, Math.PI / 2, 0]} />
@@ -178,7 +247,7 @@ export function Room() {
         <planeGeometry args={[HALF * 2, depth]} />
         <meshStandardMaterial color={C.ceiling} roughness={1} />
       </mesh>
-      <CeilingPanels />
+      <CeilingLights />
       <Motto />
     </group>
   );
