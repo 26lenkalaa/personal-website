@@ -13,9 +13,9 @@ import {
   useWoodTexture,
 } from "./helpers";
 
-export const ROOM = { H: 3.4, BACK: -5, FRONT: 9, HALF: 4.3 };
+export const ROOM = { H: 3.4, BACK: -5, FRONT: 9, HALF: 4.9 };
 // The tunnel opening in the back wall
-export const TUNNEL = { x: -3.4, width: 1.2, height: 2.5 };
+export const TUNNEL = { x: -3.75, width: 1.2, height: 2.5 };
 const WAINSCOT = 1.15;
 
 /** Polished resin floor. */
@@ -183,7 +183,7 @@ function Wall({
 function CeilingLights() {
   return (
     <>
-      {[-2.3, 0, 2.3].map((x) => (
+      {[-2.6, 0, 2.6].map((x) => (
         <group key={x} position={[x, ROOM.H - 0.005, -1.8]}>
           <mesh rotation-x={Math.PI / 2}>
             <planeGeometry args={[0.24, 5.6]} />
@@ -196,7 +196,7 @@ function CeilingLights() {
         </group>
       ))}
       {/* round speakers */}
-      {[-3.5, 3.5].map((x) => (
+      {[-3.9, 3.9].map((x) => (
         <mesh key={x} rotation-x={Math.PI / 2} position={[x, ROOM.H - 0.006, -3.6]}>
           <circleGeometry args={[0.16, 32]} />
           <meshStandardMaterial color="#d9dee8" roughness={0.6} />

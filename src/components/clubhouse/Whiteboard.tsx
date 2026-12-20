@@ -12,7 +12,7 @@ import { Sign } from "./Sign";
 const BW = 1.6;
 const BH = 1.03;
 const CENTER_Y = 1.36;
-export const BOARD_POS: [number, number, number] = [3.95, 0, -2.4];
+export const BOARD_POS: [number, number, number] = [4.45, 0, -2.2];
 export const BOARD_ROT = -(Math.PI / 2 - 0.25);
 
 // 4-3-3, attacking to the right. [x, y] as fractions of the pitch.
@@ -198,7 +198,7 @@ export function Whiteboard() {
   return (
     <Hotspot
       href="/resume"
-      label="Tactics board"
+      label="tactics board"
       tag="Resume"
       position={BOARD_POS}
       rotation={[0, BOARD_ROT, 0]}

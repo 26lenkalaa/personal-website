@@ -41,7 +41,7 @@ const H = 2.3;
 const D = 0.38;
 const SHELF_Y = [0.08, 0.58, 1.08, 1.58, 2.08];
 const BOOK_COLORS = [C.navy, C.lily, C.navySoft, C.gold, "#5b6b8c", "#2e4a3b"];
-export const SHELF_POS: [number, number, number] = [-3.95, 0, -2.4];
+export const SHELF_POS: [number, number, number] = [-4.45, 0, -2.2];
 export const SHELF_ROT = Math.PI / 2 - 0.25;
 
 /** Books for posts, left to right from the middle shelf up. */
@@ -166,7 +166,7 @@ export function Bookshelf() {
   const oak = useWoodTexture("#a77d55", [1, 1], 13);
   const backing = useWoodTexture("#4a3320", [1, 2], 17);
   return (
-    <Hotspot href="/blog" label="Bookshelf" tag="Blog" position={SHELF_POS} rotation={[0, SHELF_ROT, 0]} labelPosition={[0, H + 0.3, 0.4]}>
+    <Hotspot href="/blog" label="the bookshelf" tag="Blog" position={SHELF_POS} rotation={[0, SHELF_ROT, 0]} labelPosition={[0, H + 0.3, 0.4]}>
       <mesh position={[0, H / 2, -D / 2 + 0.01]} receiveShadow>
         <boxGeometry args={[W, H, 0.02]} />
         <meshStandardMaterial map={backing} roughness={0.7} />

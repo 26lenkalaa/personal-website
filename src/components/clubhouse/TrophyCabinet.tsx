@@ -15,7 +15,7 @@ const H = 2.2;
 const D = 0.5;
 const SHELVES = [0.95, 1.55];
 const PER_SHELF = 3;
-export const CABINET_X = 3.35;
+export const CABINET_X = 3.75;
 
 function Cup({ scale = 1 }: { scale?: number }) {
   const profile = useMemo(
@@ -121,7 +121,7 @@ export function TrophyCabinet() {
   return (
     <Hotspot
       href="/projects"
-      label="Trophy cabinet"
+      label="the trophy cabinet"
       tag="Projects"
       position={[CABINET_X, 0, ROOM.BACK + D / 2 + 0.06]}
       labelPosition={[0, H + 0.3, 0.4]}
