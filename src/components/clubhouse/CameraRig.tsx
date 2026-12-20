@@ -13,10 +13,16 @@ const dir = new Vector3();
 const right = new Vector3();
 const up = new Vector3(0, 1, 0);
 
+// How far the mouse sways the camera sideways in the overview.
+const SWAY = 0.1;
 // The overview must show the room's full width at the depth of the nearest
 // wide object: the tactics board's front corner (x ~4.65, z ~-0.5), which got
-// cropped on narrower windows when the fit was measured further back.
-const FIT_HALF_WIDTH = 4.8;
+// cropped on narrower windows when the fit was measured further back. The sway
+// slides the camera while it keeps looking at the same point, so things nearer
+// than that point drift the other way on screen, by up to a quarter of the sway
+// (camera at z 6.6-8.5, looking at z -2.8). Fitting that much extra means the
+// pointer at either edge can't push the board or its RESUME sign out of view.
+const FIT_HALF_WIDTH = 4.8 + SWAY * 0.25;
 const FIT_DEPTH = -0.5;
 const MAX_Z = 8.5; // stay inside the room (its front edge is at z = 9)
 // FocusCard: 380px wide + 32px margin, on screens 768px and up.
@@ -66,7 +72,7 @@ export function CameraRig() {
 
     // A hint of parallax from the mouse, just enough to feel alive.
     const reduced = prefersReducedMotion();
-    const sway = reduced ? 0 : station ? 0.015 : 0.1;
+    const sway = reduced ? 0 : station ? 0.015 : SWAY;
     pos.x += pointer.x * sway;
     pos.y += pointer.y * sway * 0.3;
 
