@@ -36,6 +36,8 @@ function subscribeTucked(onChange: () => void) {
 
 const club = [
   { pos: "GK", label: "about", href: "/about" },
+  { pos: "DEF", label: "resume", href: "/resume" },
+  { pos: "MID", label: "blog", href: "/blog" },
   { pos: "FWD", label: "contact", href: "/contact" },
 ];
 
@@ -52,7 +54,7 @@ function ShirtDoodle() {
   );
 }
 
-function Row({ num, children, href }: { num: string; children: React.ReactNode; href: string }) {
+function Row({ num, children, href, note }: { num: string; children: React.ReactNode; href: string; note?: string }) {
   return (
     <li>
       <Link
@@ -61,8 +63,15 @@ function Row({ num, children, href }: { num: string; children: React.ReactNode; 
         style={{ color: INK }}
       >
         <span className="w-7 shrink-0 text-right font-marker text-[11px] text-navy/80">{num}</span>
-        <span className="bg-[linear-gradient(transparent_60%,rgba(201,165,90,0.45)_60%)] bg-[length:0%_100%] bg-no-repeat transition-[background-size] duration-300 group-hover:bg-[length:100%_100%]">
-          {children}
+        <span className="flex flex-col">
+          <span className="w-fit bg-[linear-gradient(transparent_60%,rgba(201,165,90,0.45)_60%)] bg-[length:0%_100%] bg-no-repeat transition-[background-size] duration-300 group-hover:bg-[length:100%_100%]">
+            {children}
+          </span>
+          {note && (
+            <span className="-mt-1 mb-0.5 font-sans text-[11px] normal-case leading-tight tracking-normal text-navy/65">
+              {note}
+            </span>
+          )}
         </span>
       </Link>
     </li>
@@ -85,7 +94,7 @@ export function Clipboard() {
       animate={{ opacity: 1, y: tucked ? "calc(100% - 70px)" : 0, rotate: tucked ? -2 : -4 }}
       exit={{ opacity: 0, y: 60, rotate: -9 }}
       transition={{ type: "spring", stiffness: 140, damping: 16, delay: tucked ? 0 : 0.3 }}
-      className="pointer-events-auto fixed bottom-[-34px] left-[2vw] z-10 hidden w-[250px] md:block"
+      className="pointer-events-auto fixed bottom-[-12px] left-[2vw] z-10 hidden w-[250px] md:block"
     >
       {/* The board itself is the control: click it (anywhere but a link) to tuck
           it away, click what's peeking out to pull it back up. */}
@@ -137,6 +146,9 @@ export function Clipboard() {
                 <p className="mt-1.5 font-marker text-[11px] uppercase leading-none tracking-wider" style={{ color: INK }}>
                   Season 2026
                 </p>
+                <p className="mt-1 font-sans text-[11px] leading-tight text-navy/70">
+                  Captain: {site.name} · AI &amp; Math, Northeastern
+                </p>
               </div>
               <div className="-mr-2 -mt-2 rotate-6 scale-75">
                 <ShirtDoodle />
@@ -146,7 +158,7 @@ export function Clipboard() {
             <p className="mt-1 font-marker text-[12px] tracking-wider text-navy">STARTING XI</p>
             <ul>
               {projects.map((p, i) => (
-                <Row key={p.slug} num={String(9 + i)} href={`/projects/${p.slug}`}>
+                <Row key={p.slug} num={String(9 + i)} href={`/projects/${p.slug}`} note={p.note}>
                   {p.short ?? p.title}
                 </Row>
               ))}

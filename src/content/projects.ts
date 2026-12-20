@@ -4,6 +4,8 @@ export type Project = {
   title: string;
   /** Shorter name for tight spots like the team sheet. */
   short?: string;
+  /** A few words for the team sheet, under the name. */
+  note: string;
   year?: string;
   summary: string;
   tags: string[];
@@ -18,6 +20,7 @@ export const projects: Project[] = [
   {
     slug: "tabet",
     title: "TaBet",
+    note: "Premier League forecasts",
     summary:
       "A live Premier League forecasting site. My model gets within 0.008 log loss of the bookmakers' closing odds.",
     tags: ["Python", "Node.js", "Express", "PostgreSQL", "GitHub Actions", "Vercel"],
@@ -32,6 +35,7 @@ export const projects: Project[] = [
   {
     slug: "watertracker",
     title: "WaterTracker",
+    note: "iMessage hydration assistant",
     summary:
       "An iMessage assistant that reminds me to drink water and logs what I text back. Runs entirely on my Mac.",
     tags: ["Python", "SQLite", "AppleScript", "Claude API"],
@@ -46,6 +50,7 @@ export const projects: Project[] = [
     slug: "cvc-spectrum-analysis",
     title: "CVC Spectrum Analysis",
     short: "CVC Spectrum",
+    note: "lab spectra analysis tool",
     summary:
       "A command-line tool that finds vesicle transition points in plate-reader spectra, built from my lab research.",
     tags: ["Python", "pandas", "SciPy", "scikit-learn"],

@@ -18,7 +18,7 @@ export const stations = [
     href: "/contact",
     label: "Tunnel",
     section: "Contact",
-    view: { position: [-3.75, 1.45, -4.1], look: [-3.75, 1.3, -10] },
+    view: { position: [-3.75, 1.45, -5.55], look: [-3.75, 1.3, -10] },
     // The tunnel is too narrow to slide the camera sideways for the card.
     centered: true,
   },
@@ -38,7 +38,7 @@ export const stations = [
     href: "/resume",
     label: "Tactics board",
     section: "Resume",
-    view: { position: [1.15, 1.55, -1.36], look: [4.45, 1.3, -2.2] },
+    view: { position: [1.0, 1.55, -1.36], look: [4.3, 1.3, -2.2] },
   },
 ] satisfies { href: string; label: string; section: string; view: View; centered?: boolean }[];
 
