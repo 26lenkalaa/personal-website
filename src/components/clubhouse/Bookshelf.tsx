@@ -40,7 +40,7 @@ function TextbooksModel() {
     map.flipY = false; // glTF UVs
     map.needsUpdate = true;
     return crispMaps(new MeshStandardMaterial({ map, color: "#ffffff", roughness: mat.roughness }));
-  });
+  }, { merge: true });
   // the stack's base centre, on the second shelf
   return <primitive object={object} position={[-0.45, 0.6, 0.02]} />;
 }
@@ -85,7 +85,7 @@ function NotebookModel({ cover }: { cover: Texture }) {
     return crispMaps(
       new MeshStandardMaterial({ map, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }),
     );
-  });
+  }, { merge: true });
   return <primitive object={object} />;
 }
 preloadModel("notebook.glb");
@@ -143,7 +143,7 @@ function PhotoModel({ tex }: { tex: Texture }) {
     map.flipY = false; // glTF UVs
     map.needsUpdate = true;
     return new MeshStandardMaterial({ map, roughness: 0.4 });
-  });
+  }, { merge: true });
   return <primitive object={object} />;
 }
 preloadModel("photo-frame.glb");
@@ -179,7 +179,7 @@ function Photo() {
 
 /** A navy-and-white bar scarf on the top shelf, draped over its front edge; modelled in Blender. */
 function ScarfModel() {
-  return <primitive object={useModel("scarf.glb")} />;
+  return <primitive object={useModel("scarf.glb", undefined, { merge: true })} />;
 }
 preloadModel("scarf.glb");
 
@@ -203,7 +203,7 @@ function ShelfModel({ oak, backing }: { oak: Texture; backing: Texture }) {
     mesh.receiveShadow = true;
     if (mat.name === "Walnut") return new MeshStandardMaterial({ map: oak, roughness: 0.45 });
     if (mat.name === "WalnutBack") return new MeshStandardMaterial({ map: backing, roughness: 0.7 });
-  });
+  }, { merge: true });
   return <primitive object={object} />;
 }
 preloadModel("bookshelf.glb");

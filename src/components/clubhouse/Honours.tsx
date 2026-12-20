@@ -2,10 +2,10 @@
 
 import { useGLTF } from "@react-three/drei";
 import { Suspense, useMemo, type ReactNode } from "react";
-import { type Mesh, type MeshStandardMaterial, type Object3D } from "three";
+import { type Material, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
 import { withBase } from "@/lib/withBase";
 import { C, display, text, useCanvasTexture } from "./helpers";
-import { crispOnCompile } from "./useModel";
+import { crispOnCompile, mergeByMaterial } from "./useModel";
 
 /**
  * A nod to each legend in their locker: the honour they're best known for,
@@ -56,21 +56,28 @@ function Model({ file, scale, rotationY = 0, lift = 0 }: { file: string; scale: 
   const { scene } = useGLTF(withBase(`/models/${file}`));
   const object = useMemo(() => {
     const o = scene.clone(true);
+    const copies = new Map<Material, MeshStandardMaterial>();
     o.traverse((m: Object3D) => {
       const mesh = m as Mesh;
       if (mesh.isMesh) {
         mesh.castShadow = true;
-        const mat = (mesh.material as MeshStandardMaterial).clone();
-        mat.envMapIntensity = 2.2;
-        // polished silver mirrors the dark room and reads as black; a satin finish reads as silver
-        if (mat.name === "Silver") {
-          mat.roughness = 0.3;
-          mat.envMapIntensity = 2.8;
+        const source = mesh.material as MeshStandardMaterial;
+        let mat = copies.get(source);
+        if (!mat) {
+          mat = source.clone();
+          mat.envMapIntensity = 2.2;
+          // polished silver mirrors the dark room and reads as black; a satin finish reads as silver
+          if (mat.name === "Silver") {
+            mat.roughness = 0.3;
+            mat.envMapIntensity = 2.8;
+          }
+          copies.set(source, mat);
         }
         mesh.material = mat;
       }
     });
-    return o;
+    // parts sharing a finish draw as one mesh (the golden boot is 2, not 20)
+    return mergeByMaterial(o);
   }, [scene]);
   return <primitive object={object} scale={scale} rotation-y={rotationY} position-y={lift} />;
 }

@@ -6,11 +6,14 @@ import { HUD } from "@/components/HUD";
 import { Providers } from "@/components/Providers";
 import { site } from "@/content/site";
 
-const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: ["wdth"] });
+// Only Inter (body text) and Graduate (the logotype) are on the first screen, so
+// only they are preloaded; the 3D room loads Archivo and the marker itself
+// before drawing (see ClubhouseCanvas), and pages load them as they use them.
+const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: ["wdth"], preload: false });
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 // The personal touches: a marker for the team sheet and labels, in block capitals
 // the way a coach writes.
-const marker = Permanent_Marker({ variable: "--nf-marker", subsets: ["latin"], weight: "400" });
+const marker = Permanent_Marker({ variable: "--nf-marker", subsets: ["latin"], weight: "400", preload: false });
 // Collegiate athletic lettering, like a varsity jersey or a club badge.
 const varsity = Graduate({ variable: "--nf-varsity", subsets: ["latin"], weight: "400" });
 

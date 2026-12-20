@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -62,7 +62,7 @@ export function FocusCard({
 
   return (
     <div className="pointer-events-none fixed inset-x-3 bottom-24 z-20 flex justify-center md:inset-x-auto md:bottom-auto md:right-8 md:top-0 md:h-full md:items-center">
-      <motion.section
+      <m.section
         layout
         // Slides in with a slight tilt that straightens as it lands, with a
         // little spring at the end.
@@ -103,7 +103,7 @@ export function FocusCard({
 
           <AnimatePresence initial={false}>
             {expanded && more && (
-              <motion.div
+              <m.div
                 key="more"
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: "auto" }}
@@ -114,7 +114,7 @@ export function FocusCard({
                 <div className="mt-6 border-t border-navy/10 pt-6 text-[15px] leading-relaxed text-navy/75">
                   {more}
                 </div>
-              </motion.div>
+              </m.div>
             )}
           </AnimatePresence>
         </div>
@@ -151,7 +151,7 @@ export function FocusCard({
             )}
           </div>
         )}
-      </motion.section>
+      </m.section>
     </div>
   );
 }

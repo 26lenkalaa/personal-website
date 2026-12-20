@@ -87,7 +87,7 @@ function SignModel({ width, height, tex, glow }: { width: number; height: number
         emissiveIntensity: glow * 0.5,
       });
     }
-  });
+  }, { merge: true });
   return <primitive object={object} />;
 }
 preloadModel("sign.glb");
