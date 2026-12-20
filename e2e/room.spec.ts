@@ -90,12 +90,16 @@ test.describe("the team sheet", () => {
     await expect(page.getByRole("button", { name: /team sheet/ })).toHaveCount(0);
   });
 
-  test("starts pulled out on every fresh visit, even if tucked away last time", async ({ page, isMobile }) => {
+  test("remembers whether it was tucked away, across reloads", async ({ page, isMobile }) => {
     test.skip(isMobile, "the team sheet is desktop only");
     await page.goto("");
     await waitForRoom(page);
+    // a first visit starts with it out
     await page.getByRole("button", { name: "Hide the team sheet" }).click();
+    await page.reload();
+    await waitForRoom(page);
     await expect(page.getByRole("button", { name: "Show the team sheet" })).toBeVisible();
+    await page.getByRole("button", { name: "Show the team sheet" }).click();
     await page.reload();
     await waitForRoom(page);
     await expect(page.getByRole("button", { name: "Hide the team sheet" })).toBeVisible();

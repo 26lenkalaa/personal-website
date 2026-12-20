@@ -9,19 +9,31 @@ import { Arrow } from "@/components/Arrow";
 
 const INK = "#1d3aa0"; // ballpoint blue for the handwriting
 
-// Tucked away or not lasts for this visit only (it survives moving around the
-// room, not a reload): a sheet tucked away on an earlier visit was easy to miss
-// on the next one, so every fresh load starts with it out.
-let tuckedNow = false;
-const listeners = new Set<() => void>();
-function setTucked(value: boolean) {
-  tuckedNow = value;
-  listeners.forEach((l) => l());
+const STORE_KEY = "clipboard-tucked";
+
+// Tucked away or pulled out is remembered between visits, in localStorage; a
+// first-time visitor gets it pulled out. These let React read the choice.
+function readTucked() {
+  try {
+    return localStorage.getItem(STORE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function writeTucked(value: boolean) {
+  try {
+    localStorage.setItem(STORE_KEY, value ? "1" : "0");
+  } catch {
+    /* storage unavailable: the change still applies until reload */
+  }
+  window.dispatchEvent(new Event(STORE_KEY));
 }
 function subscribeTucked(onChange: () => void) {
-  listeners.add(onChange);
+  window.addEventListener(STORE_KEY, onChange);
+  window.addEventListener("storage", onChange);
   return () => {
-    listeners.delete(onChange);
+    window.removeEventListener(STORE_KEY, onChange);
+    window.removeEventListener("storage", onChange);
   };
 }
 
@@ -69,14 +81,15 @@ function Row({ num, children, href }: { num: string; children: React.ReactNode; 
  * site's menu, the way a café menu would.
  */
 export function Clipboard() {
-  // Tucked away: only the clip and the top of the board peek out of the corner.
-  const tucked = useSyncExternalStore(subscribeTucked, () => tuckedNow, () => false);
-  const toggle = () => setTucked(!tucked);
+  // Tucked away: the clip and the sheet's "TEAM SHEET" heading peek out of the corner.
+  // Remembered between visits.
+  const tucked = useSyncExternalStore(subscribeTucked, readTucked, () => false);
+  const toggle = () => writeTucked(!tucked);
 
   return (
     <m.div
       initial={{ opacity: 0, y: 60, rotate: -9 }}
-      animate={{ opacity: 1, y: tucked ? "calc(100% - 70px)" : 0, rotate: tucked ? -2 : -4 }}
+      animate={{ opacity: 1, y: tucked ? "calc(100% - 104px)" : 0, rotate: tucked ? -2 : -4 }}
       exit={{ opacity: 0, y: 60, rotate: -9 }}
       transition={{ type: "spring", stiffness: 140, damping: 16, delay: tucked ? 0 : 0.3 }}
       className="pointer-events-auto fixed bottom-[-12px] left-[2vw] z-10 hidden w-[250px] md:block"
