@@ -3,10 +3,11 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useMemo, useRef } from "react";
-import { type Group, type Mesh, type Object3D } from "three";
+import { MeshStandardMaterial, type Group, type Mesh, type Object3D, type Texture } from "three";
 import { withBase } from "@/lib/withBase";
 import { C, useCanvasTexture } from "./helpers";
 import { ROOM } from "./Room";
+import { preloadModel, useModel } from "./useModel";
 
 /**
  * The match ball, modelled in Blender (public/models/ball.glb): navy
@@ -70,14 +71,10 @@ function Clock({ position }: { position: [number, number, number] }) {
   });
   return (
     <group position={position}>
-      <mesh rotation-x={Math.PI / 2}>
-        <cylinderGeometry args={[0.26, 0.26, 0.04, 40]} />
-        <meshStandardMaterial color={C.navy} />
-      </mesh>
-      <mesh position={[0, 0, 0.021]}>
-        <circleGeometry args={[0.24, 40]} />
-        <meshStandardMaterial map={face} />
-      </mesh>
+      {/* case, trim and dial modelled in Blender; the dial keeps its drawn face */}
+      <Suspense fallback={null}>
+        <ClockModel face={face} />
+      </Suspense>
       <group ref={hour} position={[0, 0, 0.03]}>
         <mesh position={[0, 0.06, 0]}>
           <boxGeometry args={[0.018, 0.13, 0.005]} />
@@ -93,6 +90,19 @@ function Clock({ position }: { position: [number, number, number] }) {
     </group>
   );
 }
+
+function ClockModel({ face }: { face: Texture }) {
+  const object = useModel("clock.glb", (mesh, mat) => {
+    if (mesh.name === "Glass") return null; // the cover dims the dial
+    if (mesh.name !== "Face") return;
+    const dial = face.clone();
+    dial.flipY = false; // glTF UVs
+    dial.needsUpdate = true;
+    return new MeshStandardMaterial({ map: dial, roughness: mat.roughness });
+  });
+  return <primitive object={object} />;
+}
+preloadModel("clock.glb");
 
 /** Everything that makes the room feel lived-in. */
 export function Props() {
