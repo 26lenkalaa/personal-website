@@ -1,0 +1,38 @@
+"use client";
+// TEMPORARY (not committed): exports the room for baking lighting in Blender.
+import { useThree } from "@react-three/fiber";
+import { useEffect } from "react";
+import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
+
+export function ExportScene() {
+  const scene = useThree((s) => s.scene);
+  useEffect(() => {
+    if (!location.search.includes("export-scene")) return;
+    const id = setTimeout(() => {
+      // geometry and base colours are all the bake needs: drop every texture
+      const copy = scene.clone(true);
+      copy.background = null;
+      copy.environment = null;
+      copy.traverse((o) => {
+        const m = o as unknown as { isMesh?: boolean; material?: Record<string, unknown> & { clone: () => Record<string, unknown> } };
+        if (!m.isMesh || !m.material || Array.isArray(m.material)) return;
+        const mat = m.material.clone();
+        for (const k of ["map", "lightMap", "aoMap", "emissiveMap", "normalMap", "roughnessMap", "metalnessMap", "alphaMap", "envMap", "bumpMap", "displacementMap"]) if (k in mat) mat[k] = null;
+        (m as { material: unknown }).material = mat;
+      });
+      new GLTFExporter().parse(
+        copy,
+        (glb) => {
+          const bytes = new Uint8Array(glb as ArrayBuffer);
+          let bin = "";
+          for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+          (window as unknown as { __glb: string }).__glb = btoa(bin);
+        },
+        (e) => console.error("export failed", e),
+        { binary: true, onlyVisible: true, maxTextureSize: 256 },
+      );
+    }, 4000);
+    return () => clearTimeout(id);
+  }, [scene]);
+  return null;
+}

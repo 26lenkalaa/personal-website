@@ -8,3 +8,8 @@ renders a preview, and exports a compressed glTF when `EXPORT=path.glb` is set.
 - `ballon_dor.py`, `golden_boot.py` (`CLEAT=1` for the plain boots), `ucl.py`, `ball.py`: trophies, boots and the match ball.
 - `bake_room.py`: bakes the floor, walls and ceiling lighting from an export of the room (`room.glb`); then `smooth_lightmaps.py` cleans and saves them to `public/lightmaps`.
 - `common.py`: shared helpers. `run_blender.sh`: runs one Blender job at a time.
+
+## Re-baking the room lighting
+1. Temporarily copy `export-scene-hook.tsx.txt` to `src/components/clubhouse/_ExportScene.tsx`, mount `<ExportScene />` inside the Scene's Suspense, build, and open the page with `?export-scene`; save `window.__glb` (base64) as `room.glb`. Remove the hook again (never commit it).
+2. `Blender -b -P blender/bake_room.py` (with `room.glb` next to it), then `python3 blender/smooth_lightmaps.py <bake-out-dir>`.
+3. Update `SCALE` in `src/components/clubhouse/lightmaps.ts` from the bake's `bake.json`, and match each surface's exposure there.
