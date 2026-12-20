@@ -6,7 +6,7 @@ import { useMemo, useRef } from "react";
 import { DoubleSide, Quaternion, Vector2, Vector3, type Group } from "three";
 import { site } from "@/content/site";
 import { C, display, useCanvasTexture } from "./helpers";
-import { ROOM } from "./Room";
+import { ROOM, TUNNEL } from "./Room";
 import { Shirt } from "./Shirt";
 
 /** The 12 pentagon centers of a classic ball sit on the vertices of an icosahedron. */
@@ -298,7 +298,7 @@ function Sign() {
     ctx.fillText("PITCH", w / 2, h / 2 + 2);
   });
   return (
-    <mesh position={[-4.7, 2.9, ROOM.BACK + 0.02]}>
+    <mesh position={[TUNNEL.x, 2.9, ROOM.BACK + 0.02]}>
       <planeGeometry args={[0.9, 0.22]} />
       <meshBasicMaterial map={tex} transparent color={[1.1, 1.15, 1.25]} toneMapped={false} />
     </mesh>
@@ -312,11 +312,11 @@ export function Props() {
     <>
       <BallBag position={[4.9, 0, 1.6]} />
       <Cones position={[3.6, 0, 2.6]} />
-      <Bottles position={[0.95, 0.51, BACK + 0.8]} />
-      <Towels position={[-2.9, 0.51, BACK + 0.8]} />
+      <Bottles position={[1.55, 0.51, BACK + 0.88]} />
+      <Towels position={[-1.75, 0.51, BACK + 0.88]} />
       <PhysioTable position={[-4.6, 0, 2.4]} rotation={0} />
       {/* the TV took the spot above the cabinet, so the clock sits over the bookshelf */}
-      <group position={[-HALF + 0.03, 2.92, -2.0]} rotation-y={Math.PI / 2}>
+      <group position={[-HALF + 0.03, 2.92, -2.9]} rotation-y={Math.PI / 2}>
         <Clock position={[0, 0, 0]} />
       </group>
       <FramedShirt position={[-HALF + 0.04, 1.95, 1.4]} rotation={Math.PI / 2} number={9} />

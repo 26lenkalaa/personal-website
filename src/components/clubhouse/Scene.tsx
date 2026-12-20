@@ -55,8 +55,8 @@ function Spot({
   );
 }
 
-const LOCKER_TARGET: [number, number, number] = [-0.75, 1.2, -4.6];
-const CABINET_TARGET: [number, number, number] = [3.35, 1.2, -4.6];
+const LOCKER_TARGET: [number, number, number] = [0, 1.2, -4.6];
+const CABINET_TARGET: [number, number, number] = [3.7, 1.2, -4.6];
 const FLOOR_TARGET: [number, number, number] = [0, 0, 0.5];
 
 function Lights() {
@@ -67,8 +67,8 @@ function Lights() {
       {/* main overhead light, the only one that casts shadows */}
       <Spot position={[0, 3.5, 2]} target={FLOOR_TARGET} angle={1.1} intensity={22} color="#f4f6ff" castShadow />
       {/* warm pools on the lockers and the cabinet */}
-      <Spot position={[-0.75, 3.5, -1.2]} target={LOCKER_TARGET} angle={0.75} intensity={15} color="#ffe2b8" />
-      <Spot position={[3.35, 3.5, -1.8]} target={CABINET_TARGET} angle={0.5} intensity={9} color="#ffd9a0" />
+      <Spot position={[0, 3.5, -1.2]} target={LOCKER_TARGET} angle={0.75} intensity={15} color="#ffe2b8" />
+      <Spot position={[3.7, 3.5, -1.8]} target={CABINET_TARGET} angle={0.5} intensity={9} color="#ffd9a0" />
       {/* cool fill along the side walls */}
       <pointLight position={[-4.5, 3.2, -1.5]} intensity={4} decay={1.6} color="#c9d8ff" />
       <pointLight position={[4.5, 3.2, -1.5]} intensity={4} decay={1.6} color="#c9d8ff" />

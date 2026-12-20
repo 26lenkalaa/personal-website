@@ -12,13 +12,13 @@ export const stations = [
     href: "/blog",
     label: "Bookshelf",
     section: "Blog",
-    view: { position: [-2.3, 1.5, -0.88], look: [-5.4, 1.25, -2.0] },
+    view: { position: [-2.28, 1.5, -1.78], look: [-5.38, 1.25, -2.9] },
   },
   {
     href: "/contact",
     label: "Tunnel",
     section: "Contact",
-    view: { position: [-4.7, 1.45, -4.1], look: [-4.7, 1.3, -10] },
+    view: { position: [-4.2, 1.45, -4.1], look: [-4.2, 1.3, -10] },
     // The tunnel is too narrow to slide the camera sideways for the card.
     centered: true,
   },
@@ -26,19 +26,19 @@ export const stations = [
     href: "/about",
     label: "My locker",
     section: "About",
-    view: { position: [-1.22, 1.6, -0.4], look: [-1.22, 1.35, -4.8] },
+    view: { position: [0, 1.6, -0.4], look: [0, 1.35, -4.8] },
   },
   {
     href: "/projects",
     label: "Trophy cabinet",
     section: "Projects",
-    view: { position: [3.35, 1.5, -1.1], look: [3.35, 1.15, -5] },
+    view: { position: [3.7, 1.5, -1.1], look: [3.7, 1.15, -5] },
   },
   {
     href: "/resume",
     label: "Tactics board",
     section: "Resume",
-    view: { position: [2.3, 1.55, -0.88], look: [5.4, 1.45, -2.0] },
+    view: { position: [2.28, 1.55, -1.78], look: [5.38, 1.45, -2.9] },
   },
 ] satisfies { href: string; label: string; section: string; view: View; centered?: boolean }[];
 

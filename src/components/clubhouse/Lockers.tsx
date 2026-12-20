@@ -10,14 +10,14 @@ import { Hotspot } from "./Hotspot";
 import { ROOM } from "./Room";
 import { Shirt, drawKitName, drawKitNumber } from "./Shirt";
 
-const N = 6;
+const N = 5;
 const LW = 0.92;
 const LH = 2.2;
 const LD = 0.5;
 const GAP = 0.02;
 const MINE = 2;
-const NUMBERS = [1, 5, site.number, 7, 17, 23];
-export const LOCKERS_X = -0.75;
+const NUMBERS = [1, 7, site.number, 17, 23];
+export const LOCKERS_X = 0;
 export const lockerX = (i: number) => (i - (N - 1) / 2) * (LW + GAP);
 
 function Nameplate({ number, mine }: { number: number; mine: boolean }) {
@@ -170,7 +170,7 @@ function Bench({ oak }: { oak: Texture }) {
         <boxGeometry args={[width - 0.04, 0.04, 0.4]} />
         <meshStandardMaterial map={oak} roughness={0.5} />
       </mesh>
-      {[-2.4, -0.8, 0.8, 2.4].map((x) => (
+      {[-2.1, -0.7, 0.7, 2.1].map((x) => (
         <mesh key={x} position={[x, 0.19, -0.05]} castShadow>
           <boxGeometry args={[0.05, 0.38, 0.3]} />
           <meshStandardMaterial color={C.steel} metalness={0.9} roughness={0.25} />

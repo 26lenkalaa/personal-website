@@ -206,7 +206,7 @@ export function Personal() {
     <>
       <TV />
       {/* on the bench, in front of locker 19 */}
-      <Laptop position={[-1.42, 0.525, ROOM.BACK + 0.92]} />
+      <Laptop position={[-0.22, 0.525, ROOM.BACK + 0.92]} />
     </>
   );
 }

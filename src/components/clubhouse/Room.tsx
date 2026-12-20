@@ -17,7 +17,7 @@ import {
 
 export const ROOM = { H: 3.6, BACK: -5, FRONT: 12, HALF: 6 };
 // The tunnel opening in the back wall
-export const TUNNEL = { x: -4.7, width: 1.5, height: 2.6 };
+export const TUNNEL = { x: -4.2, width: 1.5, height: 2.6 };
 const WAINSCOT = 1.15;
 
 /** Polished resin floor with soft reflections. */
@@ -119,7 +119,7 @@ function Motto() {
     ctx.fillText(line, 0, 0);
   });
   return (
-    <mesh position={[-0.75, 3.0, ROOM.BACK + 0.012]}>
+    <mesh position={[0, 3.0, ROOM.BACK + 0.012]}>
       <planeGeometry args={[4.2, 0.33]} />
       {/* no depth write, so the cove glow behind still shows through around the letters */}
       <meshStandardMaterial map={tex} transparent roughness={0.9} depthWrite={false} />

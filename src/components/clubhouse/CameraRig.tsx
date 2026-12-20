@@ -35,13 +35,13 @@ export function CameraRig() {
     if (station) {
       pos.set(...station.view.position);
       look.set(...station.view.look);
-      // Slide the view sideways so the object sits beside the card, not under it.
+      // Turn the view a little so the object sits beside the card, not under it.
+      // Only the look target moves: sliding the camera could push it into nearby objects.
       if (size.width >= 768 && !("centered" in station && station.centered)) {
         dir.subVectors(look, pos);
         const dist = dir.length();
         right.crossVectors(dir.normalize(), up).normalize();
         const shift = ((CARD_PX / 2) / (size.width / 2)) * dist * tanHalf * aspect;
-        pos.addScaledVector(right, shift);
         look.addScaledVector(right, shift);
       } else if (size.width < 768) {
         // On phones the card sits at the bottom, so lift the object into the top half.

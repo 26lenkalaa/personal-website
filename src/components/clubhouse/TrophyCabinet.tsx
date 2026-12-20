@@ -14,7 +14,7 @@ const H = 2.2;
 const D = 0.5;
 const SHELVES = [0.95, 1.55];
 const PER_SHELF = 3;
-export const CABINET_X = 3.35;
+export const CABINET_X = 3.7;
 
 function Cup({ scale = 1 }: { scale?: number }) {
   const profile = useMemo(

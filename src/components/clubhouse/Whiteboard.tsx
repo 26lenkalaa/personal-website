@@ -11,7 +11,7 @@ import { Hotspot } from "./Hotspot";
 const BW = 1.9;
 const BH = 1.22;
 const CENTER_Y = 1.42;
-export const BOARD_POS: [number, number, number] = [5.35, 0, -2.0];
+export const BOARD_POS: [number, number, number] = [5.38, 0, -2.9];
 export const BOARD_ROT = -(Math.PI / 2 - 0.35);
 
 // 4-3-3, attacking to the right. [x, y] as fractions of the pitch.
