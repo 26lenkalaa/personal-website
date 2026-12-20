@@ -41,7 +41,8 @@ const H = 2.3;
 const D = 0.38;
 const SHELF_Y = [0.08, 0.58, 1.08, 1.58, 2.08];
 const BOOK_COLORS = [C.navy, C.lily, C.navySoft, C.gold, "#5b6b8c", "#2e4a3b"];
-export const SHELF_POS: [number, number, number] = [-4.45, 0, -2.2];
+// Clear of the wall slats behind it (closer and its corner cut into them).
+export const SHELF_POS: [number, number, number] = [-4.3, 0, -2.2];
 export const SHELF_ROT = Math.PI / 2 - 0.25;
 
 /** Books for posts, left to right from the middle shelf up. */

@@ -13,7 +13,7 @@ const BW = 1.6;
 const BH = 1.03;
 const CENTER_Y = 1.36;
 // Far enough off the wall that the feet and all four wheels clear it.
-export const BOARD_POS: [number, number, number] = [4.3, 0, -2.2];
+export const BOARD_POS: [number, number, number] = [4.35, 0, -1.3];
 export const BOARD_ROT = -(Math.PI / 2 - 0.25);
 
 // 4-3-3, attacking to the right. [x, y] as fractions of the pitch.
@@ -213,14 +213,15 @@ export function Whiteboard() {
           <RoundedBox args={[BW + 0.05, BH + 0.05, 0.035]} radius={0.014} castShadow>
             <meshStandardMaterial color="#c5cbd5" metalness={0.85} roughness={0.35} />
           </RoundedBox>
-          <mesh position={[0, 0, 0.018]}>
+          {/* a few mm proud of the frame so the two surfaces never fight */}
+          <mesh position={[0, 0, 0.022]}>
             <planeGeometry args={[BW, BH]} />
             <meshStandardMaterial map={tex} roughness={0.32} metalness={0} />
           </mesh>
           {FORMATION.map(([fx, fy], i) => {
             const x = (PITCH.x + PITCH.w * fx - 0.5) * BW;
             const y = (0.5 - (PITCH.y + PITCH.h * fy)) * BH;
-            return <Magnet key={i} number={i + 1} keeper={i === 0} position={[x, y, 0.026]} />;
+            return <Magnet key={i} number={i + 1} keeper={i === 0} position={[x, y, 0.03]} />;
           })}
           {/* marker tray with markers and an eraser */}
           <RoundedBox args={[0.9, 0.025, 0.07]} radius={0.008} position={[0, -BH / 2 - 0.04, 0.04]}>
