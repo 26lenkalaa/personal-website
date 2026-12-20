@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import { AdditiveBlending, DoubleSide, type Group, type Texture } from "three";
 import { site } from "@/content/site";
-import { C, smooth, useCanvasTexture, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
+import { springOut, C, useCanvasTexture, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
 import { ROOM } from "./Room";
@@ -63,7 +63,7 @@ function MyShirt() {
   useFrame((state, dt) => {
     const g = ref.current;
     if (!g) return;
-    const k = smooth(t.current);
+    const k = springOut(t.current);
     // hanging spot -> floating in front of the locker
     g.position.set(0, 1.38 + k * 0.12 + Math.sin(state.clock.elapsedTime * 1.6) * 0.015 * k, -LD / 2 + 0.14 + k * 0.8);
     spin.current = at ? spin.current + dt * 0.6 : spin.current * (1 - Math.min(dt * 3, 1));

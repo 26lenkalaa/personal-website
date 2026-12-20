@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group } from "three";
 import { posts } from "@/content/posts";
-import { C, display, smooth, text, useCanvasTexture, useEased, useIsAt, useWoodTexture } from "./helpers";
+import { springOut, C, display, text, useCanvasTexture, useEased, useIsAt, useWoodTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
 import { Flask } from "./Personal";
@@ -86,7 +86,7 @@ function Notebook() {
   useFrame((state) => {
     const g = ref.current;
     if (!g) return;
-    const k = smooth(t.current);
+    const k = springOut(t.current);
     g.position.set(
       0.45 - k * 0.45,
       1.08 + 0.035 + k * 0.32 + Math.sin(state.clock.elapsedTime * 1.4) * 0.01 * k,

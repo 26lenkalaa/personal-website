@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { AdditiveBlending, DoubleSide, MathUtils, Vector2, type Group } from "three";
 import { projects } from "@/content/projects";
-import { C, smooth, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
+import { springOut, C, smooth, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
 import { ROOM } from "./Room";
@@ -63,7 +63,7 @@ function Trophy({ index, slug, enabled }: { index: number; slug: string; enabled
   useFrame((state, dt) => {
     const g = ref.current;
     if (!g) return;
-    const k = smooth(t.current);
+    const k = springOut(t.current);
     g.position.set(
       MathUtils.lerp(home[0], out[0], k),
       MathUtils.lerp(home[1], out[1], k) + Math.sin(k * Math.PI) * 0.25 + Math.sin(state.clock.elapsedTime * 1.5) * 0.02 * k,

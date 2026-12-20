@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group } from "three";
 import { site } from "@/content/site";
-import { C, display, smooth, text, useCanvasTexture, useEased, useIsAt } from "./helpers";
+import { C, display, springOut, text, useCanvasTexture, useEased, useIsAt } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
 
@@ -192,7 +192,7 @@ export function Whiteboard() {
   const t = useEased(useIsAt("/resume"), 2.6);
   const ref = useRef<Group>(null);
   useFrame(() => {
-    if (ref.current) ref.current.position.z = smooth(t.current) * 0.5;
+    if (ref.current) ref.current.position.z = springOut(t.current) * 0.5;
   });
 
   return (

@@ -62,14 +62,27 @@ export function FocusCard({
     <div className="pointer-events-none fixed inset-x-3 bottom-24 z-20 flex justify-center md:inset-x-auto md:bottom-auto md:right-8 md:top-0 md:h-full md:items-center">
       <motion.section
         layout
-        initial={{ opacity: 0, y: 16, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1], delay: 0.9, layout: { duration: 0.35 } }}
-        className={`pointer-events-auto flex max-h-[70vh] w-full flex-col overflow-hidden rounded-3xl bg-lily text-navy shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)] md:max-h-[82vh] ${
+        // Slides in with a slight tilt that straightens as it lands, with a
+        // little spring at the end.
+        initial={{ opacity: 0, x: 28, y: 6, rotate: 1.6 }}
+        animate={{ opacity: 1, x: 0, y: 0, rotate: 0 }}
+        transition={{
+          opacity: { duration: 0.35, delay: 0.8 },
+          default: { type: "spring", stiffness: 210, damping: 20, delay: 0.8 },
+          layout: { type: "spring", stiffness: 260, damping: 28 },
+        }}
+        className={`pointer-events-auto relative flex max-h-[70vh] w-full flex-col overflow-hidden rounded-3xl bg-lily text-navy shadow-[0_30px_60px_-24px_rgba(8,16,48,0.7),0_2px_8px_rgba(8,16,48,0.18)] md:max-h-[82vh] ${
           expanded ? "md:w-[540px]" : "md:w-[380px]"
         }`}
       >
-        <div className="overflow-y-auto p-6 md:p-7">
+        {/* faint paper grain, so the card reads like printed stock rather than a flat panel */}
+        <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.05] mix-blend-multiply">
+          <filter id="card-grain">
+            <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch" />
+          </filter>
+          <rect width="100%" height="100%" filter="url(#card-grain)" />
+        </svg>
+        <div className="relative overflow-y-auto p-6 md:p-7">
           <div className="flex items-start justify-between gap-4">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-navy/50">{eyebrow}</p>
             <Link
@@ -105,11 +118,11 @@ export function FocusCard({
         </div>
 
         {(more || prev || next) && (
-          <div className="flex items-center justify-between gap-3 border-t border-navy/10 px-6 py-4 md:px-7">
+          <div className="relative flex items-center justify-between gap-3 border-t border-navy/10 px-6 py-4 md:px-7">
             {more ? (
               <button
                 onClick={() => setExpanded((v) => !v)}
-                className="rounded-full bg-navy px-4 py-2 text-sm font-semibold text-lily transition hover:bg-navy-deep"
+                className="rounded-full bg-navy px-4 py-2 text-sm font-semibold text-lily transition duration-300 [transition-timing-function:cubic-bezier(.34,1.56,.64,1)] hover:-translate-y-0.5 hover:bg-navy-deep active:translate-y-0"
               >
                 {expanded ? "Show less" : moreLabel}
               </button>

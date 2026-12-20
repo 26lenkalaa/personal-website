@@ -123,6 +123,16 @@ export function useEased(on: boolean, speed = 4) {
 /** Smoothstep for nicer-looking eased motion. */
 export const smooth = (t: number) => t * t * (3 - 2 * t);
 
+/**
+ * Ease-out with a small overshoot, so objects settle with a little bounce
+ * instead of gliding to a stop (the curve behind cubic-bezier(.34,1.56,.64,1)).
+ */
+export const springOut = (t: number) => {
+  const c1 = 1.3;
+  const c3 = c1 + 1;
+  return 1 + c3 * (t - 1) ** 3 + c1 * (t - 1) ** 2;
+};
+
 /** A seeded random so procedural textures look the same on every load. */
 export function rng(seed: number) {
   let s = seed;
