@@ -3,6 +3,7 @@
 import { AdditiveBlending } from "three";
 import { C, useCanvasTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
+import { Sign } from "./Sign";
 import { ROOM, TUNNEL } from "./Room";
 
 const LEN = 5;
@@ -90,6 +91,8 @@ export function Tunnel() {
   const ribs = Array.from({ length: 6 }, (_, i) => -0.5 - i * 0.8);
   return (
     <Hotspot href="/contact" label="the tunnel" position={[TUNNEL.x, 0, ROOM.BACK]} labelPosition={[0, h + 0.7, 0.4]}>
+      {/* Inside the hotspot, like the other signs, so clicking it opens Contact too. */}
+      <Sign text="CONTACT" width={1.1} height={0.22} position={[0, 2.8, 0.03]} />
       {/* Portal frame */}
       {[-1, 1].map((s) => (
         <mesh key={s} position={[(s * (w + 0.16)) / 2, h / 2, 0.04]} castShadow>

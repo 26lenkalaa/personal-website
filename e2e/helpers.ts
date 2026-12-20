@@ -1,0 +1,48 @@
+import { expect, type Page } from "@playwright/test";
+
+/** Waits until the 3D room has drawn and the loading screen has faded away. */
+export async function waitForRoom(page: Page) {
+  await expect(page.locator('div[aria-hidden="true"]', { hasText: /Loading the room|taking longer/ })).toBeAttached({
+    timeout: 75_000,
+  });
+}
+
+/**
+ * The on-screen point of a 3D object, found from its hover label. Every
+ * clickable object has a label (hidden until hover) with an arrow pointing
+ * straight down at it, so just below the arrow's tip is the object itself.
+ * Waits for the label to stop moving, so the camera has finished its move.
+ */
+export async function objectPoint(page: Page, label: string) {
+  const note = page.locator("span", { hasText: new RegExp(`^${label}$`) }).first();
+  await expect(note).toBeAttached();
+  let last = "";
+  for (let i = 0; i < 40; i++) {
+    const box = await note.boundingBox();
+    const key = box ? `${Math.round(box.x)},${Math.round(box.y)}` : "";
+    if (box && key === last) {
+      // span, then a 2px gap and the 28px arrow; aim a little past its tip
+      return { x: box.x + box.width / 2, y: box.y + box.height + 2 + 28 + 14 };
+    }
+    last = key;
+    await page.waitForTimeout(250);
+  }
+  throw new Error(`label "${label}" never settled`);
+}
+
+/** Clicks a 3D object in the room by its hover label. */
+export async function clickObject(page: Page, label: string) {
+  const { x, y } = await objectPoint(page, label);
+  await page.mouse.move(x, y);
+  await page.mouse.click(x, y);
+}
+
+/** Collects page errors so a test can assert none happened. */
+export function trackErrors(page: Page) {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  return errors;
+}

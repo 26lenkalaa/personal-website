@@ -42,6 +42,14 @@ PAGES_BASE_PATH=/personal-website npm run build
 npm run test:smoke
 ```
 
+Then run the browser tests, which click through the room and pages in the
+built site (`e2e/`). The first time, download the test browser with
+`npx playwright install chromium`.
+
+```bash
+npm run test:e2e
+```
+
 ## Editing content
 
 All of the words live in [`src/content/`](src/content):
