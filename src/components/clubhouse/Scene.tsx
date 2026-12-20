@@ -11,7 +11,6 @@ import { AgXToneMapping, type SpotLight } from "three";
 import { homeView, stationIndex } from "@/content/stations";
 import { Ball } from "./Ball";
 import { Bookshelf } from "./Bookshelf";
-import { ContactShadows } from "./ContactShadows";
 import { CameraRig } from "./CameraRig";
 import { Lockers } from "./Lockers";
 import { Personal } from "./Personal";
@@ -171,8 +170,6 @@ export default function Scene() {
         <Warmup onReady={onReady} />
         <ShadowManager />
         <Ball />
-        {/* soft grounding under everything that stands on the floor, baked once */}
-        <ContactShadows width={9.8} depth={7} position={[0, 0.003, -1.5]} />
         {/* Soft reflections for the metal and gold, generated locally */}
         <Environment resolution={128} frames={1} environmentIntensity={0.45}>
           <Lightformer intensity={3} position={[0, 4, 0]} rotation-x={Math.PI / 2} scale={[8, 4, 1]} />

@@ -129,7 +129,7 @@ export function Ball() {
         <planeGeometry args={[R * 2.6, R * 2.6]} />
         <meshBasicMaterial map={blob} transparent depthWrite={false} />
       </mesh>
-      <group ref={ref} position={START} userData={{ noContactShadow: true }}>
+      <group ref={ref} name="dynamic-ball" position={START} userData={{ noContactShadow: true }}>
         <group
           ref={spinRef}
           onPointerOver={(e) => {

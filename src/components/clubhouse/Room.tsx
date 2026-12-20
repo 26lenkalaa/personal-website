@@ -1,8 +1,11 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
-import { AdditiveBlending, Matrix4, type InstancedMesh } from "three";
+import { useTexture } from "@react-three/drei";
+import { useLayoutEffect, useMemo, useRef } from "react";
+import { AdditiveBlending, Matrix4, SRGBColorSpace, type InstancedMesh, type Texture } from "three";
 import { site } from "@/content/site";
+import { withBase } from "@/lib/withBase";
+import { LIGHTMAPS, lightmapIntensity } from "./lightmaps";
 import {
   C,
   display,
@@ -19,11 +22,31 @@ export const TUNNEL = { x: -3.75, width: 1.2, height: 2.5 };
 const WAINSCOT = 1.15;
 
 /**
+ * Lighting for the floor, walls and ceiling, baked in Blender (scripts in the
+ * repo's blender/ folder): soft shadows, light pooling under the fixtures and
+ * light bouncing into the corners, saved as textures. These surfaces are drawn
+ * unlit with the baked light, which looks far more real and costs less than
+ * lighting them every frame.
+ */
+function useLightmaps(): Record<string, Texture> {
+  const urls = useMemo(() => Object.fromEntries(LIGHTMAPS.map((n) => [n, withBase(`/lightmaps/${n}.webp`)])), []);
+  const tex = useTexture(urls) as Record<string, Texture>;
+  return useMemo(() => {
+    for (const t of Object.values(tex)) {
+      t.flipY = false; // baked in Blender's UV space, like a glTF texture
+      t.colorSpace = SRGBColorSpace;
+      t.needsUpdate = true;
+    }
+    return tex;
+  }, [tex]);
+}
+
+/**
  * Fitted club carpet: a fine pile (thousands of tiny light and dark fibres) over
  * deep navy, and fully matte. It replaced a shiny resin floor, whose plastic
  * sheen was a big part of why the room looked like a game.
  */
-function Floor() {
+function Floor({ light }: { light: Texture }) {
   const tex = useCanvasTexture(
     1024,
     1024,
@@ -47,9 +70,9 @@ function Floor() {
   );
   const depth = ROOM.FRONT - ROOM.BACK;
   return (
-    <mesh rotation-x={-Math.PI / 2} position={[0, 0, (ROOM.FRONT + ROOM.BACK) / 2]} receiveShadow>
+    <mesh name="shell-floor" rotation-x={-Math.PI / 2} position={[0, 0, (ROOM.FRONT + ROOM.BACK) / 2]} receiveShadow>
       <planeGeometry args={[ROOM.HALF * 2, depth]} />
-      <meshStandardMaterial map={tex} roughness={1} metalness={0} envMapIntensity={0.35} />
+      <meshBasicMaterial map={tex} lightMap={light} lightMapIntensity={lightmapIntensity("shell-floor")} />
     </mesh>
   );
 }
@@ -142,10 +165,15 @@ function Slats({ length }: { length: number }) {
 
 /** A wall: plaster above, slatted navy panelling below with an oak rail, and a glow at the top. */
 function Wall({
+  name,
+  light,
   length,
   position,
   rotation = [0, 0, 0],
 }: {
+  /** Names the plaster mesh, so its baked lighting can find it. */
+  name: string;
+  light: Texture;
   length: number;
   position: [number, number, number];
   rotation?: [number, number, number];
@@ -156,21 +184,11 @@ function Wall({
   const glow = useGlowTexture();
   return (
     <group position={position} rotation={rotation}>
-      <mesh position={[0, H / 2, 0]} receiveShadow>
+      <mesh name={`shell-wall-${name}`} position={[0, H / 2, 0]}>
         <planeGeometry args={[length, H]} />
-        <meshStandardMaterial map={plaster} roughness={0.95} />
+        <meshBasicMaterial map={plaster} lightMap={light} lightMapIntensity={lightmapIntensity("shell-wall-left")} />
       </mesh>
       <Slats length={length} />
-      {/* Ambient occlusion where the wall meets the floor: a soft dark band on
-          the floor and up the bottom of the panelling, so the room has corners. */}
-      <mesh position={[0, 0.002, 0.32]} rotation-x={-Math.PI / 2} raycast={() => null}>
-        <planeGeometry args={[length, 0.64]} />
-        <meshBasicMaterial map={glow} color="#000000" transparent opacity={0.45} depthWrite={false} />
-      </mesh>
-      <mesh position={[0, 0.3, 0.056]} rotation-z={Math.PI} raycast={() => null}>
-        <planeGeometry args={[length, 0.6]} />
-        <meshBasicMaterial map={glow} color="#000000" transparent opacity={0.4} depthWrite={false} />
-      </mesh>
       {/* oak rail */}
       <mesh position={[0, WAINSCOT + 0.025, 0.04]} castShadow>
         <boxGeometry args={[length, 0.05, 0.07]} />
@@ -252,25 +270,26 @@ export function Room() {
     [(HALF * 2) / 0.6, depth / 0.6],
   );
 
+  const lm = useLightmaps();
   return (
     <group>
-      <Floor />
+      <Floor light={lm["shell-floor"]} />
       <Crest />
 
       {/* Back wall, split around the tunnel */}
-      <Wall length={leftW} position={[-HALF + leftW / 2, 0, BACK]} />
-      <Wall length={rightW} position={[HALF - rightW / 2, 0, BACK]} />
+      <Wall name="back-left" light={lm["shell-wall-back-left"]} length={leftW} position={[-HALF + leftW / 2, 0, BACK]} />
+      <Wall name="back-right" light={lm["shell-wall-back-right"]} length={rightW} position={[HALF - rightW / 2, 0, BACK]} />
       <mesh position={[TUNNEL.x, TUNNEL.height + (H - TUNNEL.height) / 2, BACK]}>
         <planeGeometry args={[TUNNEL.width, H - TUNNEL.height]} />
         <meshStandardMaterial map={plaster} roughness={0.95} />
       </mesh>
       {/* Side walls */}
-      <Wall length={depth} position={[-HALF, 0, midZ]} rotation={[0, Math.PI / 2, 0]} />
-      <Wall length={depth} position={[HALF, 0, midZ]} rotation={[0, -Math.PI / 2, 0]} />
+      <Wall name="left" light={lm["shell-wall-left"]} length={depth} position={[-HALF, 0, midZ]} rotation={[0, Math.PI / 2, 0]} />
+      <Wall name="right" light={lm["shell-wall-right"]} length={depth} position={[HALF, 0, midZ]} rotation={[0, -Math.PI / 2, 0]} />
       {/* Ceiling */}
-      <mesh rotation-x={Math.PI / 2} position={[0, H, midZ]}>
+      <mesh name="shell-ceiling" rotation-x={Math.PI / 2} position={[0, H, midZ]}>
         <planeGeometry args={[HALF * 2, depth]} />
-        <meshStandardMaterial map={ceilingTiles} roughness={1} />
+        <meshBasicMaterial map={ceilingTiles} lightMap={lm["shell-ceiling"]} lightMapIntensity={lightmapIntensity("shell-ceiling")} />
       </mesh>
       <CeilingLights />
       <Motto />
