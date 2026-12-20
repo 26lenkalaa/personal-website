@@ -18,7 +18,8 @@ export const site = {
     { label: "GitHub", href: "https://github.com/26lenkalaa" },
     { label: "LinkedIn", href: "https://www.linkedin.com/in/abhinav-lenkala" },
   ],
-  resumeUrl: "", // e.g. "/resume.pdf" once you put a copy in /public
+  // A copy of my resume without my phone number, in /public.
+  resumeUrl: "/resume.pdf",
 
   bio: [
     "I'm a first-year at Northeastern studying Artificial Intelligence and Mathematics through Khoury College. I like projects where data, code and a real question meet, like whether a model can price a Premier League match as well as the bookmakers.",

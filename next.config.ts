@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   // /about/ -> about/index.html, which static hosts serve without rewrites.
   trailingSlash: true,
   images: { unoptimized: true },
+  // Lets plain links to files in /public (like the resume PDF) add the base path.
+  env: { NEXT_PUBLIC_BASE_PATH: basePath },
   turbopack: {
     rules: {
       "*.css": {

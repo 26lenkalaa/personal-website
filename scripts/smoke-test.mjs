@@ -8,7 +8,7 @@ const out = "out";
 const projects = readFileSync("src/content/projects.ts", "utf8").match(/slug: "([^"]+)"/g).map((s) => s.slice(7, -1));
 
 const pages = ["", "about", "projects", "blog", "resume", "contact", "simple", ...projects.map((p) => `projects/${p}`)];
-const files = ["icon.svg", "icon1.png", "apple-icon.png", "favicon.ico", "opengraph-image.jpg"];
+const files = ["icon.svg", "icon1.png", "apple-icon.png", "favicon.ico", "opengraph-image.jpg", "resume.pdf"];
 
 const failures = [];
 for (const page of pages) {

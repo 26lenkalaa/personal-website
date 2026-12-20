@@ -47,21 +47,6 @@ async function Project({ params }: { params: PageProps<"/projects/[slug]">["para
               <p key={p}>{p}</p>
             ))}
           </div>
-          {project.links && (
-            <div className="mt-6 flex flex-wrap gap-2">
-              {project.links.map((l) => (
-                <a
-                  key={l.href}
-                  href={l.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="rounded-full border border-navy/20 px-4 py-1.5 text-sm font-semibold text-navy transition hover:bg-navy hover:text-lily"
-                >
-                  {l.label} <Arrow dir="out" />
-                </a>
-              ))}
-            </div>
-          )}
         </>
       }
     >
@@ -73,6 +58,21 @@ async function Project({ params }: { params: PageProps<"/projects/[slug]">["para
           </li>
         ))}
       </ul>
+      {project.links && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {project.links.map((l) => (
+            <a
+              key={l.href}
+              href={l.href}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 rounded-full border border-navy/20 px-3.5 py-1.5 text-sm font-semibold text-navy transition hover:bg-navy hover:text-lily"
+            >
+              {l.label} <Arrow dir="out" />
+            </a>
+          ))}
+        </div>
+      )}
     </FocusCard>
   );
 }
