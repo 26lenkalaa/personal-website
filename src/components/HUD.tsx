@@ -2,63 +2,92 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { site } from "@/content/site";
-import { stations } from "@/content/stations";
+import { stationIndex, stations } from "@/content/stations";
 
-/** Club badge in the corner, plus a menu of the room's objects on the home view. */
+/**
+ * Name in the corner, and a bar at the bottom for moving around the room.
+ * In the overview it lists every spot; zoomed in, it flips to the previous
+ * or next spot, like moving between presents in a game lobby.
+ */
 export function HUD() {
   const pathname = usePathname();
-  const home = pathname === "/";
+  const router = useRouter();
+  const index = stationIndex(pathname);
+  const focused = index >= 0;
+  const n = stations.length;
+  const prev = stations[(index - 1 + n) % n];
+  const next = stations[(index + 1) % n];
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && e.target.closest("input, textarea")) return;
+      if (e.key === "ArrowLeft") router.push(focused ? prev.href : stations[0].href);
+      if (e.key === "ArrowRight") router.push(focused ? next.href : stations[0].href);
+      if (e.key === "Escape" && focused) router.push("/");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [router, focused, prev, next]);
 
   return (
     <>
       <Link
         href="/"
-        className={`fixed left-5 top-5 z-30 items-center gap-3 rounded-full py-1 pl-1 pr-4 transition hover:bg-chalk/10 ${
-          home ? "flex" : "hidden md:flex"
-        }`}
+        className={`fixed left-6 top-6 z-30 items-center gap-3 ${focused ? "hidden md:flex" : "flex"}`}
       >
-        <span className="grid h-11 w-11 place-items-center rounded-full border-2 border-chalk font-display text-lg">
+        <span className="grid h-10 w-10 place-items-center rounded-full bg-lily font-display text-sm font-extrabold text-navy">
           {site.initials}
         </span>
-        <span className="leading-tight">
-          <span className="block font-display text-lg uppercase tracking-wide">{site.name}</span>
-          <span className="block font-mono text-[10px] uppercase tracking-[0.25em] text-chalk/60">
-            The Clubhouse
-          </span>
-        </span>
+        <span className="font-display text-lg font-extrabold tracking-tight">{site.name}</span>
       </Link>
 
-      <AnimatePresence>
-        {home && (
-          <motion.div
-            key="menu"
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0, transition: { delay: 0.6 } }}
-            exit={{ opacity: 0, y: 24 }}
-            className="pointer-events-none fixed inset-x-0 bottom-6 z-10 flex flex-col items-center gap-3 px-4"
-          >
-            <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-chalk/70">
-              Click anything in the room, or pick a spot
-            </p>
-            <nav className="pointer-events-auto flex flex-wrap justify-center gap-2 rounded-full bg-night/70 p-1.5 backdrop-blur">
-              {stations.map((s) => (
-                <Link
-                  key={s.href}
-                  href={s.href}
-                  className="group rounded-full px-4 py-2 transition hover:bg-chalk hover:text-ink"
-                >
-                  <span className="font-display uppercase tracking-wide">{s.section}</span>
-                  <span className="ml-2 hidden font-mono text-[10px] uppercase tracking-[0.2em] text-chalk/50 group-hover:text-kit sm:inline">
-                    {s.object}
-                  </span>
-                </Link>
-              ))}
-            </nav>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <div className="pointer-events-none fixed inset-x-0 bottom-6 z-10 flex justify-center px-4">
+        <AnimatePresence mode="wait">
+          {focused ? (
+            <motion.nav
+              key="flip"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12 }}
+              className="pointer-events-auto flex items-center gap-1 rounded-full bg-navy-deep/80 p-1.5 text-sm backdrop-blur"
+            >
+              <Link href={prev.href} className="rounded-full px-4 py-2 text-lily/70 transition hover:bg-lily/10 hover:text-lily">
+                ← {prev.section}
+              </Link>
+              <Link href="/" className="rounded-full bg-lily px-4 py-2 font-semibold text-navy">
+                {stations[index].section}
+              </Link>
+              <Link href={next.href} className="rounded-full px-4 py-2 text-lily/70 transition hover:bg-lily/10 hover:text-lily">
+                {next.section} →
+              </Link>
+            </motion.nav>
+          ) : (
+            <motion.div
+              key="all"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0, transition: { delay: 0.4 } }}
+              exit={{ opacity: 0, y: 12 }}
+              className="flex flex-col items-center gap-3"
+            >
+              <p className="text-xs text-lily/60">Click anything in the room</p>
+              <nav className="pointer-events-auto flex flex-wrap justify-center gap-1 rounded-full bg-navy-deep/80 p-1.5 text-sm backdrop-blur">
+                {stations.map((s) => (
+                  <Link
+                    key={s.href}
+                    href={s.href}
+                    className="rounded-full px-4 py-2 text-lily/80 transition hover:bg-lily hover:text-navy"
+                  >
+                    {s.section}
+                  </Link>
+                ))}
+              </nav>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </>
   );
 }

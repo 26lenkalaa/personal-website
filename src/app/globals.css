@@ -1,26 +1,25 @@
 @import "tailwindcss";
 
 :root {
-  --night: #07090f;
-  --ink: #10131c;
-  --chalk: #f3efe4;
-  --kit: #ff4a1c;
-  --turf: #2fa35b;
-  --gold: #e9b44c;
-  --navy: #141b2b;
+  --night: #070b1a;
+  --navy: #132257;
+  --navy-deep: #0c1636;
+  --lily: #f5f7fb;
+  --mist: #c9d1de;
+  --sky: #7fb2ff;
+  --gold: #c9a55a;
 }
 
 @theme inline {
   --color-night: var(--night);
-  --color-ink: var(--ink);
-  --color-chalk: var(--chalk);
-  --color-kit: var(--kit);
-  --color-turf: var(--turf);
-  --color-gold: var(--gold);
   --color-navy: var(--navy);
-  --font-display: var(--font-anton);
-  --font-sans: var(--font-barlow);
-  --font-mono: var(--font-jetbrains);
+  --color-navy-deep: var(--navy-deep);
+  --color-lily: var(--lily);
+  --color-mist: var(--mist);
+  --color-sky: var(--sky);
+  --color-gold: var(--gold);
+  --font-display: var(--font-archivo);
+  --font-sans: var(--font-inter);
 }
 
 html,
@@ -28,12 +27,17 @@ body {
   height: 100%;
   overflow: hidden;
   background: var(--night);
-  color: var(--chalk);
+  color: var(--lily);
 }
 
 ::selection {
-  background: var(--kit);
-  color: var(--chalk);
+  background: var(--sky);
+  color: var(--navy-deep);
+}
+
+/* Wide, heavy headings */
+.font-display {
+  font-stretch: 112%;
 }
 
 @keyframes bounce-ball {
