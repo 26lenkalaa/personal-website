@@ -5,10 +5,10 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import { AdditiveBlending, DoubleSide, type Group, type Texture } from "three";
 import { site } from "@/content/site";
-import { C, display, smooth, useCanvasTexture, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
+import { C, smooth, useCanvasTexture, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { ROOM } from "./Room";
-import { Shirt } from "./Shirt";
+import { Shirt, drawKitName, drawKitNumber } from "./Shirt";
 
 const N = 6;
 const LW = 0.92;
@@ -21,19 +21,21 @@ export const LOCKERS_X = -0.75;
 export const lockerX = (i: number) => (i - (N - 1) / 2) * (LW + GAP);
 
 function Nameplate({ number, mine }: { number: number; mine: boolean }) {
-  const tex = useCanvasTexture(256, 96, (ctx, w, h) => {
+  const tex = useCanvasTexture(512, 128, (ctx, w, h) => {
     ctx.fillStyle = mine ? C.lily : "#dfe4ec";
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = C.navy;
-    ctx.font = display(58);
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(String(number), w / 2, h / 2 + 3);
+    if (mine) {
+      drawKitName(ctx, site.name.split(" ").slice(-1)[0], w * 0.58, h / 2 + 2, 260);
+      drawKitNumber(ctx, String(number), w * 0.16, h / 2, 74, 110);
+    } else {
+      drawKitNumber(ctx, String(number), w / 2, h / 2, 74, 130);
+    }
   });
   return (
-    <mesh position={[0, LH - 0.09, LD / 2 + 0.012]}>
-      <planeGeometry args={[0.32, 0.12]} />
-      <meshStandardMaterial map={tex} roughness={0.5} />
+    <mesh position={[0, LH - 0.1, LD / 2 + 0.022]}>
+      <planeGeometry args={[mine ? 0.52 : 0.34, mine ? 0.13 : 0.085]} />
+      {/* my plate sits right under the brightest light, so tone it down */}
+      <meshStandardMaterial map={tex} roughness={0.5} color={mine ? "#9aa3b3" : "#ffffff"} />
     </mesh>
   );
 }

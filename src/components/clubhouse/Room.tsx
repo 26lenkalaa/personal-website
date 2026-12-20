@@ -116,7 +116,8 @@ function Motto() {
   return (
     <mesh position={[-0.75, 3.0, ROOM.BACK + 0.012]}>
       <planeGeometry args={[4.2, 0.33]} />
-      <meshStandardMaterial map={tex} transparent roughness={0.9} />
+      {/* no depth write, so the cove glow behind still shows through around the letters */}
+      <meshStandardMaterial map={tex} transparent roughness={0.9} depthWrite={false} />
     </mesh>
   );
 }
@@ -195,13 +196,13 @@ function CeilingLights() {
   return (
     <>
       {[-3.2, 0, 3.2].map((x) => (
-        <group key={x} position={[x, ROOM.H - 0.005, 0]}>
+        <group key={x} position={[x, ROOM.H - 0.005, -1.4]}>
           <mesh rotation-x={Math.PI / 2}>
-            <planeGeometry args={[0.24, 8.4]} />
+            <planeGeometry args={[0.24, 6.6]} />
             <meshStandardMaterial color="#05080f" />
           </mesh>
           <mesh rotation-x={Math.PI / 2} position={[0, -0.004, 0]}>
-            <planeGeometry args={[0.1, 8.2]} />
+            <planeGeometry args={[0.1, 6.4]} />
             <meshBasicMaterial color={[2, 2.05, 2.2]} toneMapped={false} />
           </mesh>
         </group>

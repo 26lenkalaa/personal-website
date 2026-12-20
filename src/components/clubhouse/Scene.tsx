@@ -11,6 +11,7 @@ import { Ball } from "./Ball";
 import { Bookshelf } from "./Bookshelf";
 import { CameraRig } from "./CameraRig";
 import { Lockers } from "./Lockers";
+import { Personal } from "./Personal";
 import { Props } from "./Props";
 import { Room } from "./Room";
 import { TrophyCabinet } from "./TrophyCabinet";
@@ -106,6 +107,7 @@ export default function Scene() {
         <Whiteboard />
         <Tunnel />
         <Props />
+        <Personal />
         <Ball />
         {/* Soft reflections for the metal and gold, generated locally */}
         <Environment resolution={256} environmentIntensity={0.5}>

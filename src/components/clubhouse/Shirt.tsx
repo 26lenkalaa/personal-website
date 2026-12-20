@@ -1,7 +1,7 @@
 "use client";
 
 import { site } from "@/content/site";
-import { C, display, text, useCanvasTexture } from "./helpers";
+import { C, display, useCanvasTexture } from "./helpers";
 
 function outline(ctx: CanvasRenderingContext2D) {
   ctx.beginPath();
@@ -16,6 +16,61 @@ function outline(ctx: CanvasRenderingContext2D) {
   ctx.lineTo(60, 232);
   ctx.lineTo(12, 110);
   ctx.closePath();
+}
+
+/**
+ * Kit-style numerals: tall and condensed, every number the same height,
+ * navy with a thin white pinline inside a navy outline.
+ */
+export function drawKitNumber(
+  ctx: CanvasRenderingContext2D,
+  value: string,
+  cx: number,
+  cy: number,
+  height: number,
+  maxWidth: number,
+) {
+  ctx.save();
+  ctx.fontStretch = "condensed";
+  ctx.font = display(height * 1.38, 800);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.letterSpacing = `${Math.round(height * 0.02)}px`;
+  const m = ctx.measureText(value);
+  const glyphH = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+  // Fit to the box: same height for every number, squeezed if it's too wide.
+  const sy = height / glyphH;
+  const sx = Math.min(sy, maxWidth / m.width);
+  ctx.translate(cx, cy);
+  ctx.scale(sx, sy);
+  const y = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = C.navy;
+  ctx.lineWidth = (height * 0.075) / sy;
+  ctx.strokeText(value, 0, y);
+  ctx.strokeStyle = C.lily;
+  ctx.lineWidth = (height * 0.035) / sy;
+  ctx.strokeText(value, 0, y);
+  ctx.fillStyle = C.navy;
+  ctx.fillText(value, 0, y);
+  ctx.restore();
+}
+
+/** The name across the shoulders: condensed capitals, evenly spaced. */
+export function drawKitName(ctx: CanvasRenderingContext2D, name: string, cx: number, cy: number, maxWidth: number) {
+  ctx.save();
+  ctx.fontStretch = "condensed";
+  ctx.font = display(46, 800);
+  ctx.letterSpacing = "6px";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const label = name.toUpperCase();
+  const width = ctx.measureText(label).width;
+  ctx.translate(cx, cy);
+  if (width > maxWidth) ctx.scale(maxWidth / width, 1);
+  ctx.fillStyle = C.navy;
+  ctx.fillText(label, 0, 0);
+  ctx.restore();
 }
 
 function drawShirt(
@@ -50,26 +105,22 @@ function drawShirt(
   ctx.quadraticCurveTo(256, side === "front" ? 110 : 74, 352, 34);
   ctx.stroke();
 
-  ctx.fillStyle = C.navy;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
   if (side === "back") {
-    if (name) {
-      ctx.font = text(50, 700);
-      ctx.fillText(name.toUpperCase(), w / 2, 150);
-    }
-    ctx.font = display(260, 800);
-    ctx.fillText(String(number), w / 2, name ? 365 : 330);
+    if (name) drawKitName(ctx, name, w / 2, 150, 300);
+    drawKitNumber(ctx, String(number), w / 2, name ? 372 : 345, 230, 250);
   } else {
-    // small crest on the chest and the number
+    // small crest on the chest and a small number opposite
+    ctx.strokeStyle = C.navy;
+    ctx.fillStyle = C.navy;
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.arc(352, 200, 34, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
     ctx.font = display(30, 800);
     ctx.fillText(site.initials, 352, 202);
-    ctx.font = display(64, 800);
-    ctx.fillText(String(number), 170, 205);
+    drawKitNumber(ctx, String(number), 165, 205, 60, 70);
   }
 }
 

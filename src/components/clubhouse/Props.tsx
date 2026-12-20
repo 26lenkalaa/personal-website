@@ -278,7 +278,10 @@ export function Props() {
       <Bottles position={[0.95, 0.51, BACK + 0.8]} />
       <Towels position={[-2.9, 0.51, BACK + 0.8]} />
       <PhysioTable position={[-4.6, 0, 2.4]} rotation={0} />
-      <Clock position={[CLOCK_X, 2.95, BACK + 0.03]} />
+      {/* the TV took the spot above the cabinet, so the clock sits over the bookshelf */}
+      <group position={[-HALF + 0.03, 2.92, -2.0]} rotation-y={Math.PI / 2}>
+        <Clock position={[0, 0, 0]} />
+      </group>
       <FramedShirt position={[-HALF + 0.04, 1.95, 1.4]} rotation={Math.PI / 2} number={9} />
       <FramedShirt position={[HALF - 0.04, 1.95, 1.4]} rotation={-Math.PI / 2} number={site.number} name={site.name.split(" ").slice(-1)[0]} />
       <Plant position={[HALF - 0.45, 0, 4.4]} />
@@ -290,4 +293,3 @@ export function Props() {
   );
 }
 
-const CLOCK_X = 3.35;

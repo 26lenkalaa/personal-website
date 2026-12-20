@@ -35,6 +35,13 @@ function useBoardTexture() {
     ctx.font = display(70);
     ctx.textBaseline = "top";
     ctx.fillText("4-3-3", 70, 44);
+    // scribbled notes from the TaBet model, top right
+    ctx.fillStyle = C.marker;
+    ctx.font = text(30, 600);
+    ctx.textAlign = "right";
+    ctx.fillText("P(x, y) = τ(x, y) · Pois(x; λ) · Pois(y; μ)", w - 70, 50);
+    ctx.fillText("λ = α_home · β_away · γ", w - 70, 92);
+    ctx.textAlign = "left";
 
     const px = 70;
     const py = 150;
