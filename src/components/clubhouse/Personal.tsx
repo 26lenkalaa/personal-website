@@ -14,8 +14,8 @@ import { CABINET_X } from "./TrophyCabinet";
  * forecasts, my laptop on the bench, and a flask from the lab.
  */
 
-const TV_W = 1.25;
-const TV_H = 0.72;
+const TV_W = 1.0;
+const TV_H = 0.58;
 
 function drawForecast(ctx: CanvasRenderingContext2D, w: number, h: number, tick: number) {
   ctx.fillStyle = "#0a1230";
@@ -112,7 +112,7 @@ function TV() {
     <Hotspot
       href="/projects/tabet"
       label="TaBet, live"
-      position={[CABINET_X, 2.88, ROOM.BACK + 0.06]}
+      position={[CABINET_X, 2.78, ROOM.BACK + 0.06]}
       labelPosition={[0, TV_H / 2 + 0.2, 0.2]}
     >
       <RoundedBox args={[TV_W + 0.05, TV_H + 0.05, 0.05]} radius={0.012}>

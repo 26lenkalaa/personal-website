@@ -10,12 +10,12 @@ import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
 import { ROOM } from "./Room";
 
-const W = 2.0;
+const W = 1.5;
 const H = 2.2;
 const D = 0.5;
 const SHELVES = [0.95, 1.55];
 const PER_SHELF = 3;
-export const CABINET_X = 3.7;
+export const CABINET_X = 3.35;
 
 function Cup({ scale = 1 }: { scale?: number }) {
   const profile = useMemo(
@@ -57,7 +57,7 @@ function Trophy({ index, slug, enabled }: { index: number; slug: string; enabled
 
   const shelf = Math.floor(index / PER_SHELF) % SHELVES.length;
   const slot = index % PER_SHELF;
-  const home: [number, number, number] = [(slot - (PER_SHELF - 1) / 2) * 0.58, SHELVES[shelf], 0];
+  const home: [number, number, number] = [(slot - (PER_SHELF - 1) / 2) * 0.44, SHELVES[shelf], 0];
   const out: [number, number, number] = [0, 1.2, D / 2 + 0.55];
 
   useFrame((state, dt) => {
@@ -71,7 +71,7 @@ function Trophy({ index, slug, enabled }: { index: number; slug: string; enabled
     );
     spin.current = selected ? spin.current + dt * 0.8 : spin.current * (1 - Math.min(dt * 3, 1));
     g.rotation.y = spin.current;
-    g.scale.setScalar(1.1 - (index % 3) * 0.1 + k * 0.5);
+    g.scale.setScalar(0.95 - (index % 3) * 0.08 + k * 0.5);
   });
 
   return (
@@ -157,9 +157,9 @@ export function TrophyCabinet() {
       </mesh>
       <pointLight position={[0, H - 0.3, 0.15]} intensity={2.5} distance={3} color="#ffe7bd" />
       {/* warm light falling over each shelf */}
-      {[-0.58, 0, 0.58].map((x) => (
+      {[-0.44, 0, 0.44].map((x) => (
         <mesh key={x} position={[x, H - 0.72, 0]}>
-          <coneGeometry args={[0.3, 1.2, 24, 1, true]} />
+          <coneGeometry args={[0.22, 1.2, 24, 1, true]} />
           <meshBasicMaterial map={glow} color="#ffd9a0" transparent opacity={0.05} blending={AdditiveBlending} depthWrite={false} side={DoubleSide} />
         </mesh>
       ))}
@@ -167,12 +167,12 @@ export function TrophyCabinet() {
       {SHELVES.map((y) =>
         [-0.58, 0, 0.58].map((x) => (
           <mesh key={`${x}${y}`} position={[x, y - 0.04, D / 2 - 0.04]}>
-            <boxGeometry args={[0.16, 0.035, 0.005]} />
+            <boxGeometry args={[0.13, 0.03, 0.005]} />
             <meshStandardMaterial color={C.gold} metalness={1} roughness={0.35} />
           </mesh>
         )),
       )}
-      <Sign text="PROJECTS" width={1.3} height={0.24} position={[0, H + 0.16, D / 2 - 0.06]} />
+      <Sign text="PROJECTS" width={1.16} height={0.22} position={[0, H + 0.16, D / 2 - 0.06]} />
       <Door side={-1} />
       <Door side={1} />
 

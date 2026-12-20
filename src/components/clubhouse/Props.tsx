@@ -163,27 +163,6 @@ function Towels({ position }: { position: [number, number, number] }) {
   );
 }
 
-function PhysioTable({ position, rotation }: { position: [number, number, number]; rotation: number }) {
-  return (
-    <group position={position} rotation-y={rotation}>
-      <RoundedBox args={[0.7, 0.12, 1.9]} radius={0.05} position={[0, 0.75, 0]} castShadow receiveShadow>
-        <meshStandardMaterial color={C.navy} roughness={0.5} />
-      </RoundedBox>
-      {[-0.28, 0.28].map((x) =>
-        [-0.8, 0.8].map((z) => (
-          <mesh key={`${x}${z}`} position={[x, 0.35, z]} castShadow>
-            <cylinderGeometry args={[0.025, 0.025, 0.7, 10]} />
-            <meshStandardMaterial color={C.steel} metalness={0.8} roughness={0.3} />
-          </mesh>
-        )),
-      )}
-      <RoundedBox args={[0.5, 0.08, 0.3]} radius={0.03} position={[0, 0.85, -0.7]}>
-        <meshStandardMaterial color={C.lily} roughness={1} />
-      </RoundedBox>
-    </group>
-  );
-}
-
 function Clock({ position }: { position: [number, number, number] }) {
   const face = useCanvasTexture(256, 256, (ctx, w) => {
     const c = w / 2;
@@ -293,20 +272,19 @@ export function Props() {
   const { BACK, HALF } = ROOM;
   return (
     <>
-      <BallBag position={[4.9, 0, 1.6]} />
-      <Cones position={[3.6, 0, 2.6]} />
+      <BallBag position={[3.5, 0, -0.2]} />
+      <Cones position={[2.6, 0, 0.5]} />
       <Bottles position={[1.55, 0.51, BACK + 0.88]} />
       <Towels position={[-1.75, 0.51, BACK + 0.88]} />
-      <PhysioTable position={[-4.6, 0, 2.4]} rotation={0} />
       {/* the TV took the spot above the cabinet, so the clock sits over the bookshelf */}
-      <group position={[-HALF + 0.03, 2.92, -2.9]} rotation-y={Math.PI / 2}>
+      <group position={[-HALF + 0.03, 2.8, -2.4]} rotation-y={Math.PI / 2}>
         <Clock position={[0, 0, 0]} />
       </group>
-      <FramedShirt position={[-HALF + 0.04, 1.95, 1.4]} rotation={Math.PI / 2} number={9} />
-      <FramedShirt position={[HALF - 0.04, 1.95, 1.4]} rotation={-Math.PI / 2} number={site.number} name={site.name.split(" ").slice(-1)[0]} />
-      <Plant position={[HALF - 0.45, 0, 4.4]} />
-      <Plant position={[-HALF + 0.45, 0, 4.6]} />
-      <Sign text="CONTACT" width={1.25} height={0.25} position={[TUNNEL.x, 2.92, ROOM.BACK + 0.03]} />
+      <FramedShirt position={[-HALF + 0.04, 1.85, 0.6]} rotation={Math.PI / 2} number={9} />
+      <FramedShirt position={[HALF - 0.04, 1.85, 0.6]} rotation={-Math.PI / 2} number={site.number} name={site.name.split(" ").slice(-1)[0]} />
+      <Plant position={[-HALF + 0.4, 0, 2.2]} />
+      <Plant position={[HALF - 0.4, 0, 2.6]} />
+      <Sign text="CONTACT" width={1.1} height={0.22} position={[TUNNEL.x, 2.8, ROOM.BACK + 0.03]} />
     </>
   );
 }
