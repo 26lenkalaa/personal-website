@@ -9,6 +9,12 @@ const PORT = 4173;
 const chromeGL =
   process.env.CI || process.env.SOFTWARE_GL ? { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] } : {};
 
+// WebKit on CI's Linux machines also draws WebGL on the CPU and is the slowest
+// of the four: its project-page and room tests ran at 70-100% of the 90s limit
+// and the slowest started timing out. Give the two WebKit projects twice the
+// time there; locally (with a GPU) they keep the normal limit.
+const webkitTimeout = process.env.CI ? 180_000 : undefined;
+
 export default defineConfig({
   testDir: "e2e",
   // The 3D room compiles its shaders in software WebGL on CI, which is slow.
@@ -27,9 +33,9 @@ export default defineConfig({
   // (Safari's engine, which every iPhone browser uses).
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 }, launchOptions: chromeGL } },
-    { name: "webkit", use: { ...devices["Desktop Safari"], viewport: { width: 1280, height: 800 } } },
+    { name: "webkit", timeout: webkitTimeout, use: { ...devices["Desktop Safari"], viewport: { width: 1280, height: 800 } } },
     { name: "android", use: { ...devices["Pixel 7"], launchOptions: chromeGL } },
-    { name: "iphone", use: { ...devices["iPhone 15"] } },
+    { name: "iphone", timeout: webkitTimeout, use: { ...devices["iPhone 15"] } },
   ],
   webServer: {
     command: "node scripts/serve-out.mjs",
