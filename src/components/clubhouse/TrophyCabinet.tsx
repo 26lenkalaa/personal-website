@@ -3,12 +3,13 @@
 import { usePath } from "@/lib/usePath";
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useMemo, useRef } from "react";
-import { AdditiveBlending, DoubleSide, Vector2, type Group, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
+import { AdditiveBlending, Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, Vector2, type Group, type Mesh, type Object3D, type Texture } from "three";
 import { withBase } from "@/lib/withBase";
 import { projects } from "@/content/projects";
 import { RoundedBox, useGLTF } from "@react-three/drei";
 import { springOut, prefersReducedMotion, C, smooth, useCanvasTexture, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
 import { MiniBall } from "./Props";
+import { preloadModel, useModel } from "./useModel";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
 import { ROOM } from "./Room";
@@ -85,9 +86,44 @@ function CabinetCup() {
     return o;
   }, [scene]);
   // the model's base sits on y = 0; the old cup's base top did, so drop it by the base height
-  return <primitive object={object} position-y={-0.04} />;
+  return <primitive object={object} position-y={-0.0025 / SIZE} />;
 }
 useGLTF.preload(CUP_FILE);
+
+/** Swings the model's two glass doors open by `angle` radians. */
+function swingDoors(cabinet: Object3D, angle: number) {
+  const left = cabinet.getObjectByName("DoorLeft");
+  const right = cabinet.getObjectByName("DoorRight");
+  if (left) left.rotation.y = -angle;
+  if (right) right.rotation.y = angle;
+}
+
+/**
+ * The cabinet itself, modelled in Blender: walnut body, glass shelves, LED,
+ * brass plaques and two glass doors that swing open on the Projects page.
+ */
+function CabinetModel({ walnut }: { walnut: Texture }) {
+  const open = useEased(useIsAt("/projects"), 3);
+  const object = useModel("cabinet.glb", (mesh, mat) => {
+    mesh.receiveShadow = true;
+    if (mat.name === "Walnut") return new MeshStandardMaterial({ map: walnut, roughness: 0.4 });
+    if (mat.name === "LED") return new MeshBasicMaterial({ color: new Color(1.1, 1.05, 0.9), toneMapped: false });
+  });
+  useMemo(() => {
+    // clicks pass through the glass and doors to the trophies
+    for (const n of ["DoorLeft", "DoorRight", "Shelves", "LED", "LEDChannel"]) object.getObjectByName(n)?.traverse((m: Object3D) => (m.raycast = noHit));
+    // one plaque under each trophy
+    for (let i = 0; i < 5; i++) {
+      const plaque = object.getObjectByName(`Plaque${i}`);
+      if (!plaque) continue;
+      plaque.visible = i < SLOTS.length;
+      if (plaque.visible) plaque.position.x = SLOTS[i];
+    }
+  }, [object]);
+  useFrame(() => swingDoors(object, smooth(open.current) * 1.9));
+  return <primitive object={object} />;
+}
+preloadModel("cabinet.glb");
 
 /** One project's trophy. Clickable from anywhere: it opens that project and lifts out. */
 function Trophy({ index, slug }: { index: number; slug: string }) {
@@ -139,36 +175,6 @@ function Trophy({ index, slug }: { index: number; slug: string }) {
   );
 }
 
-/** Glass doors that swing open while you're looking at projects. */
-function Door({ side }: { side: -1 | 1 }) {
-  const open = useEased(useIsAt("/projects"), 3);
-  const ref = useRef<Group>(null);
-  useFrame(() => {
-    if (ref.current) ref.current.rotation.y = side * smooth(open.current) * 1.9;
-  });
-  const dw = W / 2 - 0.05;
-  return (
-    <group ref={ref} position={[(side * W) / 2 - side * 0.035, 1.3, D / 2 - 0.01]}>
-      <group position={[-side * (dw / 2), 0, 0]}>
-        <mesh raycast={noHit}>
-          <planeGeometry args={[dw, 1.75]} />
-          <meshStandardMaterial color="#d8e6ff" transparent opacity={0.1} roughness={0} metalness={0.3} />
-        </mesh>
-        {/* door frame */}
-        {[-1, 1].map((s) => (
-          <mesh key={s} position={[0, (s * 1.75) / 2, 0]} raycast={noHit}>
-            <boxGeometry args={[dw, 0.02, 0.02]} />
-            <meshStandardMaterial color={C.steel} metalness={1} roughness={0.3} />
-          </mesh>
-        ))}
-        <mesh position={[(side * -dw) / 2 + side * -0.0, 0, 0]} raycast={noHit}>
-          <boxGeometry args={[0.02, 1.75, 0.02]} />
-          <meshStandardMaterial color={C.steel} metalness={1} roughness={0.3} />
-        </mesh>
-      </group>
-    </group>
-  );
-}
 
 const LOWER_SHELF_Y = 0.78;
 
@@ -184,11 +190,7 @@ function LowerShelf() {
     }
   });
   return (
-    <group position={[0, LOWER_SHELF_Y, 0]}>
-      <mesh position={[0, -0.015, 0]}>
-        <boxGeometry args={[W - 0.08, 0.025, D - 0.06]} />
-        <meshStandardMaterial color="#dfe8f5" transparent opacity={0.4} roughness={0.05} />
-      </mesh>
+    <group position={[0, LOWER_SHELF_Y - 0.0025, 0]}>
       {/* match ball on a brass stand */}
       <group position={[-0.34, 0, 0.02]}>
         <mesh position={[0, 0.02, 0]}>
@@ -222,33 +224,10 @@ export function TrophyCabinet() {
       position={[CABINET_X, 0, ROOM.BACK + D / 2 + 0.06]}
       labelPosition={[0, H + 0.3, 0.4]}
     >
-      {/* Carcass */}
-      <mesh position={[0, H / 2, -D / 2 + 0.02]} receiveShadow>
-        <boxGeometry args={[W, H, 0.04]} />
-        <meshStandardMaterial color="#0e1838" roughness={0.95} />
-      </mesh>
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[(s * W) / 2, H / 2, 0]} castShadow>
-          <boxGeometry args={[0.07, H, D]} />
-          <meshStandardMaterial map={walnut} roughness={0.4} />
-        </mesh>
-      ))}
-      <mesh position={[0, H, 0]} castShadow>
-        <boxGeometry args={[W + 0.08, 0.08, D + 0.04]} />
-        <meshStandardMaterial map={walnut} roughness={0.4} />
-      </mesh>
-      <mesh position={[0, 0.2, 0]} castShadow>
-        <boxGeometry args={[W, 0.4, D]} />
-        <meshStandardMaterial map={walnut} roughness={0.4} />
-      </mesh>
-      <mesh position={[0, SHELF_Y - 0.015, 0]}>
-        <boxGeometry args={[W - 0.08, 0.025, D - 0.06]} />
-        <meshStandardMaterial color="#dfe8f5" transparent opacity={0.4} roughness={0.05} />
-      </mesh>
-      <mesh position={[0, H - 0.06, D / 2 - 0.08]}>
-        <boxGeometry args={[W - 0.12, 0.012, 0.02]} />
-        <meshBasicMaterial color={[1.1, 1.05, 0.9]} toneMapped={false} />
-      </mesh>
+      {/* walnut body, glass shelves, LED, plaques and opening doors: modelled in Blender */}
+      <Suspense fallback={null}>
+        <CabinetModel walnut={walnut} />
+      </Suspense>
       <pointLight position={[0, H - 0.3, 0.15]} intensity={2.5} distance={3} color="#ffe7bd" />
       {/* warm light falling on each trophy */}
       {SLOTS.map((x) => (
@@ -257,17 +236,8 @@ export function TrophyCabinet() {
           <meshBasicMaterial map={glow} color="#ffd9a0" transparent opacity={0.05} blending={AdditiveBlending} depthWrite={false} side={DoubleSide} />
         </mesh>
       ))}
-      {/* brass plaques under each slot */}
-      {SLOTS.map((x) => (
-        <mesh key={x} position={[x, SHELF_Y - 0.04, D / 2 - 0.04]}>
-          <boxGeometry args={[0.13, 0.03, 0.005]} />
-          <meshStandardMaterial color={C.gold} metalness={1} roughness={0.35} />
-        </mesh>
-      ))}
       <Sign text="PROJECTS" width={1.16} height={0.22} position={[0, H + 0.16, D / 2 - 0.06]} />
       <LowerShelf />
-      <Door side={-1} />
-      <Door side={1} />
 
       {projects.map((p, i) => (
         <Trophy key={p.slug} index={i} slug={p.slug} />
