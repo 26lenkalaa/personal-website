@@ -18,7 +18,7 @@ import { Arrow } from "@/components/Arrow";
 export function HUD() {
   const pathname = usePath();
   const router = useRouter();
-  // "Abhi's Clubhouse" -> "Abhi's" in the serif, "clubhouse" handwritten under it
+  // "Abhi's Clubhouse" -> "Abhi's" in the serif, CLUBHOUSE in varsity lettering under it
   const words = site.brand.split(" ");
   const brandLead = words.slice(0, -1).join(" ");
   const brandTail = words[words.length - 1].toLowerCase();
@@ -80,22 +80,10 @@ export function HUD() {
             <div className="[text-shadow:0_2px_14px_rgba(7,11,26,0.9)]">
               <Link href="/" className="block w-fit" aria-label={site.brand}>
                 <span className="block font-serif text-[46px] leading-[0.9] tracking-tight">{brandLead}</span>
-                <span className="relative ml-12 block w-fit font-hand text-[30px] leading-none text-gold">
+                <span className="mt-2 flex w-fit items-center gap-2.5 font-varsity text-[15px] uppercase leading-none tracking-[0.32em] text-gold">
+                  <span aria-hidden className="h-[2px] w-5 bg-gold" />
                   {brandTail}
-                  <svg
-                    aria-hidden
-                    viewBox="0 0 200 14"
-                    preserveAspectRatio="none"
-                    className="absolute -bottom-2 left-[-6%] h-2.5 w-[112%]"
-                  >
-                    <path
-                      d="M2 9 C 40 4, 80 3, 120 6 S 180 10, 198 5"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                    />
-                  </svg>
+                  <span aria-hidden className="-ml-1.5 h-[2px] w-5 bg-gold" />
                 </span>
               </Link>
               <p className="mt-4 text-[13px] text-lily/70">
