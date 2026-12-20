@@ -90,57 +90,37 @@ function Boots({ style }: { style: BootStyle }) {
 }
 
 
+/** A shelf item modelled in Blender; its resting pose is in the model. */
+function ShelfModel({ file, position, rotationY = 0 }: { file: string; position: [number, number, number]; rotationY?: number }) {
+  const object = useModel(file);
+  return <primitive object={object} position={position} rotation-y={rotationY} />;
+}
+preloadModel("headphones.glb");
+preloadModel("cap.glb");
+preloadModel("shinpads.glb");
+
+// the shelf top is at y = 1.8725
 function Headphones() {
   return (
-    <group position={[0.16, 1.9, 0]} rotation={[0.2, 0.4, 0]}>
-      <mesh rotation-x={Math.PI / 2}>
-        <torusGeometry args={[0.07, 0.01, 8, 24, Math.PI]} />
-        <meshStandardMaterial color="#14171f" roughness={0.4} />
-      </mesh>
-      {[-1, 1].map((sd) => (
-        <mesh key={sd} position={[sd * 0.07, 0, 0]} rotation-z={Math.PI / 2}>
-          <cylinderGeometry args={[0.03, 0.03, 0.025, 20]} />
-          <meshStandardMaterial color={sd < 0 ? "#14171f" : "#14171f"} roughness={0.4} />
-        </mesh>
-      ))}
-    </group>
+    <Suspense fallback={null}>
+      <ShelfModel file="headphones.glb" position={[0.16, 1.8725, 0]} rotationY={0.4} />
+    </Suspense>
   );
 }
 
 function Cap() {
   return (
-    <group position={[0.15, 1.89, 0]} rotation-y={-0.5}>
-      <mesh>
-        <sphereGeometry args={[0.075, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshStandardMaterial color={C.navy} roughness={0.8} />
-      </mesh>
-      <mesh position={[0, 0.003, 0.09]} rotation-x={-0.12}>
-        <boxGeometry args={[0.13, 0.008, 0.07]} />
-        <meshStandardMaterial color={C.navy} roughness={0.8} />
-      </mesh>
-      <mesh position={[0, 0.076, 0]}>
-        <sphereGeometry args={[0.01, 8, 8]} />
-        <meshStandardMaterial color={C.lily} />
-      </mesh>
-    </group>
+    <Suspense fallback={null}>
+      <ShelfModel file="cap.glb" position={[0.15, 1.8725, 0]} rotationY={-0.5} />
+    </Suspense>
   );
 }
 
 function ShinPads() {
   return (
-    <group position={[0.14, 1.95, -0.06]}>
-      {[-0.05, 0.05].map((x, i) => (
-        <group key={x} position={[x, 0, 0]} rotation={[-0.25, 0, i ? 0.08 : -0.06]}>
-          <RoundedBox args={[0.08, 0.15, 0.02]} radius={0.01}>
-            <meshStandardMaterial color={C.lily} roughness={0.5} />
-          </RoundedBox>
-          <mesh position={[0, 0, 0.011]}>
-            <planeGeometry args={[0.05, 0.11]} />
-            <meshStandardMaterial color={C.navySoft} roughness={0.5} />
-          </mesh>
-        </group>
-      ))}
-    </group>
+    <Suspense fallback={null}>
+      <ShelfModel file="shinpads.glb" position={[0.14, 1.8725, -0.06]} />
+    </Suspense>
   );
 }
 
