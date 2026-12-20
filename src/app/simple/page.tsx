@@ -10,9 +10,11 @@ import { Arrow } from "@/components/Arrow";
 
 export const metadata: Metadata = { title: "Simple view" };
 
+const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="border-t border-navy/10 py-10">
+    <section id={slugify(title)} className="scroll-mt-16 border-t border-navy/10 py-10">
       <h2 className="font-display text-2xl font-extrabold tracking-tight">{title}</h2>
       <div className="mt-5">{children}</div>
     </section>
@@ -73,7 +75,19 @@ export default function Simple() {
           </div>
         </header>
 
-        <div className="mt-12">
+        {/* Jump links: the page is long, so let people skip to what they came for. */}
+        <nav
+          aria-label="Sections"
+          className="sticky top-0 z-10 -mx-5 mt-10 flex gap-5 overflow-x-auto border-b border-navy/10 bg-lily/95 px-5 py-3 text-sm font-semibold backdrop-blur md:-mx-8 md:px-8"
+        >
+          {["Projects", "Experience", "Education", "Skills", "Contact"].map((s) => (
+            <a key={s} href={`#${slugify(s)}`} className="whitespace-nowrap text-navy/65 transition hover:text-navy">
+              {s}
+            </a>
+          ))}
+        </nav>
+
+        <div className="mt-2">
           <Section title="About">
             <div className="space-y-4 leading-relaxed text-navy/85">
               {site.bio.map((p) => (
