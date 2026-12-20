@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { projects } from "../src/content/projects";
+import { navStations } from "../src/content/stations";
 import { clickObject, trackErrors, waitForRoom } from "./helpers";
 
 test.describe("the 3D room", () => {
@@ -67,7 +68,11 @@ test.describe("the team sheet", () => {
     await waitForRoom(page);
 
     // Each row reads as its shirt number or position, then the name: "GK about".
-    for (const [pos, label] of [["GK", "about"], ["DEF", "resume"], ["MID", "blog"], ["FWD", "contact"]]) {
+    // The blog row only shows once there's a post.
+    const rows = [["GK", "about"], ["DEF", "resume"], ["MID", "blog"], ["FWD", "contact"]].filter(([, label]) =>
+      navStations.some((s) => s.href === `/${label}`),
+    );
+    for (const [pos, label] of rows) {
       await page.getByRole("link", { name: `${pos} ${label}`, exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`/${label}/?$`));
       // Wait for the page's card before pressing Escape: in WebKit a key pressed
@@ -87,6 +92,17 @@ test.describe("the team sheet", () => {
     await page.getByRole("link", { name: `9 ${projects[0].short ?? projects[0].title}`, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/projects/${projects[0].slug}/?$`));
     await expect(page.getByRole("button", { name: /team sheet/ })).toHaveCount(0);
+  });
+
+  test("leaves the blog out until it has a post", async ({ page, isMobile }) => {
+    test.skip(isMobile, "the team sheet is desktop only");
+    test.skip(navStations.some((s) => s.href === "/blog"), "the blog has posts");
+    await page.goto("");
+    await waitForRoom(page);
+    await expect(page.getByRole("link", { name: "MID blog", exact: true })).toHaveCount(0);
+    // ...but the page itself still works.
+    await page.goto("blog/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
 });
 

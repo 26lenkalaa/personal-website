@@ -1,3 +1,5 @@
+import { posts } from "./posts";
+
 // The objects in the room you can click, the page each opens, and where the
 // camera goes when you do. Meters; the back wall is at z = -5.
 type Vec3 = [number, number, number];
@@ -15,6 +17,10 @@ export const stations = [
     label: "Bookshelf",
     section: "Blog",
     view: { position: [-1.0, 1.55, -1.36], look: [-4.3, 1.35, -2.2] },
+    // Left out of the menus (the team sheet, the link bar, the arrow keys) while
+    // the blog has no posts. The bookshelf and /blog still work, and adding the
+    // first post to posts.ts puts it back in the menus on its own.
+    hidden: posts.length === 0,
   },
   {
     href: "/contact",
@@ -42,7 +48,10 @@ export const stations = [
     section: "Resume",
     view: { position: [1.15, 1.55, -0.48], look: [4.35, 1.3, -1.3] },
   },
-] satisfies { href: string; label: string; section: string; view: View; centered?: boolean }[];
+] satisfies { href: string; label: string; section: string; view: View; centered?: boolean; hidden?: boolean }[];
+
+/** The spots the menus list, in the same left-to-right order. */
+export const navStations = stations.filter((s) => !("hidden" in s && s.hidden));
 
 export function stationIndex(pathname: string) {
   return stations.findIndex((s) => pathname === s.href || pathname.startsWith(s.href + "/"));

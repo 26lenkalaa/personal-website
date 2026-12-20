@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { projects } from "@/content/projects";
 import { site } from "@/content/site";
+import { navStations } from "@/content/stations";
 
 const INK = "#1d3aa0"; // ballpoint blue for the handwriting
 const STORE_KEY = "clipboard-tucked";
@@ -34,12 +35,13 @@ function subscribeTucked(onChange: () => void) {
   };
 }
 
+// Only the spots the menus list: the blog row waits for a first post.
 const club = [
   { pos: "GK", label: "about", href: "/about" },
   { pos: "DEF", label: "resume", href: "/resume" },
   { pos: "MID", label: "blog", href: "/blog" },
   { pos: "FWD", label: "contact", href: "/contact" },
-];
+].filter((c) => navStations.some((s) => s.href === c.href));
 
 /** A little hand-drawn shirt in the corner of the sheet. */
 function ShirtDoodle() {
