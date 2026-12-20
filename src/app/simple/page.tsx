@@ -184,6 +184,13 @@ export default function Simple() {
                 {site.email}
               </a>
             </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {site.links.map((l) => (
+                <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className={pill}>
+                  {l.label} <Arrow dir="out" />
+                </a>
+              ))}
+            </div>
           </Section>
         </div>
       </div>
