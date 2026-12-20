@@ -1,0 +1,40 @@
+"""Smooth baked light maps (blur in linear light) and save them as WebP for the site.
+
+Run with plain Python after bake_room.py:  python3 blender/smooth_lightmaps.py <bake-out-dir>
+Lighting on the walls and ceiling changes slowly, so a blur removes the
+sampling noise of a quick, low-sample bake without losing anything.
+"""
+import sys
+import numpy as np
+from PIL import Image
+
+SRC = sys.argv[1] if len(sys.argv) > 1 else "out/lightmaps"
+DST = "public/lightmaps"
+SIGMA = {  # texels
+    "shell-wall-left": 5, "shell-wall-right": 5, "shell-wall-back-right": 4,
+    "shell-wall-back-left": 3, "shell-ceiling": 4, "shell-floor": 2,
+}
+
+def lin(a):
+    return np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
+
+def enc(v):
+    return np.where(v <= 0.0031308, v * 12.92, 1.055 * np.power(v, 1 / 2.4) - 0.055)
+
+def gblur(img, s):
+    r = int(3 * s)
+    x = np.arange(-r, r + 1)
+    k = np.exp(-x * x / (2 * s * s))
+    k /= k.sum()
+    for axis in (0, 1):
+        pad = [(0, 0)] * 3
+        pad[axis] = (r, r)
+        p = np.pad(img, pad, mode="edge")
+        img = sum(k[i] * np.take(p, np.arange(i, i + img.shape[axis]), axis=axis) for i in range(len(k)))
+    return img
+
+for name, s in SIGMA.items():
+    a = lin(np.asarray(Image.open(f"{SRC}/{name}.png").convert("RGB"), dtype=np.float32) / 255.0)
+    out = np.clip(enc(np.clip(gblur(a, s), 0, 1)), 0, 1)
+    Image.fromarray((out * 255 + 0.5).astype(np.uint8), "RGB").save(f"{DST}/{name}.webp", "WEBP", quality=88, method=6)
+    print("saved", name)

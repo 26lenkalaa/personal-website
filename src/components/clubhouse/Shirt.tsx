@@ -236,7 +236,9 @@ function drawShirt(
 
   if (side === "back") {
     if (name) drawKitName(ctx, name, w / 2, 138, 300);
-    drawKitNumber(ctx, String(number), w / 2, name ? 368 : 340, 228, 250);
+    // Sized like a real kit: about a third of the back's height and at most ~70%
+    // of the torso's width, so two-digit numbers keep clear of the side panels.
+    drawKitNumber(ctx, String(number), w / 2, name ? 362 : 340, 192, 200);
   } else {
     // crest over the heart (the wearer's left), and HUSKIES across the chest
     drawCrest(ctx, 340, 178, 54);
@@ -261,13 +263,16 @@ export function Shirt({
   name,
   width = 0.66,
   front = false,
+  sharpness,
 }: {
   number: number;
   name?: string;
   width?: number;
   front?: boolean;
+  /** Texture scale; named shirts default to 2x so the lettering stays crisp. */
+  sharpness?: number;
 }) {
-  const back = useCanvasTexture(512, 600, (ctx, w) => drawShirt(ctx, w, "back", number, name), undefined, name ? 2 : 1);
+  const back = useCanvasTexture(512, 600, (ctx, w) => drawShirt(ctx, w, "back", number, name), undefined, sharpness ?? (name ? 2 : 1));
   const h = width * (600 / 512);
   return (
     <group>

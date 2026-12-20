@@ -1,14 +1,17 @@
 // Post-build smoke test for the static export: every route was generated,
 // each page has its title and core tags, and the icons and preview image exist.
 // Run after `npm run build` (the deploy workflow does this before publishing).
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const out = "out";
 const projects = readFileSync("src/content/projects.ts", "utf8").match(/slug: "([^"]+)"/g).map((s) => s.slice(7, -1));
 
 const pages = ["", "about", "projects", "blog", "resume", "contact", "simple", ...projects.map((p) => `projects/${p}`)];
-const files = ["icon.svg", "icon-48.png", "apple-touch-icon.png", "favicon.ico", "opengraph-image.jpg", "resume.pdf"];
+// Every Blender model and baked light map the room loads must make it into the export.
+const models = readdirSync("public/models").filter((f) => f.endsWith(".glb")).map((f) => `models/${f}`);
+const lightmaps = readdirSync("public/lightmaps").filter((f) => f.endsWith(".webp")).map((f) => `lightmaps/${f}`);
+const files = ["icon.svg", "icon-48.png", "apple-touch-icon.png", "favicon.ico", "opengraph-image.jpg", "resume.pdf", ...models, ...lightmaps];
 
 const failures = [];
 for (const page of pages) {

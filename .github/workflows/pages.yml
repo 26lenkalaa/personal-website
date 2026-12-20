@@ -42,8 +42,8 @@ jobs:
           retention-days: 1
 
   # Browser tests: click through the real 3D room and pages in the built site.
-  # Each browser/device setup runs on its own machine at the same time, which
-  # takes the tests from ~9 minutes in one job to ~2-3.
+  # The setups run on separate machines at the same time, and the three with the
+  # most tests are split in half, so no one job takes much over two minutes.
   e2e:
     needs: build
     runs-on: ubuntu-latest
@@ -51,15 +51,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - project: chromium
-            browser: chromium
-          - project: android
-            browser: chromium
-          - project: webkit
-            browser: webkit
-          - project: iphone
-            browser: webkit
-    name: e2e (${{ matrix.project }})
+          - { project: chromium, browser: chromium, shard: 1/2 }
+          - { project: chromium, browser: chromium, shard: 2/2 }
+          - { project: android, browser: chromium, shard: 1/2 }
+          - { project: android, browser: chromium, shard: 2/2 }
+          - { project: webkit, browser: webkit, shard: 1/2 }
+          - { project: webkit, browser: webkit, shard: 2/2 }
+          - { project: iphone, browser: webkit, shard: 1/1 }
+    name: e2e (${{ matrix.project }} ${{ matrix.shard }})
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -72,11 +71,11 @@ jobs:
           name: site
           path: out
       - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: npx playwright test --project=${{ matrix.project }}
+      - run: npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-traces-${{ matrix.project }}
+          name: playwright-traces-${{ matrix.project }}-${{ strategy.job-index }}
           path: test-results/
           retention-days: 7
 

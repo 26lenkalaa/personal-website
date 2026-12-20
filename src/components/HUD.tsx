@@ -78,6 +78,12 @@ export function HUD() {
             exit={{ opacity: 0, y: -8 }}
             className="fixed left-4 right-4 top-4 z-30 md:left-6 md:right-auto md:top-6"
           >
+            {/* A soft dark wash behind the corner text, so it stays readable over
+                the lit ceiling whatever the camera is looking at. */}
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -left-24 -top-24 -z-10 h-[460px] w-[920px] bg-[radial-gradient(ellipse_at_top_left,rgba(7,11,26,0.8),rgba(7,11,26,0.6)_38%,rgba(7,11,26,0.25)_58%,transparent_75%)]"
+            />
             {/* Overview: a logotype in the corner, like a sign over the door, then
                 who I am and the shortcuts a recruiter wants. */}
             <div className="[text-shadow:0_2px_14px_rgba(7,11,26,0.9)]">

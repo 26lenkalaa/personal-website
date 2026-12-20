@@ -1,17 +1,17 @@
 "use client";
 
-import { RoundedBox } from "@react-three/drei";
-import { Vector2 } from "three";
+import { Suspense } from "react";
+import { Color, MeshBasicMaterial, MeshPhysicalMaterial, type Texture } from "three";
 import { C, display, text, useCanvasTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { ROOM } from "./Room";
 import { CABINET_X } from "./TrophyCabinet";
+import { preloadModel, useModel } from "./useModel";
 
 /**
  * Things in the room that are specifically mine: a TV with a TaBet forecast, my laptop on the bench, and a flask from the lab.
  */
 
-const TV_W = 1.0;
 const TV_H = 0.58;
 
 function drawForecast(ctx: CanvasRenderingContext2D, w: number, h: number) {
@@ -78,6 +78,19 @@ function drawForecast(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.fillText("a results-only model", w - 40, 384);
 }
 
+function TVModel({ tex }: { tex: Texture }) {
+  const object = useModel("tv.glb", (mesh) => {
+    if (mesh.name !== "Screen") return;
+    const screen = tex.clone();
+    screen.flipY = false; // glTF UVs
+    screen.needsUpdate = true;
+    return new MeshBasicMaterial({ map: screen, color: new Color(0.95, 0.95, 0.95), toneMapped: false });
+  });
+  // the Hotspot sits 6 cm off the wall; the model's mount reaches 8.6 cm back
+  return <primitive object={object} position-z={0.026} />;
+}
+preloadModel("tv.glb");
+
 /** A wall TV above the trophy cabinet: an example TaBet forecast and the real backtest result. Drawn once: redrawing it every second caused a visible hitch. */
 function TV() {
   const tex = useCanvasTexture(1024, 460, (ctx, w, h) => drawForecast(ctx, w, h), undefined, 1.25);
@@ -88,13 +101,10 @@ function TV() {
       position={[CABINET_X, 2.78, ROOM.BACK + 0.06]}
       labelPosition={[0, TV_H / 2 + 0.2, 0.2]}
     >
-      <RoundedBox args={[TV_W + 0.05, TV_H + 0.05, 0.05]} radius={0.012}>
-        <meshStandardMaterial color="#05070d" roughness={0.3} metalness={0.4} />
-      </RoundedBox>
-      <mesh position={[0, 0, 0.026]}>
-        <planeGeometry args={[TV_W, TV_H]} />
-        <meshBasicMaterial map={tex} color={[0.95, 0.95, 0.95]} toneMapped={false} />
-      </mesh>
+      {/* the TV itself is modelled in Blender; the forecast is painted on its screen */}
+      <Suspense fallback={null}>
+        <TVModel tex={tex} />
+      </Suspense>
     </Hotspot>
   );
 }
@@ -132,48 +142,50 @@ function drawCode(ctx: CanvasRenderingContext2D, w: number, h: number) {
 
 /** My laptop, open on the bench in front of my locker. */
 function Laptop({ position }: { position: [number, number, number] }) {
-  const screen = useCanvasTexture(640, 400, drawCode);
   return (
     <group position={position} rotation-y={0.25}>
-      <RoundedBox args={[0.34, 0.012, 0.23]} radius={0.004} position={[0, 0.006, 0]} castShadow>
-        <meshStandardMaterial color="#b9c0cc" metalness={0.8} roughness={0.35} />
-      </RoundedBox>
-      <mesh position={[0, 0.0125, 0.02]} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[0.3, 0.14]} />
-        <meshStandardMaterial color="#1b1f28" roughness={0.6} />
-      </mesh>
-      <group position={[0, 0.012, -0.112]} rotation-x={-0.32}>
-        <RoundedBox args={[0.34, 0.22, 0.008]} radius={0.004} position={[0, 0.11, 0]} castShadow>
-          <meshStandardMaterial color="#b9c0cc" metalness={0.8} roughness={0.35} />
-        </RoundedBox>
-        <mesh position={[0, 0.11, 0.0045]}>
-          <planeGeometry args={[0.32, 0.2]} />
-          <meshBasicMaterial map={screen} color={[0.95, 0.95, 0.95]} toneMapped={false} />
-        </mesh>
-      </group>
+      <Suspense fallback={null}>
+        <LaptopModel />
+      </Suspense>
     </group>
   );
 }
 
-/** An Erlenmeyer flask, a souvenir from the lab. */
+/** The laptop, modelled in Blender, with TaBet's code painted on its screen. */
+function LaptopModel() {
+  const screen = useCanvasTexture(640, 400, drawCode);
+  const object = useModel("laptop.glb", (mesh) => {
+    if (mesh.name !== "Screen") return;
+    const tex = screen.clone();
+    tex.flipY = false; // glTF UVs
+    tex.needsUpdate = true;
+    return new MeshBasicMaterial({ map: tex, color: new Color(0.95, 0.95, 0.95), toneMapped: false });
+  });
+  return <primitive object={object} />;
+}
+preloadModel("laptop.glb");
+
+/** An Erlenmeyer flask, a souvenir from the lab, modelled in Blender. */
 function Flask({ position }: { position: [number, number, number] }) {
-  const glass = [
-    [0.0, 0], [0.07, 0], [0.075, 0.01], [0.072, 0.03], [0.03, 0.13], [0.02, 0.15], [0.02, 0.2], [0.024, 0.205],
-  ].map(([x, y]) => new Vector2(x, y));
-  const liquid = [[0, 0.004], [0.066, 0.004], [0.06, 0.05], [0, 0.05]].map(([x, y]) => new Vector2(x, y));
   return (
     <group position={position}>
-      <mesh>
-        <latheGeometry args={[glass, 32]} />
-        <meshPhysicalMaterial color="#e8f1ff" transparent opacity={0.28} roughness={0.05} metalness={0} side={2} />
-      </mesh>
-      <mesh>
-        <latheGeometry args={[liquid, 32]} />
-        <meshStandardMaterial color="#5f8fe8" transparent opacity={0.8} roughness={0.2} emissive="#2b4fa0" emissiveIntensity={0.3} />
-      </mesh>
+      <Suspense fallback={null}>
+        <FlaskModel />
+      </Suspense>
     </group>
   );
 }
+
+function FlaskModel() {
+  const object = useModel("flask.glb", (mesh, mat) => {
+    if (mesh.name !== "Flask") return;
+    // simple see-through glass: real refraction (transmission) costs an extra render pass
+    mesh.castShadow = false;
+    return new MeshPhysicalMaterial({ color: mat.color, transparent: true, opacity: 0.25, roughness: 0.05, ior: 1.47, depthWrite: false });
+  });
+  return <primitive object={object} />;
+}
+preloadModel("flask.glb");
 
 export function Personal() {
   return (
