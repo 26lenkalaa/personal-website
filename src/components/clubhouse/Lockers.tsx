@@ -3,9 +3,9 @@
 import { RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
-import type { Group } from "three";
+import { AdditiveBlending, DoubleSide, type Group, type Texture } from "three";
 import { site } from "@/content/site";
-import { C, display, smooth, useCanvasTexture, useEased, useIsAt } from "./helpers";
+import { C, display, smooth, useCanvasTexture, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { ROOM } from "./Room";
 import { Shirt } from "./Shirt";
@@ -75,48 +75,71 @@ function MyShirt() {
   );
 }
 
-function Locker({ index }: { index: number }) {
+/** A soft cone of light falling from the top of a cubicle. */
+function LightCone({ strength = 1 }: { strength?: number }) {
+  const glow = useGlowTexture();
+  return (
+    <mesh position={[0, LH - 0.95, 0.02]}>
+      <coneGeometry args={[0.42, 1.5, 32, 1, true]} />
+      <meshBasicMaterial
+        map={glow}
+        color="#dfe8ff"
+        transparent
+        opacity={0.09 * strength}
+        blending={AdditiveBlending}
+        depthWrite={false}
+        side={DoubleSide}
+      />
+    </mesh>
+  );
+}
+
+function Locker({ index, oak }: { index: number; oak: Texture }) {
   const mine = index === MINE;
   return (
     <group position={[lockerX(index), 0, 0]}>
-      {/* back panel and frame */}
+      {/* oak back panel */}
       <mesh position={[0, LH / 2, -LD / 2 + 0.01]} receiveShadow>
         <boxGeometry args={[LW, LH, 0.02]} />
-        <meshStandardMaterial color={C.navySoft} roughness={0.7} />
+        <meshStandardMaterial map={oak} roughness={0.55} />
       </mesh>
+      {/* navy frame with softened edges */}
       {[-1, 1].map((s) => (
-        <mesh key={s} position={[(s * LW) / 2, LH / 2, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.03, LH, LD]} />
-          <meshStandardMaterial color={C.navy} roughness={0.5} />
-        </mesh>
+        <RoundedBox key={s} args={[0.04, LH, LD]} radius={0.012} position={[(s * LW) / 2, LH / 2, 0]} castShadow receiveShadow>
+          <meshStandardMaterial color={C.navy} roughness={0.4} />
+        </RoundedBox>
       ))}
-      <mesh position={[0, LH - 0.09, 0]}>
-        <boxGeometry args={[LW, 0.18, LD]} />
-        <meshStandardMaterial color={C.navy} roughness={0.5} />
-      </mesh>
+      <RoundedBox args={[LW + 0.04, 0.2, LD + 0.02]} radius={0.015} position={[0, LH - 0.1, 0.01]} castShadow>
+        <meshStandardMaterial color={C.navy} roughness={0.4} />
+      </RoundedBox>
       {/* shelf with a folded towel */}
       <mesh position={[0, 1.86, 0]}>
         <boxGeometry args={[LW - 0.03, 0.025, LD - 0.04]} />
-        <meshStandardMaterial color={C.navy} />
+        <meshStandardMaterial map={oak} roughness={0.5} />
       </mesh>
       <RoundedBox args={[0.34, 0.09, 0.28]} radius={0.03} position={[0.18, 1.92, 0]}>
         <meshStandardMaterial color={C.lily} roughness={1} />
       </RoundedBox>
-      {/* hanger rail and LED strip */}
+      {/* hanger rail, hanger and downlight */}
       <mesh position={[0, 1.8, -0.06]} rotation-z={Math.PI / 2}>
         <cylinderGeometry args={[0.008, 0.008, LW - 0.04]} />
-        <meshStandardMaterial color={C.steel} metalness={1} roughness={0.3} />
+        <meshStandardMaterial color={C.steel} metalness={1} roughness={0.25} />
       </mesh>
-      <mesh position={[0, LH - 0.19, LD / 2 - 0.05]}>
-        <boxGeometry args={[LW - 0.08, 0.012, 0.02]} />
-        <meshBasicMaterial color={mine ? [2.6, 2.7, 3] : [1.3, 1.35, 1.5]} toneMapped={false} />
+      <mesh position={[0, LH - 0.205, 0.05]} rotation-x={Math.PI / 2}>
+        <circleGeometry args={[0.04, 24]} />
+        <meshBasicMaterial color={mine ? [3, 3, 3.2] : [2, 2, 2.2]} toneMapped={false} />
       </mesh>
+      <LightCone strength={mine ? 1.8 : 1} />
       <Nameplate number={NUMBERS[index]} mine={mine} />
+      {/* seat cushion inside each cubicle */}
+      <RoundedBox args={[LW - 0.06, 0.06, LD - 0.06]} radius={0.025} position={[0, 0.5, 0]} castShadow>
+        <meshStandardMaterial color={C.navySoft} roughness={0.6} />
+      </RoundedBox>
 
       {mine ? (
         <>
           <MyShirt />
-          <pointLight position={[0, 1.95, 0.3]} intensity={1.6} distance={2.4} color="#e8efff" />
+          <pointLight position={[0, 1.95, 0.3]} intensity={1.8} distance={2.4} color="#e8efff" />
         </>
       ) : (
         <group position={[0, 1.38, -LD / 2 + 0.14]}>
@@ -128,39 +151,55 @@ function Locker({ index }: { index: number }) {
   );
 }
 
-function Bench() {
+function Bench({ oak }: { oak: Texture }) {
   const width = N * (LW + GAP);
+  const glow = useGlowTexture();
   return (
     <group position={[0, 0, LD / 2 + 0.3]}>
-      <RoundedBox args={[width, 0.1, 0.44]} radius={0.04} position={[0, 0.46, 0]} castShadow receiveShadow>
-        <meshStandardMaterial color={C.navy} roughness={0.55} />
+      {/* padded leather top with a stitched seam */}
+      <RoundedBox args={[width, 0.1, 0.44]} radius={0.045} smoothness={6} position={[0, 0.47, 0]} castShadow receiveShadow>
+        <meshStandardMaterial color={C.navy} roughness={0.38} />
       </RoundedBox>
-      <mesh position={[0, 0.39, 0]}>
+      <mesh position={[0, 0.521, 0]} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[width - 0.1, 0.006]} />
+        <meshBasicMaterial color="#3a4c96" />
+      </mesh>
+      <mesh position={[0, 0.4, 0]}>
         <boxGeometry args={[width - 0.04, 0.04, 0.4]} />
-        <meshStandardMaterial color={C.wood} roughness={0.6} />
+        <meshStandardMaterial map={oak} roughness={0.5} />
       </mesh>
       {[-2.4, -0.8, 0.8, 2.4].map((x) => (
         <mesh key={x} position={[x, 0.19, -0.05]} castShadow>
           <boxGeometry args={[0.05, 0.38, 0.3]} />
-          <meshStandardMaterial color={C.steel} metalness={0.8} roughness={0.35} />
+          <meshStandardMaterial color={C.steel} metalness={0.9} roughness={0.25} />
         </mesh>
       ))}
+      {/* LED strip under the bench, and its glow on the floor */}
+      <mesh position={[0, 0.37, 0.17]}>
+        <boxGeometry args={[width - 0.1, 0.01, 0.01]} />
+        <meshBasicMaterial color={[1.6, 1.9, 2.6]} toneMapped={false} />
+      </mesh>
+      <mesh position={[0, 0.006, 0.45]} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[width, 0.9]} />
+        <meshBasicMaterial map={glow} color="#7fa8ff" transparent opacity={0.35} blending={AdditiveBlending} depthWrite={false} />
+      </mesh>
     </group>
   );
 }
 
 export function Lockers() {
+  const oak = useWoodTexture("#a77d55", [1, 2.4], 9);
   return (
     <Hotspot
       href="/about"
       label="My locker"
-      position={[LOCKERS_X, 0, ROOM.BACK + LD / 2]}
+      position={[LOCKERS_X, 0, ROOM.BACK + LD / 2 + 0.06]}
       labelPosition={[lockerX(MINE), LH + 0.35, 0.4]}
     >
       {Array.from({ length: N }, (_, i) => (
-        <Locker key={i} index={i} />
+        <Locker key={i} index={i} oak={oak} />
       ))}
-      <Bench />
+      <Bench oak={oak} />
     </Hotspot>
   );
 }

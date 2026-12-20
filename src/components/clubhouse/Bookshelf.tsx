@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group } from "three";
 import { posts } from "@/content/posts";
-import { C, display, smooth, text, useCanvasTexture, useEased, useIsAt } from "./helpers";
+import { C, display, smooth, text, useCanvasTexture, useEased, useIsAt, useWoodTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { MiniBall } from "./Props";
 
@@ -136,22 +136,24 @@ function Scarf() {
 }
 
 export function Bookshelf() {
+  const oak = useWoodTexture("#a77d55", [1, 1], 13);
+  const backing = useWoodTexture("#4a3320", [1, 2], 17);
   return (
     <Hotspot href="/blog" label="Bookshelf" position={SHELF_POS} rotation={[0, SHELF_ROT, 0]} labelPosition={[0, H + 0.3, 0.4]}>
       <mesh position={[0, H / 2, -D / 2 + 0.01]} receiveShadow>
         <boxGeometry args={[W, H, 0.02]} />
-        <meshStandardMaterial color={C.woodDark} roughness={0.8} />
+        <meshStandardMaterial map={backing} roughness={0.7} />
       </mesh>
       {[-1, 1].map((s) => (
         <mesh key={s} position={[(s * W) / 2, H / 2, 0]} castShadow>
           <boxGeometry args={[0.05, H, D]} />
-          <meshStandardMaterial color={C.wood} roughness={0.6} />
+          <meshStandardMaterial map={oak} roughness={0.45} />
         </mesh>
       ))}
       {[...SHELF_Y, H - 0.02].map((y) => (
         <mesh key={y} position={[0, y, 0]} castShadow receiveShadow>
           <boxGeometry args={[W, 0.035, D]} />
-          <meshStandardMaterial color={C.wood} roughness={0.6} />
+          <meshStandardMaterial map={oak} roughness={0.45} />
         </mesh>
       ))}
 

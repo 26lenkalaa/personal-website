@@ -3,21 +3,22 @@ export const site = {
   name: "Abhinav Lenkala",
   firstName: "Abhinav",
   initials: "AL",
-  number: 10,
-  tagline: "I build interactive things for the web and make 3D stuff in Blender.",
+  number: 19,
+  tagline:
+    "I study AI and Business at Northeastern and build data tools, forecasting models and things for the web.",
   location: "Boston, MA",
-  studying: "Computer Science", // TODO
+  studying: "AI & Business",
   club: "Tottenham Hotspur",
-  email: "you@example.com", // TODO: your public contact email
+  email: "abhi.lenkala@gmail.com",
   links: [
     { label: "GitHub", href: "https://github.com/26lenkalaa" },
-    { label: "LinkedIn", href: "https://www.linkedin.com/in/your-handle" }, // TODO
+    { label: "LinkedIn", href: "https://www.linkedin.com/in/abhinav-lenkala" },
   ],
-  resumeUrl: "", // e.g. "/resume.pdf" once you put the PDF in /public
+  resumeUrl: "", // e.g. "/resume.pdf" once you put a copy in /public
 
   bio: [
-    "Write a few sentences about who you are, what you're studying, and the kind of things you like to build.",
-    "Then something personal: how you got into code, what you do with Blender, how long you've been suffering as a Spurs fan.",
+    "I'm a first-year at Northeastern studying Artificial Intelligence and Business Administration through Khoury College. I like projects where data, code and a real question meet, like whether a model can price a Premier League match as well as the bookmakers.",
+    "Outside class I'm an analyst with AI at Northeastern, researching how AI spending turns into real profit, and an education member at TAMID, where I build web apps and APIs. Before college I spent summers as a research assistant at Central Connecticut State, automating lab analysis in Python.",
   ],
 
   // Drawn on the tactics board as a 4-3-3: keeper first, then
@@ -25,20 +26,44 @@ export const site = {
   skills: [
     "Git",
     "SQL",
-    "Node",
+    "PostgreSQL",
+    "SQLite",
+    "GitHub Actions",
     "Python",
-    "Docker",
-    "TypeScript",
+    "pandas",
+    "FastAPI",
     "React",
     "Next.js",
-    "Three.js",
-    "Blender",
-    "Tailwind",
+    "Claude API",
   ],
 
   experience: [
-    { when: "2026", role: "Your role", org: "Company", note: "One line on what you worked on and what came of it." },
-    { when: "2025", role: "Another role", org: "Club, lab, or project", note: "What you built or led." },
+    {
+      when: "Oct 2026 – now",
+      role: "Education Member",
+      org: "TAMID Group at Northeastern",
+      note: "Building web apps and REST APIs in Next.js and FastAPI, plus a DCF model for Chipotle.",
+    },
+    {
+      when: "Sep 2026 – now",
+      role: "Analyst",
+      org: "AI at Northeastern (AINU)",
+      note: "Researching AI and energy stocks for a student investment team, with LLM research workflows to back the models.",
+    },
+    {
+      when: "2023 – 2025",
+      role: "Summer Research Assistant",
+      org: "Central Connecticut State University",
+      note: "Automated plate-reader analysis with Python pipelines and prototyped an automated pH probe.",
+    },
   ],
-  education: [{ when: "20XX – 20XX", role: "Your degree", org: "Your university", note: "" }],
+  education: [
+    {
+      when: "Expected May 2030",
+      role: "B.S. Artificial Intelligence and Business Administration",
+      org: "Northeastern University, Khoury College",
+      note: "GPA 4.0 · Discrete Structures, Program Design & Implementation",
+    },
+  ],
+  certifications: ["Microsoft AI & ML Engineering Professional Certificate (Coursera, 2026)"],
 };

@@ -3,9 +3,9 @@
 import { useFrame } from "@react-three/fiber";
 import { usePathname } from "next/navigation";
 import { useMemo, useRef } from "react";
-import { MathUtils, Vector2, type Group } from "three";
+import { AdditiveBlending, DoubleSide, MathUtils, Vector2, type Group } from "three";
 import { projects } from "@/content/projects";
-import { C, smooth, useEased, useIsAt } from "./helpers";
+import { C, smooth, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { ROOM } from "./Room";
 
@@ -115,31 +115,33 @@ function Door({ side }: { side: -1 | 1 }) {
 
 export function TrophyCabinet() {
   const inCabinet = useIsAt("/projects");
+  const walnut = useWoodTexture("#5a3b24", [1, 1.5], 21);
+  const glow = useGlowTexture();
   return (
     <Hotspot
       href="/projects"
       label="Trophy cabinet"
-      position={[CABINET_X, 0, ROOM.BACK + D / 2]}
+      position={[CABINET_X, 0, ROOM.BACK + D / 2 + 0.06]}
       labelPosition={[0, H + 0.3, 0.4]}
     >
       {/* Carcass */}
       <mesh position={[0, H / 2, -D / 2 + 0.02]} receiveShadow>
         <boxGeometry args={[W, H, 0.04]} />
-        <meshStandardMaterial color={C.navyDeep} roughness={0.8} />
+        <meshStandardMaterial color="#0e1838" roughness={0.95} />
       </mesh>
       {[-1, 1].map((s) => (
         <mesh key={s} position={[(s * W) / 2, H / 2, 0]} castShadow>
           <boxGeometry args={[0.07, H, D]} />
-          <meshStandardMaterial color={C.woodDark} roughness={0.5} />
+          <meshStandardMaterial map={walnut} roughness={0.4} />
         </mesh>
       ))}
       <mesh position={[0, H, 0]} castShadow>
         <boxGeometry args={[W + 0.08, 0.08, D + 0.04]} />
-        <meshStandardMaterial color={C.woodDark} roughness={0.5} />
+        <meshStandardMaterial map={walnut} roughness={0.4} />
       </mesh>
       <mesh position={[0, 0.2, 0]} castShadow>
         <boxGeometry args={[W, 0.4, D]} />
-        <meshStandardMaterial color={C.woodDark} roughness={0.5} />
+        <meshStandardMaterial map={walnut} roughness={0.4} />
       </mesh>
       {SHELVES.map((y) => (
         <mesh key={y} position={[0, y - 0.015, 0]}>
@@ -152,6 +154,22 @@ export function TrophyCabinet() {
         <meshBasicMaterial color={[2.8, 2.6, 2.1]} toneMapped={false} />
       </mesh>
       <pointLight position={[0, H - 0.3, 0.15]} intensity={2.5} distance={3} color="#ffe7bd" />
+      {/* warm light falling over each shelf */}
+      {[-0.58, 0, 0.58].map((x) => (
+        <mesh key={x} position={[x, H - 0.72, 0]}>
+          <coneGeometry args={[0.3, 1.2, 24, 1, true]} />
+          <meshBasicMaterial map={glow} color="#ffd9a0" transparent opacity={0.05} blending={AdditiveBlending} depthWrite={false} side={DoubleSide} />
+        </mesh>
+      ))}
+      {/* brass plaques under each slot */}
+      {SHELVES.map((y) =>
+        [-0.58, 0, 0.58].map((x) => (
+          <mesh key={`${x}${y}`} position={[x, y - 0.04, D / 2 - 0.04]}>
+            <boxGeometry args={[0.16, 0.035, 0.005]} />
+            <meshStandardMaterial color={C.gold} metalness={1} roughness={0.35} />
+          </mesh>
+        )),
+      )}
       <Door side={-1} />
       <Door side={1} />
 
