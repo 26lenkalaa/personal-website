@@ -15,7 +15,7 @@ import {
 } from "three";
 import { site } from "@/content/site";
 import { withBase } from "@/lib/withBase";
-import { LIGHTMAPS, lightmapIntensity } from "./lightmaps";
+import { LIGHTMAPS, lightmapIntensity, type LightmapName } from "./lightmaps";
 import { preloadModel, useModel } from "./useModel";
 import {
   C,
@@ -228,7 +228,7 @@ function Wall({
     <group position={position} rotation={rotation}>
       <mesh name={`shell-wall-${name}`} position={[0, H / 2, 0]}>
         <planeGeometry args={[length, H]} />
-        <meshBasicMaterial map={plaster} lightMap={light} lightMapIntensity={lightmapIntensity("shell-wall-left")} />
+        <meshBasicMaterial map={plaster} lightMap={light} lightMapIntensity={lightmapIntensity(`shell-wall-${name}` as LightmapName)} />
       </mesh>
       {/* slats on felt, oak rail and cove light: modelled in Blender */}
       <Suspense fallback={null}>

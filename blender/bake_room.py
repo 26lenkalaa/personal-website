@@ -15,6 +15,18 @@ s = bpy.context.scene
 def b(v):  # three.js (x, y, z), y up  ->  Blender (x, -z, y), z up
     return Vector((v[0], -v[2], v[1]))
 
+# --- drop any mesh with invalid (NaN/inf) vertex positions: one would poison the whole bake
+_bad = []
+for o in s.objects:
+    if o.type == "MESH" and len(o.data.vertices):
+        co = np.empty(len(o.data.vertices) * 3, dtype=np.float64)
+        o.data.vertices.foreach_get("co", co)
+        if not np.isfinite(co).all():
+            _bad.append(o)
+for o in _bad:
+    bpy.data.objects.remove(o)
+print("removed invalid meshes:", len(_bad))
+
 # --- things that move (the kickable ball) must not leave a baked shadow behind
 def moving(o):
     while o:
@@ -54,6 +66,23 @@ for o in list(s.objects):
             bs.inputs["Color"].default_value = (*col, 1)
             nt.links.new(bs.outputs[0], out.inputs[0])
 print("removed see-through:", removed, "emitters:", emit)
+
+# --- the floor, walls and ceiling are drawn unlit on the site (with these very light maps), so
+# they export as "unlit" and must not be mistaken for light fixtures: give them their real colours
+ALBEDO = {"shell-floor": (0.045, 0.05, 0.08), "shell-ceiling": (0.1, 0.11, 0.16)}
+for o in s.objects:
+    if o.type == "MESH" and o.name.startswith("shell-"):
+        m = bpy.data.materials.new(o.name + "-albedo")
+        m.use_nodes = True
+        nt = m.node_tree
+        for n in list(nt.nodes):
+            nt.nodes.remove(n)
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        bs = nt.nodes.new("ShaderNodeBsdfDiffuse")
+        bs.inputs["Color"].default_value = (*ALBEDO.get(o.name, (0.42, 0.47, 0.58)), 1)
+        nt.links.new(bs.outputs[0], out.inputs[0])
+        o.data.materials.clear()
+        o.data.materials.append(m)
 
 # --- the site's spotlights, in the same places
 spots = [  # position, target, half-angle, three.js intensity, colour
