@@ -9,9 +9,11 @@ export const site = {
   initials: "AL",
   number: 19,
   tagline:
-    "I study AI and Math at Northeastern and build data tools, forecasting models and things for the web.",
+    "I study AI & Math at Northeastern and build data tools, forecasting models and things for the web.",
   location: "Boston, MA",
   studying: "AI & Math",
+  // Shown under my name in the room's corner and the simple view.
+  standing: "Northeastern Honors · Class of 2030",
   club: "Tottenham Hotspur",
   email: "abhi.lenkala@gmail.com",
   links: [
@@ -20,6 +22,8 @@ export const site = {
   ],
   // A copy of my resume without my phone number, in /public.
   resumeUrl: "/resume.pdf",
+  // Square, cropped at the bottom of the tie like my GitHub photo. In /public.
+  photo: { src: "/abhinav.jpg", alt: "Abhinav Lenkala in a navy suit and tie", width: 720, height: 720 },
 
   bio: [
     "I'm a first-year at Northeastern studying Artificial Intelligence and Mathematics through Khoury College. I like projects where data, code and a real question meet, like whether a model can price a Premier League match as well as the bookmakers.",

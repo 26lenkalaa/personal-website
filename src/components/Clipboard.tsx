@@ -5,41 +5,33 @@ import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { projects } from "@/content/projects";
 import { site } from "@/content/site";
+import { navStations } from "@/content/stations";
 
 const INK = "#1d3aa0"; // ballpoint blue for the handwriting
-const STORE_KEY = "clipboard-tucked";
 
-// The tucked/pulled-out choice lives in localStorage; these let React read it.
-function readTucked() {
-  try {
-    return localStorage.getItem(STORE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-function writeTucked(value: boolean) {
-  try {
-    localStorage.setItem(STORE_KEY, value ? "1" : "0");
-  } catch {
-    /* storage unavailable: the change still applies until reload */
-  }
-  window.dispatchEvent(new Event(STORE_KEY));
+// Tucked away or not lasts for this visit only (it survives moving around the
+// room, not a reload): a sheet tucked away on an earlier visit was easy to miss
+// on the next one, so every fresh load starts with it out.
+let tuckedNow = false;
+const listeners = new Set<() => void>();
+function setTucked(value: boolean) {
+  tuckedNow = value;
+  listeners.forEach((l) => l());
 }
 function subscribeTucked(onChange: () => void) {
-  window.addEventListener(STORE_KEY, onChange);
-  window.addEventListener("storage", onChange);
+  listeners.add(onChange);
   return () => {
-    window.removeEventListener(STORE_KEY, onChange);
-    window.removeEventListener("storage", onChange);
+    listeners.delete(onChange);
   };
 }
 
+// Only the spots the menus list: the blog row waits for a first post.
 const club = [
   { pos: "GK", label: "about", href: "/about" },
   { pos: "DEF", label: "resume", href: "/resume" },
   { pos: "MID", label: "blog", href: "/blog" },
   { pos: "FWD", label: "contact", href: "/contact" },
-];
+].filter((c) => navStations.some((s) => s.href === c.href));
 
 /** A little hand-drawn shirt in the corner of the sheet. */
 function ShirtDoodle() {
@@ -79,9 +71,8 @@ function Row({ num, children, href }: { num: string; children: React.ReactNode; 
  */
 export function Clipboard() {
   // Tucked away: only the clip and the top of the board peek out of the corner.
-  // Remembered between visits.
-  const tucked = useSyncExternalStore(subscribeTucked, readTucked, () => false);
-  const toggle = () => writeTucked(!tucked);
+  const tucked = useSyncExternalStore(subscribeTucked, () => tuckedNow, () => false);
+  const toggle = () => setTucked(!tucked);
 
   return (
     <m.div
@@ -126,7 +117,7 @@ export function Clipboard() {
           {/* the sheet (out of the tab order while tucked away) */}
           <div
             inert={tucked}
-            className="relative rounded-[3px] px-3.5 pb-4 pt-3 text-navy shadow-[0_1px_3px_rgba(0,0,0,0.25)]"
+            className="relative rounded-[3px] px-3.5 pb-4 pt-3 text-navy shadow-[0_1px_3px_rgba(0,0,0,0.25)] [--focus-ring:var(--navy)]"
             style={{
               background:
                 "repeating-linear-gradient(180deg, transparent 0 24px, rgba(19,34,87,0.09) 24px 25px), #f7f3ea",

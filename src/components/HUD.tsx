@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Clipboard } from "@/components/Clipboard";
 import { site } from "@/content/site";
-import { stationIndex, stations } from "@/content/stations";
+import { navStations, stationIndex, stations } from "@/content/stations";
 import { Arrow } from "@/components/Arrow";
 
 /**
@@ -26,17 +26,20 @@ export function HUD() {
   const brandTail = words[words.length - 1].toLowerCase();
   const index = stationIndex(pathname);
   const focused = index >= 0;
-  const n = stations.length;
-  const prev = stations[(index - 1 + n) % n];
-  const next = stations[(index + 1) % n];
+  // Flip between the spots the menus list. A spot left out of them (the blog,
+  // reached through the bookshelf) still flips to its neighbours.
+  const ring = stations.filter((s, i) => i === index || navStations.includes(s));
+  const at = Math.max(0, ring.indexOf(stations[index]));
+  const prev = ring[(at - 1 + ring.length) % ring.length];
+  const next = ring[(at + 1) % ring.length];
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && e.target.closest("input, textarea")) return;
       if (pathname.startsWith("/simple")) return;
       if (document.querySelector("dialog[open]")) return; // an enlarged view is open
-      if (e.key === "ArrowLeft") router.push(focused ? prev.href : stations[0].href);
-      if (e.key === "ArrowRight") router.push(focused ? next.href : stations[0].href);
+      if (e.key === "ArrowLeft") router.push(focused ? prev.href : navStations[0].href);
+      if (e.key === "ArrowRight") router.push(focused ? next.href : navStations[0].href);
       if (e.key === "Escape" && focused) router.push("/");
     };
     window.addEventListener("keydown", onKey);
@@ -96,8 +99,29 @@ export function HUD() {
                 </span>
               </Link>
               <p className="mt-4 text-[15px] font-semibold text-lily">
-                {site.name} · {site.studying} at Northeastern
+                {site.name} · {site.studying}
               </p>
+              <p className="mt-0.5 text-[13px] font-medium text-mist">{site.standing}</p>
+              {/* How to reach me, without opening anything first. */}
+              <ul aria-label="Contact" className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-medium">
+                <li>
+                  <a href={`mailto:${site.email}`} className="text-lily underline decoration-lily/40 underline-offset-4 transition hover:decoration-lily">
+                    {site.email}
+                  </a>
+                </li>
+                {site.links.map((l) => (
+                  <li key={l.href}>
+                    <a
+                      href={l.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-lily underline decoration-lily/40 underline-offset-4 transition hover:decoration-lily"
+                    >
+                      {l.label} <Arrow dir="out" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
               <nav className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium md:hidden">
                 <Link href="/projects" className="text-lily underline decoration-lily/30 underline-offset-4">
                   Projects
@@ -109,9 +133,10 @@ export function HUD() {
                   Simple view
                 </Link>
               </nav>
+              {/* The fast path for recruiters: everything on one plain page. */}
               <Link
                 href="/simple"
-                className="mt-1.5 hidden text-[13px] text-lily/80 underline decoration-lily/30 underline-offset-4 transition hover:text-lily md:inline-block"
+                className="mt-4 hidden items-center gap-2 rounded-full bg-lily px-4 py-2 text-sm font-semibold text-navy shadow-[0_10px_30px_-10px_rgba(0,0,0,0.6)] transition [text-shadow:none] hover:bg-white md:inline-flex"
               >
                 Quick portfolio view <Arrow />
               </Link>
@@ -159,9 +184,10 @@ export function HUD() {
               exit={{ opacity: 0, y: 12 }}
               className="flex flex-col items-center gap-3 md:hidden"
             >
-              <p className="text-xs text-lily/60">Click anything in the room</p>
+              {/* Only over the room itself: on a "not found" page its card sits here. */}
+              {pathname === "/" && <p className="text-xs text-lily/60">Click anything in the room</p>}
               <nav className="pointer-events-auto flex flex-wrap justify-center gap-1 rounded-full bg-navy-deep/80 p-1.5 text-sm backdrop-blur">
-                {stations.map((s) => (
+                {navStations.map((s) => (
                   <Link
                     key={s.href}
                     href={s.href}

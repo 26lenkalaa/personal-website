@@ -21,7 +21,7 @@ export const projects: Project[] = [
     slug: "tabet",
     title: "TaBet",
     summary:
-      "A live sports forecasting site. My Premier League model, with predicted line-ups, comes within 0.008 log loss of Pinnacle's closing odds on 2024-26.",
+      "A live sports forecasting site. My Premier League model, with predicted line-ups, comes within 0.008 log loss of Pinnacle's closing odds in a backtest on 2024-26 matches.",
     tags: ["Python", "Node.js", "Express", "PostgreSQL", "GitHub Actions", "Vercel"],
     links: [
       { label: "Live site", href: "https://ta-bet-ml-model-edition.vercel.app" },
@@ -46,8 +46,8 @@ export const projects: Project[] = [
     body: [
       "TaBet forecasts football matches and publishes them live. I built the Express API and the match, research and notebook pages, and kept an eye on how fast they load.",
       "The model is a Dixon-Coles setup with expected goals, trained on more than 4,000 Premier League matches since 2015 from FPL, API-Football and Supabase. Bootstrap intervals show how uncertain each forecast is.",
-      "How good is that? Log loss scores how much probability a forecast put on what actually happened; lower is better. Pinnacle's closing odds are the sharpest public prices there are, so they are the bar to beat. Over 760 matches in 2024-26 the line-up model trails them by 0.008, about half the gap of a results-only model, and on matches where the price barely moves it is level with them.",
-      "Forecasts are logged every 30 minutes by GitHub Actions into append-only logs, with alerts when a run fails. 247 automated tests and 20 pre-registered experiments keep it honest.",
+      "How good is that? Log loss scores how much probability a forecast put on what actually happened; lower is better. Pinnacle's closing odds are the sharpest public prices there are, so they are the bar to beat. In a historical backtest over 760 matches from 2024-26, the line-up model trails them by 0.008, about half the gap of a results-only model, and on matches where the price barely moves it is level with them.",
+      "The live forecasts are a separate, prospective test: they're logged every 30 minutes by GitHub Actions into append-only logs, with alerts when a run fails. 247 automated tests and 20 pre-registered experiments keep it honest.",
       "Teammates built the NFL and NBA sections, and we worked through pull requests and code review.",
     ],
   },

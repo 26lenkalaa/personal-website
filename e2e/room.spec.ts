@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { projects } from "../src/content/projects";
+import { navStations } from "../src/content/stations";
 import { clickObject, trackErrors, waitForRoom } from "./helpers";
 
 test.describe("the 3D room", () => {
@@ -67,7 +68,11 @@ test.describe("the team sheet", () => {
     await waitForRoom(page);
 
     // Each row reads as its shirt number or position, then the name: "GK about".
-    for (const [pos, label] of [["GK", "about"], ["DEF", "resume"], ["MID", "blog"], ["FWD", "contact"]]) {
+    // The blog row only shows once there's a post.
+    const rows = [["GK", "about"], ["DEF", "resume"], ["MID", "blog"], ["FWD", "contact"]].filter(([, label]) =>
+      navStations.some((s) => s.href === `/${label}`),
+    );
+    for (const [pos, label] of rows) {
       await page.getByRole("link", { name: `${pos} ${label}`, exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`/${label}/?$`));
       // Wait for the page's card before pressing Escape: in WebKit a key pressed
@@ -87,6 +92,52 @@ test.describe("the team sheet", () => {
     await page.getByRole("link", { name: `9 ${projects[0].short ?? projects[0].title}`, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/projects/${projects[0].slug}/?$`));
     await expect(page.getByRole("button", { name: /team sheet/ })).toHaveCount(0);
+  });
+
+  test("starts pulled out on every fresh visit, even if tucked away last time", async ({ page, isMobile }) => {
+    test.skip(isMobile, "the team sheet is desktop only");
+    await page.goto("");
+    await waitForRoom(page);
+    await page.getByRole("button", { name: "Tuck the team sheet away" }).click();
+    await expect(page.getByRole("button", { name: "Pull out the team sheet" })).toBeVisible();
+    await page.reload();
+    await waitForRoom(page);
+    await expect(page.getByRole("button", { name: "Tuck the team sheet away" })).toBeVisible();
+  });
+
+  test("leaves the blog out until it has a post", async ({ page, isMobile }) => {
+    test.skip(isMobile, "the team sheet is desktop only");
+    test.skip(navStations.some((s) => s.href === "/blog"), "the blog has posts");
+    await page.goto("");
+    await waitForRoom(page);
+    await expect(page.getByRole("link", { name: "MID blog", exact: true })).toHaveCount(0);
+    // ...but the page itself still works.
+    await page.goto("blog/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  });
+});
+
+test.describe("first screen", () => {
+  test("shows contact links, my standing and the quick portfolio view", async ({ page, isMobile }) => {
+    await page.goto("");
+    const contact = page.getByRole("list", { name: "Contact" });
+    await expect(contact.getByRole("link", { name: "abhi.lenkala@gmail.com" })).toHaveAttribute("href", "mailto:abhi.lenkala@gmail.com");
+    await expect(contact.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/26lenkalaa");
+    await expect(contact.getByRole("link", { name: "LinkedIn" })).toHaveAttribute("href", "https://www.linkedin.com/in/abhinav-lenkala");
+    await expect(page.getByText("Northeastern Honors · Class of 2030")).toBeVisible();
+    if (!isMobile) await expect(page.getByRole("link", { name: "Quick portfolio view" })).toBeVisible();
+  });
+
+  test("keyboard focus reaches the quick portfolio view and shows a ring", async ({ page, isMobile, browserName }) => {
+    test.skip(isMobile, "phones have no keyboard");
+    await page.goto("");
+    const quick = page.getByRole("link", { name: "Quick portfolio view" });
+    // Safari's Tab skips links unless that's turned on in its settings; Option-Tab always reaches them.
+    const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+    for (let i = 0; i < 12 && !(await quick.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press(tab);
+    await expect(quick).toBeFocused();
+    const outline = await quick.evaluate((el) => getComputedStyle(el).outlineStyle + " " + getComputedStyle(el).outlineWidth);
+    expect(outline).toBe("solid 2px");
   });
 });
 

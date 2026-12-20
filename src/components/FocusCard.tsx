@@ -73,7 +73,7 @@ export function FocusCard({
           default: { type: "spring", stiffness: 210, damping: 20, delay: 0.8 },
           layout: { type: "spring", stiffness: 260, damping: 28 },
         }}
-        className={`pointer-events-auto relative flex max-h-[70vh] w-full flex-col overflow-hidden rounded-3xl bg-lily text-navy shadow-[0_30px_60px_-24px_rgba(8,16,48,0.7),0_2px_8px_rgba(8,16,48,0.18)] md:max-h-[82vh] ${
+        className={`pointer-events-auto relative flex max-h-[70vh] w-full [--focus-ring:var(--navy)] flex-col overflow-hidden rounded-3xl bg-lily text-navy shadow-[0_30px_60px_-24px_rgba(8,16,48,0.7),0_2px_8px_rgba(8,16,48,0.18)] md:max-h-[82vh] ${
           expanded ? "md:w-[540px]" : "md:w-[380px]"
         }`}
       >

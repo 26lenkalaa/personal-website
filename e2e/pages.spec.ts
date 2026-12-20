@@ -44,6 +44,17 @@ test.describe("project pages", () => {
     await expect(page).toHaveURL(/\/projects\/cvc-spectrum-analysis\/?$/);
   });
 
+  test("Escape steps back from a project to the cabinet, then to the room", async ({ page }) => {
+    await page.goto(`projects/${projects[0].slug}/`);
+    await waitForRoom(page);
+    await expect(page.getByRole("heading", { level: 1, name: projects[0].title })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/\/projects\/?$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Things I've built" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/\/personal-website\/?$/);
+  });
+
   test("arrow keys step between projects", async ({ page }) => {
     await page.goto(`projects/${projects[0].slug}/`);
     await waitForRoom(page);
@@ -92,4 +103,13 @@ test.describe("simple view", () => {
     expect(res.status()).toBe(200);
     expect(res.headers()["content-type"]).toContain("application/pdf");
   });
+});
+
+test("an unknown address says so, with ways back", async ({ page }) => {
+  const res = await page.goto("no-such-page/");
+  expect(res?.status()).toBe(404);
+  await expect(page.getByRole("heading", { level: 1, name: "This page isn't here" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Quick portfolio view" }).last()).toBeVisible();
+  await page.getByRole("link", { name: "Back to the room" }).last().click();
+  await expect(page).toHaveURL(/\/personal-website\/?$/);
 });
