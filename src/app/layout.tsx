@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Archivo, Caveat, DM_Serif_Display, Inter, Permanent_Marker } from "next/font/google";
+import { Archivo, Caveat, DM_Serif_Display, Graduate, Inter, Permanent_Marker } from "next/font/google";
 import "./globals.css";
 import { ClubhouseCanvas } from "@/components/clubhouse/ClubhouseCanvas";
 import { HUD } from "@/components/HUD";
@@ -12,6 +12,8 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const serif = DM_Serif_Display({ variable: "--nf-serif", subsets: ["latin"], weight: "400" });
 const hand = Caveat({ variable: "--nf-hand", subsets: ["latin"] });
 const marker = Permanent_Marker({ variable: "--nf-marker", subsets: ["latin"], weight: "400" });
+// Collegiate athletic lettering, like a varsity jersey or a club badge.
+const varsity = Graduate({ variable: "--nf-varsity", subsets: ["latin"], weight: "400" });
 
 export const metadata: Metadata = {
   title: { default: site.brand, template: `%s · ${site.brand}` },
@@ -22,7 +24,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${archivo.variable} ${inter.variable} ${serif.variable} ${hand.variable} ${marker.variable} antialiased`}
+      className={`${archivo.variable} ${inter.variable} ${serif.variable} ${hand.variable} ${marker.variable} ${varsity.variable} antialiased`}
     >
       <body className="bg-night font-sans text-lily">
         <ClubhouseCanvas />
