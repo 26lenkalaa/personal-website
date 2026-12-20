@@ -73,7 +73,7 @@ function MyShirt() {
 
   return (
     <group ref={ref}>
-      <Shirt number={site.number} name={site.name.split(" ").slice(-1)[0]} />
+      <Shirt number={site.number} name={site.name.split(" ").slice(-1)[0]} front />
     </group>
   );
 }
@@ -88,7 +88,7 @@ function LightCone({ strength = 1 }: { strength?: number }) {
         map={glow}
         color="#dfe8ff"
         transparent
-        opacity={0.045 * strength}
+        opacity={0.03 * strength}
         blending={AdditiveBlending}
         depthWrite={false}
         side={DoubleSide}

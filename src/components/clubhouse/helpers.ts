@@ -70,6 +70,38 @@ export function useCanvasTexture(
   }, [width, height]);
 }
 
+const patternCache = new Map<string, CanvasTexture>();
+
+/**
+ * Draws a repeating pattern once per key and shares it: every caller gets a
+ * clone (same image, so one GPU upload) with its own repeat.
+ */
+function useSharedPattern(
+  key: string,
+  size: number,
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+  repeat: [number, number],
+) {
+  const [rx, ry] = repeat;
+  return useMemo(() => {
+    let base = patternCache.get(key);
+    if (!base) {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = size;
+      draw(canvas.getContext("2d")!, size, size);
+      base = new CanvasTexture(canvas);
+      base.colorSpace = SRGBColorSpace;
+      base.anisotropy = 16;
+      base.wrapS = base.wrapT = RepeatWrapping;
+      patternCache.set(key, base);
+    }
+    const tex = base.clone();
+    tex.repeat.set(rx, ry);
+    return tex;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, size, rx, ry]);
+}
+
 /** True while the current page belongs to `href` (or one of its sub-pages). */
 export function useIsAt(href: string) {
   const pathname = usePath();
@@ -102,8 +134,8 @@ export function rng(seed: number) {
 
 /** Procedural wood grain: long wavy streaks over a warm base. */
 export function useWoodTexture(base = C.wood, repeat: [number, number] = [1, 1], seed = 7) {
-  return useCanvasTexture(
-    512,
+  return useSharedPattern(
+    `wood:${base}:${seed}`,
     512,
     (ctx, w, h) => {
       const r = rng(seed);
@@ -142,8 +174,8 @@ export function useWoodTexture(base = C.wood, repeat: [number, number] = [1, 1],
 
 /** Soft plaster: a pale base with fine mottling. */
 export function usePlasterTexture(base: string, repeat: [number, number]) {
-  return useCanvasTexture(
-    512,
+  return useSharedPattern(
+    `plaster:${base}`,
     512,
     (ctx, w, h) => {
       const r = rng(3);
@@ -165,14 +197,28 @@ export function usePlasterTexture(base: string, repeat: [number, number]) {
   );
 }
 
-/** A vertical fade from light to transparent, for fake light washes and glows. */
-export function useGlowTexture() {
-  return useCanvasTexture(64, 256, (ctx, w, h) => {
-    const g = ctx.createLinearGradient(0, 0, 0, h);
+const shared: { glow?: CanvasTexture } = {};
+
+function getGlowTexture() {
+  if (!shared.glow) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 32;
+    canvas.height = 128;
+    const ctx = canvas.getContext("2d")!;
+    const g = ctx.createLinearGradient(0, 0, 0, 128);
     g.addColorStop(0, "rgba(255,255,255,1)");
     g.addColorStop(0.35, "rgba(255,255,255,0.25)");
     g.addColorStop(1, "rgba(255,255,255,0)");
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-  });
+    ctx.fillRect(0, 0, 32, 128);
+    const tex = new CanvasTexture(canvas);
+    tex.colorSpace = SRGBColorSpace;
+    shared.glow = tex;
+  }
+  return shared.glow;
+}
+
+/** A vertical fade from light to transparent, for fake light washes and glows. Shared. */
+export function useGlowTexture() {
+  return useMemo(() => getGlowTexture(), []);
 }

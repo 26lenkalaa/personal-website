@@ -128,7 +128,7 @@ function Magnet({ number, keeper, position }: { number: number; keeper: boolean;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(String(number), w / 2, w / 2 + 3);
-  });
+  }, undefined, 1.25);
   return (
     <group position={position} rotation-x={Math.PI / 2}>
       <mesh castShadow>

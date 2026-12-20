@@ -1,6 +1,6 @@
 "use client";
 
-import { RoundedBox, Sparkles } from "@react-three/drei";
+import { RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { DoubleSide, Quaternion, Vector2, Vector3, type Group } from "three";
@@ -307,8 +307,6 @@ export function Props() {
       <Plant position={[HALF - 0.45, 0, 4.4]} />
       <Plant position={[-HALF + 0.45, 0, 4.6]} />
       <Sign text="CONTACT" width={1.25} height={0.25} position={[TUNNEL.x, 2.92, ROOM.BACK + 0.03]} />
-      {/* dust drifting in the light */}
-      <Sparkles count={70} scale={[11, 3.2, 10]} position={[0, 1.7, 0.5]} size={1.6} speed={0.15} opacity={0.35} color="#dbe6ff" />
     </>
   );
 }

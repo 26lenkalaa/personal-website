@@ -1,6 +1,5 @@
 "use client";
 
-import { MeshReflectorMaterial } from "@react-three/drei";
 import { useLayoutEffect, useRef } from "react";
 import { AdditiveBlending, Matrix4, type InstancedMesh } from "three";
 import { site } from "@/content/site";
@@ -20,7 +19,7 @@ export const ROOM = { H: 3.6, BACK: -5, FRONT: 12, HALF: 6 };
 export const TUNNEL = { x: -4.2, width: 1.5, height: 2.6 };
 const WAINSCOT = 1.15;
 
-/** Polished resin floor with soft reflections. */
+/** Polished resin floor. */
 function Floor() {
   const tex = useCanvasTexture(
     1024,
@@ -48,26 +47,19 @@ function Floor() {
   return (
     <mesh rotation-x={-Math.PI / 2} position={[0, 0, (ROOM.FRONT + ROOM.BACK) / 2]} receiveShadow>
       <planeGeometry args={[ROOM.HALF * 2, depth]} />
-      <MeshReflectorMaterial
-        map={tex}
-        blur={[600, 200]}
-        resolution={1024}
-        mixBlur={1}
-        mixStrength={0.9}
-        mixContrast={1}
-        depthScale={1}
-        minDepthThreshold={0.6}
-        maxDepthThreshold={1.2}
-        roughness={0.88}
-        metalness={0.1}
-        mirror={0}
-      />
+      {/* Satin resin: picks up soft highlights from the environment. A true
+          reflector re-rendered the whole room every frame and was the single
+          biggest cost on the page. */}
+      <meshStandardMaterial map={tex} roughness={0.62} metalness={0.08} envMapIntensity={1.1} />
     </mesh>
   );
 }
 
 function Crest() {
-  const tex = useCanvasTexture(1024, 1024, (ctx, w) => {
+  const tex = useCanvasTexture(
+    1024,
+    1024,
+    (ctx, w) => {
     const c = w / 2;
     ctx.strokeStyle = C.lily;
     ctx.fillStyle = C.lily;
@@ -95,7 +87,10 @@ function Crest() {
       ctx.fillText(ring[i], 0, 0);
       ctx.restore();
     }
-  });
+    },
+    undefined,
+    1.5,
+  );
   return (
     <mesh rotation-x={-Math.PI / 2} position={[0, 0.004, 0.8]}>
       <planeGeometry args={[3.2, 3.2]} />
