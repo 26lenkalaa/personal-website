@@ -128,11 +128,13 @@ test.describe("first screen", () => {
     if (!isMobile) await expect(page.getByRole("link", { name: "Quick portfolio view" })).toBeVisible();
   });
 
-  test("keyboard focus reaches the quick portfolio view and shows a ring", async ({ page, isMobile }) => {
+  test("keyboard focus reaches the quick portfolio view and shows a ring", async ({ page, isMobile, browserName }) => {
     test.skip(isMobile, "phones have no keyboard");
     await page.goto("");
     const quick = page.getByRole("link", { name: "Quick portfolio view" });
-    for (let i = 0; i < 12 && !(await quick.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab");
+    // Safari's Tab skips links unless that's turned on in its settings; Option-Tab always reaches them.
+    const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+    for (let i = 0; i < 12 && !(await quick.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press(tab);
     await expect(quick).toBeFocused();
     const outline = await quick.evaluate((el) => getComputedStyle(el).outlineStyle + " " + getComputedStyle(el).outlineWidth);
     expect(outline).toBe("solid 2px");
