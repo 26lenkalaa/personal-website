@@ -184,7 +184,8 @@ export function HUD() {
               exit={{ opacity: 0, y: 12 }}
               className="flex flex-col items-center gap-3 md:hidden"
             >
-              <p className="text-xs text-lily/60">Click anything in the room</p>
+              {/* Only over the room itself: on a "not found" page its card sits here. */}
+              {pathname === "/" && <p className="text-xs text-lily/60">Click anything in the room</p>}
               <nav className="pointer-events-auto flex flex-wrap justify-center gap-1 rounded-full bg-navy-deep/80 p-1.5 text-sm backdrop-blur">
                 {navStations.map((s) => (
                   <Link
