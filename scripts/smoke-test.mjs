@@ -8,7 +8,7 @@ const out = "out";
 const projects = readFileSync("src/content/projects.ts", "utf8").match(/slug: "([^"]+)"/g).map((s) => s.slice(7, -1));
 
 const pages = ["", "about", "projects", "blog", "resume", "contact", "simple", ...projects.map((p) => `projects/${p}`)];
-const files = ["icon.svg", "icon1.png", "apple-icon.png", "favicon.ico", "opengraph-image.jpg", "resume.pdf"];
+const files = ["icon.svg", "icon-48.png", "apple-touch-icon.png", "favicon.ico", "opengraph-image.jpg", "resume.pdf"];
 
 const failures = [];
 for (const page of pages) {
@@ -21,6 +21,11 @@ for (const page of pages) {
   if (!/<title>[^<]+<\/title>/.test(html)) failures.push(`no <title> on /${page}`);
   if (!html.includes('property="og:image"')) failures.push(`no og:image on /${page}`);
   if (!html.includes('rel="icon"')) failures.push(`no icon link on /${page}`);
+  // Local links and images must carry the GitHub Pages base path, or they 404 there.
+  const base = process.env.PAGES_BASE_PATH ?? "/personal-website";
+  for (const [, url] of html.matchAll(/(?:src|href)="(\/[^"/][^"]*)"/g)) {
+    if (!url.startsWith(base + "/") && url !== base) failures.push(`/${page} links ${url} without the base path`);
+  }
 }
 for (const f of files) if (!existsSync(join(out, f))) failures.push(`missing file: ${f}`);
 

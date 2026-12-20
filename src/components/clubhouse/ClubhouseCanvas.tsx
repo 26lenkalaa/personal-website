@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { BallLoader } from "@/components/SoccerBall";
-import { useRoomReady } from "@/lib/roomReady";
+import { markRoomReady, useRoomReady } from "@/lib/roomReady";
 import { usePath } from "@/lib/usePath";
 import { Component, useEffect, useState, type ReactNode } from "react";
 
@@ -37,6 +37,10 @@ class RoomErrorBoundary extends Component<{ children: ReactNode }, { failed: boo
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+  componentDidCatch() {
+    // Clear the loading overlay so it can't sit on top of this message.
+    markRoomReady();
   }
   render() {
     return this.state.failed ? (

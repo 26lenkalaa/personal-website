@@ -85,9 +85,10 @@ export function Hotspot({
           }`}
         >
           <span className="rounded-lg bg-navy-deep/75 px-2.5 py-1 font-marker text-[17px] uppercase leading-none tracking-wide backdrop-blur-sm">{label}</span>
-          <svg viewBox="0 0 60 50" className="mt-0.5 h-7 w-9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M8 6 C 30 4, 44 16, 42 40" />
-            <path d="M34 33 L42 42 L49 32" />
+          {/* points straight down at the object, with a slight hand-drawn wobble */}
+          <svg viewBox="0 0 40 50" className="mt-0.5 h-7 w-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M20 4 C 23 16, 17 28, 20 42" />
+            <path d="M13 35 L20 44 L27 35" />
           </svg>
         </div>
       </Html>
