@@ -86,8 +86,8 @@ export function Hotspot({
             live ? "translate-y-0 opacity-100" : "-translate-y-1 opacity-0"
           }`}
         >
-          <span className="font-marker text-[20px] uppercase leading-none tracking-wide">{label}</span>
-          {tag && <span className="mt-1 text-[11px] font-semibold uppercase tracking-[0.25em] text-lily/75">{tag}</span>}
+          <span className="rounded-xl bg-navy-deep/75 px-3 py-1.5 font-marker text-[22px] uppercase leading-none tracking-wide backdrop-blur-sm">{label}</span>
+          {tag && <span className="mt-1.5 rounded-full bg-navy-deep/60 px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.25em] text-lily">{tag}</span>}
           <svg viewBox="0 0 60 50" className="mt-1 h-9 w-11" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M8 6 C 30 4, 44 16, 42 40" />
             <path d="M34 33 L42 42 L49 32" />

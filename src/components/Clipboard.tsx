@@ -1,16 +1,41 @@
 "use client";
 
 import { motion } from "motion/react";
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { projects } from "@/content/projects";
 import { site } from "@/content/site";
 
 const INK = "#1d3aa0"; // ballpoint blue for the handwriting
+const STORE_KEY = "clipboard-tucked";
+
+// The tucked/pulled-out choice lives in localStorage; these let React read it.
+function readTucked() {
+  try {
+    return localStorage.getItem(STORE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function writeTucked(value: boolean) {
+  try {
+    localStorage.setItem(STORE_KEY, value ? "1" : "0");
+  } catch {
+    /* storage unavailable: the change still applies until reload */
+  }
+  window.dispatchEvent(new Event(STORE_KEY));
+}
+function subscribeTucked(onChange: () => void) {
+  window.addEventListener(STORE_KEY, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(STORE_KEY, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
 
 const club = [
   { pos: "GK", label: "about", href: "/about" },
-  { pos: "DEF", label: "resume", href: "/resume" },
-  { pos: "MID", label: "blog", href: "/blog" },
   { pos: "FWD", label: "contact", href: "/contact" },
 ];
 
@@ -35,7 +60,7 @@ function Row({ num, children, href }: { num: string; children: React.ReactNode; 
         className="group flex items-baseline gap-2 whitespace-nowrap font-marker text-[14px] uppercase leading-[25px] tracking-wide"
         style={{ color: INK }}
       >
-        <span className="w-7 shrink-0 text-right font-marker text-[11px] text-navy/55">{num}</span>
+        <span className="w-7 shrink-0 text-right font-marker text-[11px] text-navy/80">{num}</span>
         <span className="bg-[linear-gradient(transparent_60%,rgba(201,165,90,0.45)_60%)] bg-[length:0%_100%] bg-no-repeat transition-[background-size] duration-300 group-hover:bg-[length:100%_100%]">
           {children}
         </span>
@@ -49,15 +74,40 @@ function Row({ num, children, href }: { num: string; children: React.ReactNode; 
  * site's menu, the way a café menu would.
  */
 export function Clipboard() {
+  // Tucked away: only the clip and the top of the board peek out of the corner.
+  // Remembered between visits.
+  const tucked = useSyncExternalStore(subscribeTucked, readTucked, () => false);
+  const toggle = () => writeTucked(!tucked);
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 60, rotate: -9 }}
-      animate={{ opacity: 1, y: 0, rotate: -4 }}
+      animate={{ opacity: 1, y: tucked ? "calc(100% - 70px)" : 0, rotate: tucked ? -2 : -4 }}
       exit={{ opacity: 0, y: 60, rotate: -9 }}
-      transition={{ type: "spring", stiffness: 140, damping: 16, delay: 0.5 }}
+      transition={{ type: "spring", stiffness: 140, damping: 16, delay: tucked ? 0 : 0.15 }}
       className="pointer-events-auto fixed bottom-[-34px] left-[2vw] z-10 hidden w-[250px] md:block"
     >
-      <div className="origin-bottom transition-transform duration-500 [transition-timing-function:cubic-bezier(.34,1.56,.64,1)] hover:-translate-y-2 hover:rotate-2">
+      {/* The board itself is the control: click it (anywhere but a link) to tuck
+          it away, click what's peeking out to pull it back up. */}
+      <div
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest("a")) return;
+          toggle();
+        }}
+        role="button"
+        tabIndex={0}
+        aria-expanded={!tucked}
+        aria-label={tucked ? "Pull out the team sheet" : "Tuck the team sheet away"}
+        onKeyDown={(e) => {
+          if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+            e.preventDefault();
+            toggle();
+          }
+        }}
+        className={`cursor-pointer origin-bottom outline-none transition-transform duration-500 [transition-timing-function:cubic-bezier(.34,1.56,.64,1)] focus-visible:ring-2 focus-visible:ring-lily/60 ${
+          tucked ? "hover:-translate-y-4" : "hover:-translate-y-2 hover:rotate-2"
+        }`}
+      >
         {/* hardboard */}
         <div
           className="relative rounded-[18px] px-3 pb-9 pt-8 shadow-[0_30px_50px_-20px_rgba(0,0,0,0.75),0_4px_10px_rgba(0,0,0,0.35)]"

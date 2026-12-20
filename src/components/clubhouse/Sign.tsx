@@ -13,7 +13,7 @@ export function Sign({
   height = 0.16,
   position,
   rotation = [0, 0, 0],
-  glow = 0.35,
+  glow = 0.6,
 }: {
   text: string;
   width: number;
@@ -40,7 +40,7 @@ export function Sign({
     ctx.roundRect(h * 0.08, h * 0.08, w - h * 0.16, h - h * 0.16, h * 0.12);
     ctx.stroke();
     ctx.fillStyle = C.lily;
-    ctx.font = display(h * 0.46, 700);
+    ctx.font = display(h * 0.5, 800);
     ctx.letterSpacing = `${Math.round(h * 0.14)}px`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
