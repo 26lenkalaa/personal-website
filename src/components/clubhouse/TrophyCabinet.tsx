@@ -13,8 +13,11 @@ import { ROOM } from "./Room";
 const W = 1.5;
 const H = 2.2;
 const D = 0.5;
-const SHELVES = [0.95, 1.55];
-const PER_SHELF = 3;
+// All the trophies stand in one evenly spaced row on a single shelf.
+const SHELF_Y = 1.2;
+const SPACING = 0.32;
+const slotX = (i: number) => (i - (projects.length - 1) / 2) * SPACING;
+const SLOTS = projects.map((_, i) => slotX(i));
 // For see-through or decorative parts that shouldn't catch clicks.
 const noHit = () => null;
 
@@ -58,9 +61,7 @@ function Trophy({ index, slug }: { index: number; slug: string }) {
   const ref = useRef<Group>(null);
   const spin = useRef(0);
 
-  const shelf = Math.floor(index / PER_SHELF) % SHELVES.length;
-  const slot = index % PER_SHELF;
-  const home: [number, number, number] = [(slot - (PER_SHELF - 1) / 2) * 0.44, SHELVES[shelf], 0];
+  const home: [number, number, number] = [slotX(index), SHELF_Y, 0];
   const out: [number, number, number] = [0, 1.2, D / 2 + 0.55];
 
   useFrame((state, dt) => {
@@ -77,7 +78,7 @@ function Trophy({ index, slug }: { index: number; slug: string }) {
     );
     spin.current = selected && !still ? spin.current + dt * 0.8 : spin.current * (1 - Math.min(dt * 3, 1));
     g.rotation.y = spin.current;
-    g.scale.setScalar(0.95 - (index % 3) * 0.08 + k * 0.5);
+    g.scale.setScalar(0.9 + k * 0.5);
   });
 
   return (
@@ -161,33 +162,29 @@ export function TrophyCabinet() {
         <boxGeometry args={[W, 0.4, D]} />
         <meshStandardMaterial map={walnut} roughness={0.4} />
       </mesh>
-      {SHELVES.map((y) => (
-        <mesh key={y} position={[0, y - 0.015, 0]}>
-          <boxGeometry args={[W - 0.08, 0.025, D - 0.06]} />
-          <meshStandardMaterial color="#dfe8f5" transparent opacity={0.4} roughness={0.05} />
-        </mesh>
-      ))}
+      <mesh position={[0, SHELF_Y - 0.015, 0]}>
+        <boxGeometry args={[W - 0.08, 0.025, D - 0.06]} />
+        <meshStandardMaterial color="#dfe8f5" transparent opacity={0.4} roughness={0.05} />
+      </mesh>
       <mesh position={[0, H - 0.06, D / 2 - 0.08]}>
         <boxGeometry args={[W - 0.12, 0.012, 0.02]} />
         <meshBasicMaterial color={[1.1, 1.05, 0.9]} toneMapped={false} />
       </mesh>
       <pointLight position={[0, H - 0.3, 0.15]} intensity={2.5} distance={3} color="#ffe7bd" />
-      {/* warm light falling over each shelf */}
-      {[-0.44, 0, 0.44].map((x) => (
-        <mesh key={x} position={[x, H - 0.72, 0]} raycast={noHit}>
-          <coneGeometry args={[0.22, 1.2, 24, 1, true]} />
+      {/* warm light falling on each trophy */}
+      {SLOTS.map((x) => (
+        <mesh key={x} position={[x, (H + SHELF_Y) / 2 - 0.05, 0]} raycast={noHit}>
+          <coneGeometry args={[0.15, H - SHELF_Y - 0.1, 24, 1, true]} />
           <meshBasicMaterial map={glow} color="#ffd9a0" transparent opacity={0.05} blending={AdditiveBlending} depthWrite={false} side={DoubleSide} />
         </mesh>
       ))}
       {/* brass plaques under each slot */}
-      {SHELVES.map((y) =>
-        [-0.44, 0, 0.44].map((x) => (
-          <mesh key={`${x}${y}`} position={[x, y - 0.04, D / 2 - 0.04]}>
-            <boxGeometry args={[0.13, 0.03, 0.005]} />
-            <meshStandardMaterial color={C.gold} metalness={1} roughness={0.35} />
-          </mesh>
-        )),
-      )}
+      {SLOTS.map((x) => (
+        <mesh key={x} position={[x, SHELF_Y - 0.04, D / 2 - 0.04]}>
+          <boxGeometry args={[0.13, 0.03, 0.005]} />
+          <meshStandardMaterial color={C.gold} metalness={1} roughness={0.35} />
+        </mesh>
+      ))}
       <Sign text="PROJECTS" width={1.16} height={0.22} position={[0, H + 0.16, D / 2 - 0.06]} />
       <Door side={-1} />
       <Door side={1} />

@@ -53,6 +53,13 @@ export const projects: Project[] = [
       "A macOS iMessage assistant that runs locally, reminds me to drink water and logs what I text back, with optional AI parsing for messy replies.",
     tags: ["Python", "SQLite", "AppleScript", "Claude API"],
     links: [{ label: "GitHub", href: `${GITHUB}/WaterTracker` }],
+    images: [
+      {
+        src: "/projects/watertracker-imessage.jpg",
+        alt: "iMessage thread: a water reminder showing 0 of 128 oz and a progress bar, then a follow-up an hour later asking how much",
+        caption: "A reminder in Messages, then the follow-up when no reply comes after an hour.",
+      },
+    ],
     body: [
       "WaterTracker reads my replies straight from the macOS Messages database with SQLite and turns free-text answers into intake logs.",
       "An optional Claude API parser handles messy replies, with a deterministic fallback for when it's off. A doctor command diagnoses missing permissions.",
@@ -67,6 +74,13 @@ export const projects: Project[] = [
       "A command-line tool that finds vesicle transition points in plate-reader spectra, built from my lab research.",
     tags: ["Python", "pandas", "SciPy", "scikit-learn"],
     links: [{ label: "GitHub", href: `${GITHUB}/Critical-Vesicle-Concentration-Analysis-Through-ML-Model` }],
+    images: [
+      {
+        src: "/projects/cvc-transition.jpg",
+        alt: "Plot of the absorbance ratio across ten wells from lowest to highest concentration, rising steeply then levelling off, with a dashed line marking the detected transition",
+        caption: "One sample: the absorbance ratio climbs, then levels off. The dashed line is the transition the tool found, with high confidence.",
+      },
+    ],
     body: [
       "The tool detects where vesicles transition in plate-reader spectra using an R² drop breakpoint, and reports a confidence level for each one.",
       "Plate maps are written in YAML, and every file gets its own Markdown and JSON report.",

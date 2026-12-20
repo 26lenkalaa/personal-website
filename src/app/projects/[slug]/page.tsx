@@ -13,7 +13,9 @@ export function generateStaticParams() {
   return projects.map((p) => ({ slug: p.slug }));
 }
 
-export async function generateMetadata({ params }: PageProps<"/projects/[slug]">): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: PageProps<"/projects/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const p = projects.find((p) => p.slug === slug);
   if (!p) return { title: "Project" };
@@ -31,7 +33,12 @@ export async function generateMetadata({ params }: PageProps<"/projects/[slug]">
     title,
     description: p.summary,
     openGraph: { title: full, description: p.summary, images: [image] },
-    twitter: { card: "summary_large_image", title: full, description: p.summary, images: [image] },
+    twitter: {
+      card: "summary_large_image",
+      title: full,
+      description: p.summary,
+      images: [image],
+    },
   };
 }
 
@@ -44,7 +51,11 @@ export default function ProjectPage({ params }: PageProps<"/projects/[slug]">) {
   );
 }
 
-async function Project({ params }: { params: PageProps<"/projects/[slug]">["params"] }) {
+async function Project({
+  params,
+}: {
+  params: PageProps<"/projects/[slug]">["params"];
+}) {
   const { slug } = await params;
   const i = projects.findIndex((p) => p.slug === slug);
   if (i < 0) notFound();
@@ -59,15 +70,34 @@ async function Project({ params }: { params: PageProps<"/projects/[slug]">["para
       eyebrow={project.year ? `Project · ${project.year}` : "Project"}
       title={project.title}
       back={{ href: "/projects", label: "Back to the cabinet" }}
-      prev={n > 1 ? { href: `/projects/${prev.slug}`, label: prev.title } : undefined}
-      next={n > 1 ? { href: `/projects/${next.slug}`, label: next.title } : undefined}
+      prev={
+        n > 1
+          ? { href: `/projects/${prev.slug}`, label: prev.title }
+          : undefined
+      }
+      next={
+        n > 1
+          ? { href: `/projects/${next.slug}`, label: next.title }
+          : undefined
+      }
       more={
         <>
           <ProjectDiagram slug={project.slug} />
           {project.images?.map((img) => (
-            <figure key={img.src} className="mt-4 overflow-hidden rounded-2xl border border-navy/10">
-              <Image src={withBase(img.src)} alt={img.alt} width={1280} height={800} className="h-auto w-full" />
-              <figcaption className="bg-white px-3 py-2 text-xs text-navy/60">{img.caption}</figcaption>
+            <figure
+              key={img.src}
+              className="mt-4 overflow-hidden rounded-2xl border border-navy/10"
+            >
+              <Image
+                src={withBase(img.src)}
+                alt={img.alt}
+                width={1280}
+                height={800}
+                className="h-auto w-full"
+              />
+              <figcaption className="bg-white px-3 py-2 text-xs text-navy/60">
+                {img.caption}
+              </figcaption>
             </figure>
           ))}
           <div className="mt-6 space-y-4">
@@ -81,13 +111,18 @@ async function Project({ params }: { params: PageProps<"/projects/[slug]">["para
       <p>{project.summary}</p>
       {hasDiagram(project.slug) && (
         <p className="mt-2 text-sm text-navy/55">
-          {project.images?.length ? "Diagram, screenshots and the full write-up" : "Diagram and the full write-up"} under
-          Read more.
+          {project.images?.length
+            ? `Diagram, ${project.images.length > 1 ? "screenshots" : "an example"} and the full write-up`
+            : "Diagram and the full write-up"}{" "}
+          under Read more.
         </p>
       )}
       <ul className="mt-4 flex flex-wrap gap-1.5">
         {project.tags.map((t) => (
-          <li key={t} className="rounded-full bg-navy/5 px-2.5 py-1 text-xs font-medium text-navy/70">
+          <li
+            key={t}
+            className="rounded-full bg-navy/5 px-2.5 py-1 text-xs font-medium text-navy/70"
+          >
             {t}
           </li>
         ))}
