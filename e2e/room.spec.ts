@@ -1,0 +1,79 @@
+import { expect, test } from "@playwright/test";
+import { projects } from "../src/content/projects";
+import { clickObject, trackErrors, waitForRoom } from "./helpers";
+
+test.describe("the 3D room", () => {
+  test("loads without errors", async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto("");
+    await expect(page).toHaveTitle("Abhi's Clubhouse");
+    await waitForRoom(page);
+    await expect(page.locator("canvas")).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  // Each trophy opens its own project. The label text is the project's title.
+  for (const p of projects) {
+    test(`clicking the ${p.title} trophy opens its project`, async ({ page }) => {
+      await page.goto("");
+      await waitForRoom(page);
+      await clickObject(page, p.title);
+      await expect(page).toHaveURL(new RegExp(`/projects/${p.slug}/?$`));
+      await expect(page.getByRole("heading", { level: 1, name: p.title })).toBeVisible();
+    });
+  }
+
+  const objects = [
+    { label: "my locker", path: "about", heading: /about/i },
+    { label: "tactics board", path: "resume", heading: /resume/i },
+    { label: "the bookshelf", path: "blog", heading: /blog/i },
+    { label: "the tunnel", path: "contact", heading: /contact|talk/i },
+    { label: "the trophy cabinet", path: "projects", heading: /projects|trophy/i },
+  ];
+  for (const o of objects) {
+    test(`clicking ${o.label} opens ${o.path}`, async ({ page }) => {
+      await page.goto("");
+      await waitForRoom(page);
+      await clickObject(page, o.label);
+      await expect(page).toHaveURL(new RegExp(`/${o.path}/?$`));
+    });
+  }
+
+  test("Escape and the back button return to the room", async ({ page }) => {
+    await page.goto("about/");
+    await waitForRoom(page);
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/\/personal-website\/?$/);
+
+    await page.goto("resume/");
+    await waitForRoom(page);
+    await page.getByRole("link", { name: "Back to the room" }).first().click();
+    await expect(page).toHaveURL(/\/personal-website\/?$/);
+  });
+});
+
+test.describe("the team sheet", () => {
+  test("links to every section, shows only in the room, and tucks away", async ({ page }) => {
+    await page.goto("");
+    await waitForRoom(page);
+
+    // Each row reads as its shirt number or position, then the name: "GK about".
+    for (const [pos, label] of [["GK", "about"], ["DEF", "resume"], ["MID", "blog"], ["FWD", "contact"]]) {
+      await page.getByRole("link", { name: `${pos} ${label}`, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/${label}/?$`));
+      // the sheet only shows in the main room
+      await page.keyboard.press("Escape");
+      await expect(page).toHaveURL(/\/personal-website\/?$/);
+    }
+
+    const clip = page.getByRole("button", { name: /team sheet/ });
+    await clip.click();
+    await expect(page.getByRole("button", { name: "Pull out the team sheet" })).toBeVisible();
+    await page.getByRole("button", { name: "Pull out the team sheet" }).click();
+    await expect(page.getByRole("button", { name: "Tuck the team sheet away" })).toBeVisible();
+
+    await page.getByRole("link", { name: `9 ${projects[0].short ?? projects[0].title}`, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/projects/${projects[0].slug}/?$`));
+    await expect(page.getByRole("button", { name: /team sheet/ })).toHaveCount(0);
+  });
+});

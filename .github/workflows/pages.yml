@@ -31,6 +31,15 @@ jobs:
           PAGES_BASE_PATH: /personal-website
       - run: npm run lint
       - run: npm run test:smoke
+      # Browser tests: click through the real 3D room and pages in the built site.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out

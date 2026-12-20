@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { Vector3, type Group } from "three";
 import { usePath } from "@/lib/usePath";
+import { useRoomReady } from "@/lib/roomReady";
 
 const target = new Vector3();
 
@@ -34,6 +35,7 @@ export function Hotspot({
   const pathname = usePath();
   const ref = useRef<Group>(null);
   const [hovered, setHovered] = useState(false);
+  const roomReady = useRoomReady();
   const active = pathname === href || pathname.startsWith(href + "/");
   const live = enabled && hovered && !active;
   useCursor(live);
@@ -74,24 +76,43 @@ export function Hotspot({
       >
         {children}
       </group>
-      {/* Always mounted and faded with CSS: mounting and unmounting these on
-          hover makes React warn about racing root unmounts. */}
-      <Html position={labelPosition} center zIndexRange={[15, 10]} style={{ pointerEvents: "none" }}>
-        {/* A handwritten note with a hand-drawn arrow down to the object. */}
-        <div
-          aria-hidden
-          className={`flex flex-col items-center whitespace-nowrap text-lily transition duration-300 [text-shadow:0_2px_10px_rgba(7,11,26,0.95)] ${
-            live ? "translate-y-0 opacity-100" : "-translate-y-1 opacity-0"
-          }`}
+      {/* Mounted once the room is ready, then kept and faded with CSS. Labels
+          created during start-up could be wiped by a racing root unmount (the
+          locker's never showed), and toggling them on hover races the same way. */}
+      {roomReady && (
+        <Html
+          position={labelPosition}
+          center
+          zIndexRange={[15, 10]}
+          style={{ pointerEvents: "none" }}
         >
-          <span className="rounded-lg bg-navy-deep/75 px-2.5 py-1 font-marker text-[17px] uppercase leading-none tracking-wide backdrop-blur-sm">{label}</span>
-          {/* points straight down at the object, with a slight hand-drawn wobble */}
-          <svg viewBox="0 0 40 50" className="mt-0.5 h-7 w-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M20 4 C 23 16, 17 28, 20 42" />
-            <path d="M13 35 L20 44 L27 35" />
-          </svg>
-        </div>
-      </Html>
+          {/* A handwritten note with a hand-drawn arrow down to the object. */}
+          <div
+            aria-hidden
+            className={`flex flex-col items-center whitespace-nowrap text-lily transition duration-300 [text-shadow:0_2px_10px_rgba(7,11,26,0.95)] ${
+              live ? "translate-y-0 opacity-100" : "-translate-y-1 opacity-0"
+            }`}
+          >
+            <span className="rounded-lg bg-navy-deep/75 px-2.5 py-1 font-marker text-[17px] uppercase leading-none tracking-wide backdrop-blur-sm">
+              {label}
+            </span>
+            {/* points straight down at the object, with a slight hand-drawn wobble */}
+            <svg
+              viewBox="0 0 40 50"
+              className="mt-0.5 h-7 w-6"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
+              <path d="M20 4 C 23 16, 17 28, 20 42" />
+              <path d="M13 35 L20 44 L27 35" />
+            </svg>
+          </div>
+        </Html>
+      )}
     </group>
   );
 }

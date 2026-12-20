@@ -5,8 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { Quaternion, Vector3, type Group } from "three";
 import { C, useCanvasTexture } from "./helpers";
-import { ROOM, TUNNEL } from "./Room";
-import { Sign } from "./Sign";
+import { ROOM } from "./Room";
 
 /** The 12 pentagon centers of a classic ball sit on the vertices of an icosahedron. */
 export function usePentagons(radius: number) {
@@ -141,7 +140,6 @@ export function Props() {
       <group position={[-HALF + 0.03, 2.8, -2.2]} rotation-y={Math.PI / 2}>
         <Clock position={[0, 0, 0]} />
       </group>
-      <Sign text="CONTACT" width={1.1} height={0.22} position={[TUNNEL.x, 2.8, ROOM.BACK + 0.03]} />
     </>
   );
 }
