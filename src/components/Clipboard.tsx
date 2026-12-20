@@ -84,7 +84,7 @@ export function Clipboard() {
       initial={{ opacity: 0, y: 60, rotate: -9 }}
       animate={{ opacity: 1, y: tucked ? "calc(100% - 70px)" : 0, rotate: tucked ? -2 : -4 }}
       exit={{ opacity: 0, y: 60, rotate: -9 }}
-      transition={{ type: "spring", stiffness: 140, damping: 16, delay: tucked ? 0 : 0.15 }}
+      transition={{ type: "spring", stiffness: 140, damping: 16, delay: tucked ? 0 : 0.3 }}
       className="pointer-events-auto fixed bottom-[-34px] left-[2vw] z-10 hidden w-[250px] md:block"
     >
       {/* The board itself is the control: click it (anywhere but a link) to tuck

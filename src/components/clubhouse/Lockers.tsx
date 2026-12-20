@@ -197,7 +197,7 @@ export function Lockers() {
     <Hotspot
       href="/about"
       label="my locker"
-      tag="About"
+     
       position={[LOCKERS_X, 0, ROOM.BACK + LD / 2 + 0.06]}
       labelPosition={[lockerX(MINE), LH + 0.35, 0.4]}
     >

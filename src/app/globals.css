@@ -42,20 +42,17 @@ body {
   font-stretch: 112%;
 }
 
-/* Loading ball: drops onto the floor, squashes a little, bounces back up. */
+/* Loading ball: falls with gravity (ease-in), bounces back up (ease-out).
+   Only transforms, so the browser runs it smoothly even while the page is busy. */
 @keyframes bounce-ball {
   0%,
   100% {
-    transform: translate(-50%, 0);
-  }
-  45% {
-    transform: translate(-50%, 54px) scale(1);
+    transform: translate3d(-50%, 0, 0);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.8, 0.4);
   }
   50% {
-    transform: translate(-50%, 58px) scale(1.08, 0.9);
-  }
-  55% {
-    transform: translate(-50%, 54px) scale(1);
+    transform: translate3d(-50%, 56px, 0);
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.55, 1);
   }
 }
 @keyframes spin-ball {
@@ -66,12 +63,14 @@ body {
 @keyframes ball-shadow {
   0%,
   100% {
-    transform: translateX(-50%) scale(0.5);
-    opacity: 0.2;
+    transform: translate3d(-50%, 0, 0) scale(0.45);
+    opacity: 0.18;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.8, 0.4);
   }
   50% {
-    transform: translateX(-50%) scale(1);
-    opacity: 0.55;
+    transform: translate3d(-50%, 0, 0) scale(1);
+    opacity: 0.5;
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.55, 1);
   }
 }
 

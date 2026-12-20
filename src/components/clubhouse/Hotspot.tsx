@@ -12,8 +12,6 @@ const target = new Vector3();
 type Props = {
   href: string;
   label: string;
-  /** Short name of what it opens, shown next to the label on hover. */
-  tag?: string;
   labelPosition: [number, number, number];
   position?: [number, number, number];
   rotation?: [number, number, number];
@@ -26,7 +24,6 @@ type Props = {
 export function Hotspot({
   href,
   label,
-  tag,
   labelPosition,
   position,
   rotation,
@@ -86,9 +83,8 @@ export function Hotspot({
             live ? "translate-y-0 opacity-100" : "-translate-y-1 opacity-0"
           }`}
         >
-          <span className="rounded-xl bg-navy-deep/75 px-3 py-1.5 font-marker text-[22px] uppercase leading-none tracking-wide backdrop-blur-sm">{label}</span>
-          {tag && <span className="mt-1.5 rounded-full bg-navy-deep/60 px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.25em] text-lily">{tag}</span>}
-          <svg viewBox="0 0 60 50" className="mt-1 h-9 w-11" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <span className="rounded-lg bg-navy-deep/75 px-2.5 py-1 font-marker text-[17px] uppercase leading-none tracking-wide backdrop-blur-sm">{label}</span>
+          <svg viewBox="0 0 60 50" className="mt-0.5 h-7 w-9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M8 6 C 30 4, 44 16, 42 40" />
             <path d="M34 33 L42 42 L49 32" />
           </svg>

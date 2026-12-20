@@ -1,5 +1,6 @@
 "use client";
 
+import { useRoomReady } from "@/lib/roomReady";
 import { usePath } from "@/lib/usePath";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
@@ -18,6 +19,7 @@ import { Arrow } from "@/components/Arrow";
 export function HUD() {
   const pathname = usePath();
   const router = useRouter();
+  const roomReady = useRoomReady();
   // "Abhi's Clubhouse" -> ABHI'S large and CLUBHOUSE small, both in varsity lettering
   const words = site.brand.split(" ");
   const brandLead = words.slice(0, -1).join(" ");
@@ -155,7 +157,8 @@ export function HUD() {
           )}
         </AnimatePresence>
       </div>
-      <AnimatePresence>{!focused && <Clipboard key="clipboard" />}</AnimatePresence>
+      {/* the team sheet waits until the room is on screen */}
+      <AnimatePresence>{!focused && roomReady && <Clipboard key="clipboard" />}</AnimatePresence>
     </>
   );
 }
