@@ -5,6 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import { MathUtils, Vector3, type PerspectiveCamera } from "three";
 import { homeView, stationFor } from "@/content/stations";
+import { prefersReducedMotion } from "./helpers";
 
 const pos = new Vector3();
 const look = new Vector3();
@@ -59,16 +60,18 @@ export function CameraRig() {
       look.set(...homeView.look);
       const visibleHalf = (z - FIT_DEPTH) * tanHalf * aspect;
       const pan = Math.max(0, FIT_HALF_WIDTH - visibleHalf);
-      look.x += Math.sin(state.clock.elapsedTime * 0.15) * pan;
+      if (!prefersReducedMotion()) look.x += Math.sin(state.clock.elapsedTime * 0.15) * pan;
     }
 
     // A hint of parallax from the mouse, just enough to feel alive.
-    const sway = station ? 0.015 : 0.1;
+    const reduced = prefersReducedMotion();
+    const sway = reduced ? 0 : station ? 0.015 : 0.1;
     pos.x += pointer.x * sway;
     pos.y += pointer.y * sway * 0.3;
 
     // Ease with a little more patience than linear, so moves feel like a dolly.
-    const t = 1 - Math.exp(-Math.min(delta, 0.05) * 1.9);
+    // Reduced motion: cut straight to the spot instead of gliding.
+    const t = reduced ? 1 : 1 - Math.exp(-Math.min(delta, 0.05) * 1.9);
     camera.position.lerp(pos, t);
     currentLook.current.lerp(look, t);
     camera.lookAt(currentLook.current);

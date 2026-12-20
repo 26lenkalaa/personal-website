@@ -1,0 +1,31 @@
+// Post-build smoke test for the static export: every route was generated,
+// each page has its title and core tags, and the icons and preview image exist.
+// Run after `npm run build` (the deploy workflow does this before publishing).
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const out = "out";
+const projects = readFileSync("src/content/projects.ts", "utf8").match(/slug: "([^"]+)"/g).map((s) => s.slice(7, -1));
+
+const pages = ["", "about", "projects", "blog", "resume", "contact", "simple", ...projects.map((p) => `projects/${p}`)];
+const files = ["icon.svg", "icon1.png", "apple-icon.png", "favicon.ico", "opengraph-image.jpg"];
+
+const failures = [];
+for (const page of pages) {
+  const file = join(out, page, "index.html");
+  if (!existsSync(file)) {
+    failures.push(`missing page: /${page}`);
+    continue;
+  }
+  const html = readFileSync(file, "utf8");
+  if (!/<title>[^<]+<\/title>/.test(html)) failures.push(`no <title> on /${page}`);
+  if (!html.includes('property="og:image"')) failures.push(`no og:image on /${page}`);
+  if (!html.includes('rel="icon"')) failures.push(`no icon link on /${page}`);
+}
+for (const f of files) if (!existsSync(join(out, f))) failures.push(`missing file: ${f}`);
+
+if (failures.length) {
+  console.error(`Smoke test failed:\n- ${failures.join("\n- ")}`);
+  process.exit(1);
+}
+console.log(`Smoke test passed: ${pages.length} pages, ${files.length} files.`);

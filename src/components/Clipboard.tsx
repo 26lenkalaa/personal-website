@@ -91,24 +91,14 @@ export function Clipboard() {
       transition={{ type: "spring", stiffness: 140, damping: 16, delay: tucked ? 0 : 0.3 }}
       className="pointer-events-auto fixed bottom-[-12px] left-[2vw] z-10 hidden w-[250px] md:block"
     >
-      {/* The board itself is the control: click it (anywhere but a link) to tuck
-          it away, click what's peeking out to pull it back up. */}
+      {/* Click the board (anywhere but a link) to tuck it away or pull it back
+          out; the metal clip is the keyboard and screen-reader control. */}
       <div
         onClick={(e) => {
-          if ((e.target as HTMLElement).closest("a")) return;
+          if ((e.target as HTMLElement).closest("a, button")) return;
           toggle();
         }}
-        role="button"
-        tabIndex={0}
-        aria-expanded={!tucked}
-        aria-label={tucked ? "Pull out the team sheet" : "Tuck the team sheet away"}
-        onKeyDown={(e) => {
-          if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
-            e.preventDefault();
-            toggle();
-          }
-        }}
-        className={`cursor-pointer origin-bottom outline-none transition-transform duration-500 [transition-timing-function:cubic-bezier(.34,1.56,.64,1)] focus-visible:ring-2 focus-visible:ring-lily/60 ${
+        className={`cursor-pointer origin-bottom transition-transform duration-500 [transition-timing-function:cubic-bezier(.34,1.56,.64,1)] ${
           tucked ? "hover:-translate-y-4" : "hover:-translate-y-2 hover:rotate-2"
         }`}
       >
@@ -120,15 +110,22 @@ export function Clipboard() {
               "repeating-linear-gradient(100deg, rgba(255,255,255,0.03) 0 3px, rgba(0,0,0,0.04) 3px 7px), linear-gradient(140deg, #9a6a43, #6f4628)",
           }}
         >
-          {/* metal clip */}
-          <div className="absolute -top-3 left-1/2 h-9 w-28 -translate-x-1/2 rounded-lg bg-[linear-gradient(180deg,#eef1f5,#a9b0ba)] shadow-[0_3px_6px_rgba(0,0,0,0.35)]">
-            <div className="absolute inset-x-4 top-2 h-2 rounded-full bg-[#7d8590]/60" />
-            <div className="absolute bottom-1.5 left-3 h-2.5 w-2.5 rounded-full bg-[#8d949e]" />
-            <div className="absolute bottom-1.5 right-3 h-2.5 w-2.5 rounded-full bg-[#8d949e]" />
-          </div>
+          {/* metal clip: the toggle */}
+          <button
+            type="button"
+            onClick={toggle}
+            aria-expanded={!tucked}
+            aria-label={tucked ? "Pull out the team sheet" : "Tuck the team sheet away"}
+            className="absolute -top-3 left-1/2 h-9 w-28 -translate-x-1/2 rounded-lg bg-[linear-gradient(180deg,#eef1f5,#a9b0ba)] shadow-[0_3px_6px_rgba(0,0,0,0.35)] outline-none transition hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-lily"
+          >
+            <span className="absolute inset-x-4 top-2 h-2 rounded-full bg-[#7d8590]/60" />
+            <span className="absolute bottom-1.5 left-3 h-2.5 w-2.5 rounded-full bg-[#8d949e]" />
+            <span className="absolute bottom-1.5 right-3 h-2.5 w-2.5 rounded-full bg-[#8d949e]" />
+          </button>
 
-          {/* the sheet */}
+          {/* the sheet (out of the tab order while tucked away) */}
           <div
+            inert={tucked}
             className="relative rounded-[3px] px-3.5 pb-4 pt-3 text-navy shadow-[0_1px_3px_rgba(0,0,0,0.25)]"
             style={{
               background:

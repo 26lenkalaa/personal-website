@@ -79,6 +79,7 @@ export function Hotspot({
       <Html position={labelPosition} center zIndexRange={[15, 10]} style={{ pointerEvents: "none" }}>
         {/* A handwritten note with a hand-drawn arrow down to the object. */}
         <div
+          aria-hidden
           className={`flex flex-col items-center whitespace-nowrap text-lily transition duration-300 [text-shadow:0_2px_10px_rgba(7,11,26,0.95)] ${
             live ? "translate-y-0 opacity-100" : "-translate-y-1 opacity-0"
           }`}

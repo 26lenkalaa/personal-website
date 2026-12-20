@@ -115,9 +115,15 @@ export function useIsAt(href: string) {
 export function useEased(on: boolean, speed = 4) {
   const v = useRef(0);
   useFrame((_, dt) => {
-    v.current = MathUtils.damp(v.current, on ? 1 : 0, speed, Math.min(dt, 0.05));
+    // With reduced motion, objects jump straight to where they're going.
+    v.current = prefersReducedMotion() ? (on ? 1 : 0) : MathUtils.damp(v.current, on ? 1 : 0, speed, Math.min(dt, 0.05));
   });
   return v;
+}
+
+/** The visitor's "reduce motion" setting. */
+export function prefersReducedMotion() {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 /** Smoothstep for nicer-looking eased motion. */
