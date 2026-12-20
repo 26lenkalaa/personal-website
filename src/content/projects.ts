@@ -2,6 +2,8 @@
 export type Project = {
   slug: string;
   title: string;
+  /** Shorter name for tight spots like the team sheet. */
+  short?: string;
   year?: string;
   summary: string;
   tags: string[];
@@ -43,6 +45,7 @@ export const projects: Project[] = [
   {
     slug: "cvc-spectrum-analysis",
     title: "CVC Spectrum Analysis",
+    short: "CVC Spectrum",
     summary:
       "A command-line tool that finds vesicle transition points in plate-reader spectra, built from my lab research.",
     tags: ["Python", "pandas", "SciPy", "scikit-learn"],

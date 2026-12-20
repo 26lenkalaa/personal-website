@@ -14,7 +14,7 @@ const up = new Vector3(0, 1, 0);
 
 // The overview must show the room's full width at roughly the depth where the
 // side objects stand.
-const FIT_HALF_WIDTH = 4.5;
+const FIT_HALF_WIDTH = 5.0;
 const FIT_DEPTH = -2.4;
 const MAX_Z = 8.5; // stay inside the room (its front edge is at z = 9)
 // FocusCard: 380px wide + 32px margin, on screens 768px and up.

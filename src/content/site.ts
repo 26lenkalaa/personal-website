@@ -1,6 +1,8 @@
 // Your details. Everything here shows up across the site, so edit freely.
 export const site = {
   name: "Abhinav Lenkala",
+  // What the site is called (browser tab, logotype).
+  brand: "Abhi's Clubhouse",
   firstName: "Abhinav",
   initials: "AL",
   number: 19,

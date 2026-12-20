@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { Clipboard } from "@/components/Clipboard";
 import { site } from "@/content/site";
 import { stationIndex, stations } from "@/content/stations";
 import { Arrow } from "@/components/Arrow";
@@ -17,6 +18,10 @@ import { Arrow } from "@/components/Arrow";
 export function HUD() {
   const pathname = usePath();
   const router = useRouter();
+  // "Abhi's Clubhouse" -> "Abhi's" in the serif, "clubhouse" handwritten under it
+  const words = site.brand.split(" ");
+  const brandLead = words.slice(0, -1).join(" ");
+  const brandTail = words[words.length - 1].toLowerCase();
   const index = stationIndex(pathname);
   const focused = index >= 0;
   const n = stations.length;
@@ -70,34 +75,49 @@ export function HUD() {
             exit={{ opacity: 0, y: -8 }}
             className="fixed left-4 right-4 top-4 z-30 md:left-6 md:right-auto md:top-6"
           >
-            {/* Overview: who I am and the shortcuts a recruiter wants, set as plain
-                lettering over the room rather than in a box. */}
-            <div className="[text-shadow:0_1px_12px_rgba(7,11,26,0.85)]">
-              <div className="flex items-center gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-lily font-display text-sm font-extrabold text-navy [text-shadow:none]">
-                  {site.initials}
+            {/* Overview: a logotype in the corner, like a sign over the door, then
+                who I am and the shortcuts a recruiter wants. */}
+            <div className="[text-shadow:0_2px_14px_rgba(7,11,26,0.9)]">
+              <Link href="/" className="block w-fit" aria-label={site.brand}>
+                <span className="block font-serif text-[46px] leading-[0.9] tracking-tight">{brandLead}</span>
+                <span className="relative ml-12 block w-fit font-hand text-[30px] leading-none text-gold">
+                  {brandTail}
+                  <svg
+                    aria-hidden
+                    viewBox="0 0 200 14"
+                    preserveAspectRatio="none"
+                    className="absolute -bottom-2 left-[-6%] h-2.5 w-[112%]"
+                  >
+                    <path
+                      d="M2 9 C 40 4, 80 3, 120 6 S 180 10, 198 5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                    />
+                  </svg>
                 </span>
-                <div className="min-w-0">
-                  <h1 className="font-display text-lg font-extrabold leading-tight tracking-tight">{site.name}</h1>
-                  <p className="text-sm text-lily/75">
-                    {site.studying} at Northeastern · {site.location}
-                  </p>
-                </div>
-              </div>
-              <nav className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 pl-[52px] text-sm font-medium">
-                <Link href="/projects" className="group inline-flex items-center gap-1.5 text-lily">
-                  <span className="underline decoration-lily/30 underline-offset-4 transition group-hover:decoration-lily">
-                    Featured projects
-                  </span>
-                  <Arrow className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+              </Link>
+              <p className="mt-4 text-[13px] text-lily/70">
+                {site.name} · {site.studying} at Northeastern
+              </p>
+              <nav className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium md:hidden">
+                <Link href="/projects" className="text-lily underline decoration-lily/30 underline-offset-4">
+                  Projects
                 </Link>
-                <Link href="/resume" className="text-lily/80 underline decoration-lily/20 underline-offset-4 transition hover:text-lily hover:decoration-lily">
+                <Link href="/resume" className="text-lily/80 underline decoration-lily/20 underline-offset-4">
                   Resume
                 </Link>
-                <Link href="/simple" className="text-lily/80 underline decoration-lily/20 underline-offset-4 transition hover:text-lily hover:decoration-lily">
+                <Link href="/simple" className="text-lily/80 underline decoration-lily/20 underline-offset-4">
                   Simple view
                 </Link>
               </nav>
+              <Link
+                href="/simple"
+                className="mt-1.5 hidden text-[13px] text-lily/60 underline decoration-lily/20 underline-offset-4 transition hover:text-lily md:inline-block"
+              >
+                Prefer a plain page? Simple view
+              </Link>
             </div>
           </motion.div>
         )}
@@ -129,7 +149,7 @@ export function HUD() {
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0, transition: { delay: 0.4 } }}
               exit={{ opacity: 0, y: 12 }}
-              className="flex flex-col items-center gap-3"
+              className="flex flex-col items-center gap-3 md:hidden"
             >
               <p className="text-xs text-lily/60">Click anything in the room</p>
               <nav className="pointer-events-auto flex flex-wrap justify-center gap-1 rounded-full bg-navy-deep/80 p-1.5 text-sm backdrop-blur">
@@ -147,6 +167,7 @@ export function HUD() {
           )}
         </AnimatePresence>
       </div>
+      <AnimatePresence>{!focused && <Clipboard key="clipboard" />}</AnimatePresence>
     </>
   );
 }

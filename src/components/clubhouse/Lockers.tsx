@@ -17,7 +17,7 @@ const LH = 2.2;
 const LD = 0.5;
 const GAP = 0.02;
 const MINE = 2;
-const NUMBERS = [1, 7, site.number, 17, 23];
+const NUMBERS = [1, 7, site.number, 4, 8];
 export const LOCKERS_X = 0;
 export const lockerX = (i: number) => (i - (N - 1) / 2) * (LW + GAP);
 
@@ -196,7 +196,7 @@ export function Lockers() {
   return (
     <Hotspot
       href="/about"
-      label="My locker"
+      label="my locker"
       tag="About"
       position={[LOCKERS_X, 0, ROOM.BACK + LD / 2 + 0.06]}
       labelPosition={[lockerX(MINE), LH + 0.35, 0.4]}

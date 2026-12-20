@@ -80,13 +80,18 @@ export function Hotspot({
       {/* Always mounted and faded with CSS: mounting and unmounting these on
           hover makes React warn about racing root unmounts. */}
       <Html position={labelPosition} center zIndexRange={[15, 10]} style={{ pointerEvents: "none" }}>
+        {/* A handwritten note with a hand-drawn arrow down to the object. */}
         <div
-          className={`flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-sm font-semibold shadow-lg transition duration-200 ${
-            live ? "scale-100 bg-lily text-navy opacity-100" : "scale-95 bg-lily text-navy opacity-0"
+          className={`flex flex-col items-center whitespace-nowrap text-lily transition duration-300 [text-shadow:0_2px_10px_rgba(7,11,26,0.95)] ${
+            live ? "translate-y-0 opacity-100" : "-translate-y-1 opacity-0"
           }`}
         >
-          {live ? label : (tag ?? label)}
-          {live && tag && <span className="font-medium text-navy/50">· {tag}</span>}
+          <span className="font-hand text-[30px] leading-none">{label}</span>
+          {tag && <span className="mt-1 text-[11px] font-semibold uppercase tracking-[0.25em] text-lily/75">{tag}</span>}
+          <svg viewBox="0 0 60 50" className="mt-1 h-9 w-11" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M8 6 C 30 4, 44 16, 42 40" />
+            <path d="M34 33 L42 42 L49 32" />
+          </svg>
         </div>
       </Html>
     </group>

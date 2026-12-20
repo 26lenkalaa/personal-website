@@ -58,7 +58,7 @@ function Spot({
 }
 
 const LOCKER_TARGET: [number, number, number] = [0, 1.2, -4.6];
-const CABINET_TARGET: [number, number, number] = [3.35, 1.2, -4.6];
+const CABINET_TARGET: [number, number, number] = [3.75, 1.2, -4.6];
 const FLOOR_TARGET: [number, number, number] = [0, 0, 0.5];
 
 /**
@@ -110,7 +110,7 @@ function Lights() {
       <Spot position={[0, 3.3, 1.2]} target={FLOOR_TARGET} angle={1.1} intensity={26} color="#f4f6ff" castShadow />
       {/* warm pools on the lockers and the cabinet */}
       <Spot position={[0, 3.3, -1.2]} target={LOCKER_TARGET} angle={0.75} intensity={18} color="#ffe2b8" />
-      <Spot position={[3.35, 3.3, -1.8]} target={CABINET_TARGET} angle={0.5} intensity={11} color="#ffd9a0" />
+      <Spot position={[3.75, 3.3, -1.8]} target={CABINET_TARGET} angle={0.5} intensity={11} color="#ffd9a0" />
       {/* cool fill along the side walls */}
     </>
   );

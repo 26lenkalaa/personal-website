@@ -4,7 +4,7 @@ type Vec3 = [number, number, number];
 export type View = { position: Vec3; look: Vec3 };
 
 /** The overview. The camera backs up as far as it needs to fit the room's width. */
-export const homeView: View = { position: [0, 2.75, 6.2], look: [0, 0.95, -2.8] };
+export const homeView: View = { position: [0, 2.75, 6.6], look: [0, 0.95, -2.8] };
 
 // Ordered left to right, so the arrow keys move around the room in order.
 export const stations = [
@@ -12,13 +12,13 @@ export const stations = [
     href: "/blog",
     label: "Bookshelf",
     section: "Blog",
-    view: { position: [-0.62, 1.55, -1.55], look: [-3.95, 1.2, -2.4] },
+    view: { position: [-1.15, 1.55, -1.36], look: [-4.45, 1.2, -2.2] },
   },
   {
     href: "/contact",
     label: "Tunnel",
     section: "Contact",
-    view: { position: [-3.4, 1.45, -4.1], look: [-3.4, 1.3, -10] },
+    view: { position: [-3.75, 1.45, -4.1], look: [-3.75, 1.3, -10] },
     // The tunnel is too narrow to slide the camera sideways for the card.
     centered: true,
   },
@@ -32,13 +32,13 @@ export const stations = [
     href: "/projects",
     label: "Trophy cabinet",
     section: "Projects",
-    view: { position: [3.35, 1.5, -1.5], look: [3.35, 1.15, -5] },
+    view: { position: [3.75, 1.5, -1.5], look: [3.75, 1.15, -5] },
   },
   {
     href: "/resume",
     label: "Tactics board",
     section: "Resume",
-    view: { position: [0.62, 1.55, -1.55], look: [3.95, 1.3, -2.4] },
+    view: { position: [1.15, 1.55, -1.36], look: [4.45, 1.3, -2.2] },
   },
 ] satisfies { href: string; label: string; section: string; view: View; centered?: boolean }[];
 

@@ -89,7 +89,7 @@ export function Tunnel() {
   const { width: w, height: h } = TUNNEL;
   const ribs = Array.from({ length: 6 }, (_, i) => -0.5 - i * 0.8);
   return (
-    <Hotspot href="/contact" label="Tunnel" tag="Contact" position={[TUNNEL.x, 0, ROOM.BACK]} labelPosition={[0, h + 0.7, 0.4]}>
+    <Hotspot href="/contact" label="the tunnel" tag="Contact" position={[TUNNEL.x, 0, ROOM.BACK]} labelPosition={[0, h + 0.7, 0.4]}>
       {/* Portal frame */}
       {[-1, 1].map((s) => (
         <mesh key={s} position={[(s * (w + 0.16)) / 2, h / 2, 0.04]} castShadow>

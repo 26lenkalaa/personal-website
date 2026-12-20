@@ -138,7 +138,7 @@ export function Props() {
       <Bottles position={[1.55, 0.51, BACK + 0.88]} />
       <Towels position={[-1.75, 0.51, BACK + 0.88]} />
       {/* the TV took the spot above the cabinet, so the clock sits over the bookshelf */}
-      <group position={[-HALF + 0.03, 2.8, -2.4]} rotation-y={Math.PI / 2}>
+      <group position={[-HALF + 0.03, 2.8, -2.2]} rotation-y={Math.PI / 2}>
         <Clock position={[0, 0, 0]} />
       </group>
       <Sign text="CONTACT" width={1.1} height={0.22} position={[TUNNEL.x, 2.8, ROOM.BACK + 0.03]} />

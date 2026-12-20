@@ -20,6 +20,9 @@
   --color-gold: var(--gold);
   --font-display: var(--font-archivo);
   --font-sans: var(--font-inter);
+  --font-serif: var(--nf-serif);
+  --font-hand: var(--nf-hand);
+  --font-marker: var(--nf-marker);
 }
 
 html,
