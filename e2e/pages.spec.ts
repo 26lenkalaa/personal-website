@@ -18,8 +18,9 @@ test.describe("project pages", () => {
         page.locator("svg[role=img], figure svg").first(),
       ).toBeVisible();
       for (const img of project.images ?? []) {
-        const el = page.getByAltText(img.alt);
+        const el = page.getByAltText(img.alt).filter({ visible: true }).first();
         await expect(el).toBeVisible();
+      await el.scrollIntoViewIfNeeded(); // images load lazily, when scrolled to
         // loaded, not a broken link
         await expect
           .poll(() =>
@@ -31,6 +32,17 @@ test.describe("project pages", () => {
       }
     });
   }
+
+  test("clicking a diagram enlarges it, and Escape closes it", async ({ page }) => {
+    await page.goto("projects/cvc-spectrum-analysis/");
+    await waitForRoom(page);
+    await page.getByRole("button", { name: /read more/i }).click();
+    await page.getByRole("button", { name: /^Enlarge:/ }).first().click();
+    await expect(page.locator("dialog[open]")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/projects\/cvc-spectrum-analysis\/?$/);
+  });
 
   test("arrow keys step between projects", async ({ page }) => {
     await page.goto(`projects/${projects[0].slug}/`);

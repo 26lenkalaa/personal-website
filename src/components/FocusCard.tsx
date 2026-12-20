@@ -41,6 +41,8 @@ export function FocusCard({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // An open enlarged view handles its own keys (Escape closes it).
+      if (document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
         e.stopImmediatePropagation();
         if (expanded) setExpanded(false);

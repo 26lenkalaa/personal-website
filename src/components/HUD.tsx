@@ -34,6 +34,7 @@ export function HUD() {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && e.target.closest("input, textarea")) return;
       if (pathname.startsWith("/simple")) return;
+      if (document.querySelector("dialog[open]")) return; // an enlarged view is open
       if (e.key === "ArrowLeft") router.push(focused ? prev.href : stations[0].href);
       if (e.key === "ArrowRight") router.push(focused ? next.href : stations[0].href);
       if (e.key === "Escape" && focused) router.push("/");
