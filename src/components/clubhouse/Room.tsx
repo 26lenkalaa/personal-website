@@ -109,9 +109,14 @@ function Motto() {
     ctx.fillStyle = C.navy;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = display(110);
-    ctx.letterSpacing = "18px";
-    ctx.fillText("AUDERE  EST  FACERE", w / 2, h / 2);
+    ctx.font = display(96);
+    ctx.letterSpacing = "14px";
+    // Pascal. Squeezed to fit if the line is wider than the wall space.
+    const line = "MAN IS BUT A THINKING REED";
+    const width = ctx.measureText(line).width;
+    ctx.translate(w / 2, h / 2);
+    if (width > w * 0.96) ctx.scale((w * 0.96) / width, 1);
+    ctx.fillText(line, 0, 0);
   });
   return (
     <mesh position={[-0.75, 3.0, ROOM.BACK + 0.012]}>
