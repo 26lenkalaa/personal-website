@@ -1,10 +1,12 @@
 "use client";
 
-import { AdditiveBlending } from "three";
-import { C, rng, useCanvasTexture, useGlowTexture } from "./helpers";
+import { Suspense } from "react";
+import { AdditiveBlending, Color, MeshBasicMaterial, MeshStandardMaterial, type Texture } from "three";
+import { rng, useCanvasTexture, useGlowTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
 import { ROOM, TUNNEL } from "./Room";
+import { preloadModel, useModel } from "./useModel";
 
 const LEN = 5;
 
@@ -95,52 +97,35 @@ function LightSpill() {
 }
 
 /**
- * Padded navy wall panels, with the shading a narrow corridor gets baked in:
- * darker towards the floor and the ceiling, where little light reaches.
+ * The portal, corridor and fittings, modelled in Blender: the navy portal with
+ * its steel trim and gold pinstripe, padded walls, ribs, a ribbed rubber floor,
+ * ceiling lights and floor guide lights. The lights glow unlit, and the floor
+ * keeps its painted light (brightening towards the pitch), as before: real
+ * lights in here were computed for every surface in the room.
  */
-function usePaddedWall() {
-  return useCanvasTexture(
-    512,
-    256,
-    (ctx, w, h) => {
-      ctx.fillStyle = C.navy;
-      ctx.fillRect(0, 0, w, h);
-      // two rows of padded panels per wall, each softly domed
-      const cols = 4;
-      const rows = 2;
-      for (let c = 0; c < cols; c++) {
-        for (let rr = 0; rr < rows; rr++) {
-          const x = (c * w) / cols;
-          const y = (rr * h) / rows;
-          const g = ctx.createRadialGradient(x + w / cols / 2, y + h / rows / 2, 4, x + w / cols / 2, y + h / rows / 2, w / cols / 1.4);
-          g.addColorStop(0, "rgba(255,255,255,0.05)");
-          g.addColorStop(1, "rgba(0,0,0,0.12)");
-          ctx.fillStyle = g;
-          ctx.fillRect(x, y, w / cols, h / rows);
-          ctx.fillStyle = "rgba(2,4,14,0.55)";
-          ctx.fillRect(x, y, 2, h / rows);
-          ctx.fillRect(x, y, w / cols, 2);
-        }
-      }
-      const shade = (y0: number, y1: number, a: number) => {
-        const g = ctx.createLinearGradient(0, y0, 0, y1);
-        g.addColorStop(0, `rgba(2,4,14,${a})`);
-        g.addColorStop(1, "rgba(2,4,14,0)");
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, w, h);
-      };
-      shade(h, h * 0.6, 0.55); // towards the floor
-      shade(0, h * 0.25, 0.45); // towards the ceiling
-    },
-    [LEN / 1.6, 1],
-    1,
-  );
+function TunnelModel({ floorLight }: { floorLight: Texture }) {
+  const object = useModel("tunnel.glb", (mesh, mat) => {
+    mesh.receiveShadow = true;
+    if (mat.name === "Lights") {
+      mesh.castShadow = false;
+      return new MeshBasicMaterial({ color: new Color(0.92, 0.94, 1.0), toneMapped: false });
+    }
+    if (mat.name === "FloorLights") {
+      mesh.castShadow = false;
+      return new MeshBasicMaterial({ color: new Color(0.6, 0.66, 0.8), toneMapped: false });
+    }
+    // same UVs as the old floor plane, so the canvas keeps its default flip
+    if (mesh.name === "Floor") return new MeshBasicMaterial({ map: floorLight });
+    // mirror-polished gold reflects the dark room and reads as black; satin reads as gold
+    if (mat.name === "PortalGold") return new MeshStandardMaterial({ color: mat.color, metalness: 1, roughness: 0.34, envMapIntensity: 2 });
+  });
+  return <primitive object={object} />;
 }
+preloadModel("tunnel.glb");
 
 export function Tunnel() {
   const { width: w, height: h } = TUNNEL;
   const ribs = Array.from({ length: 6 }, (_, i) => -0.5 - i * 0.8);
-  const padded = usePaddedWall();
   // the corridor floor, brightening towards the floodlit pitch at the far end
   const floorLight = useCanvasTexture(
     64,
@@ -169,69 +154,17 @@ export function Tunnel() {
     <Hotspot href="/contact" label="the tunnel" position={[TUNNEL.x, 0, ROOM.BACK]} labelPosition={[0, h + 0.7, 0.4]}>
       {/* Inside the hotspot, like the other signs, so clicking it opens Contact too. */}
       <Sign text="CONTACT" width={1.1} height={0.22} position={[0, 2.8, 0.03]} />
-      {/* Portal frame */}
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[(s * (w + 0.16)) / 2, h / 2, 0.04]} castShadow>
-          <boxGeometry args={[0.16, h, 0.1]} />
-          <meshStandardMaterial color={C.navy} roughness={0.5} />
-        </mesh>
-      ))}
-      <mesh position={[0, h + 0.08, 0.04]}>
-        <boxGeometry args={[w + 0.32, 0.16, 0.1]} />
-        <meshStandardMaterial color={C.navy} roughness={0.5} />
-      </mesh>
-      {/* brushed steel trim around the opening (it used to be a glowing outline) */}
-      {[-1, 1].map((s) => (
-        <mesh key={`e${s}`} position={[(s * w) / 2, h / 2, 0.095]}>
-          <boxGeometry args={[0.025, h, 0.012]} />
-          <meshStandardMaterial color={C.steel} metalness={0.9} roughness={0.35} />
-        </mesh>
-      ))}
-      <mesh position={[0, h, 0.095]}>
-        <boxGeometry args={[w + 0.025, 0.025, 0.012]} />
-        <meshStandardMaterial color={C.steel} metalness={0.9} roughness={0.35} />
-      </mesh>
-
-      {/* Corridor. Its light is painted into the textures (unlit materials):
-          real point lights here were computed for every surface in the room. */}
-      <mesh position={[0, 0.001, -LEN / 2]} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[w, LEN]} />
-        <meshBasicMaterial map={floorLight} />
-      </mesh>
-      <mesh position={[0, h, -LEN / 2]} rotation-x={Math.PI / 2}>
-        <planeGeometry args={[w, LEN]} />
-        <meshBasicMaterial color="#0a0f1e" />
-      </mesh>
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[(s * w) / 2, h / 2, -LEN / 2]} rotation-y={(-s * Math.PI) / 2}>
-          <planeGeometry args={[LEN, h]} />
-          <meshBasicMaterial map={padded} color={[0.62, 0.64, 0.72]} />
-        </mesh>
-      ))}
-      {/* padded ribs and floor lights every 0.8m */}
+      {/* portal, trim, corridor, ribs and lights: modelled in Blender */}
+      <Suspense fallback={null}>
+        <TunnelModel floorLight={floorLight} />
+      </Suspense>
+      {/* the light each ceiling fitting throws on the ceiling around it */}
       {ribs.map((z) => (
         <group key={z} position={[0, 0, z]}>
-          {[-1, 1].map((s) => (
-            <mesh key={s} position={[s * (w / 2 - 0.03), h / 2, 0]}>
-              <boxGeometry args={[0.06, h, 0.12]} />
-              <meshBasicMaterial color="#0a1230" />
-            </mesh>
-          ))}
-          {/* recessed diffuser, and the light it throws on the ceiling around it */}
-          <mesh position={[0, h - 0.004, 0]} rotation-x={Math.PI / 2}>
-            <planeGeometry args={[w - 0.5, 0.06]} />
-            <meshBasicMaterial color={[0.92, 0.94, 1.0]} toneMapped={false} />
-          </mesh>
           {[-1, 1].map((side) => (
-            <mesh key={`g${side}`} position={[0, h - 0.003, side * 0.16]} rotation-x={Math.PI / 2} rotation-z={side > 0 ? Math.PI : 0}>
+            <mesh key={side} position={[0, h - 0.003, side * 0.16]} rotation-x={Math.PI / 2} rotation-z={side > 0 ? Math.PI : 0}>
               <planeGeometry args={[w - 0.3, 0.3]} />
               <meshBasicMaterial map={glow} color="#cdd9ff" transparent opacity={0.12} blending={AdditiveBlending} depthWrite={false} />
-            </mesh>
-          ))}
-          {[-1, 1].map((s) => (
-            <mesh key={`f${s}`} position={[s * (w / 2 - 0.12), 0.006, 0]} rotation-x={-Math.PI / 2}>
-              <planeGeometry args={[0.06, 0.06]} />
-              <meshBasicMaterial color={[0.6, 0.66, 0.8]} toneMapped={false} />
             </mesh>
           ))}
         </group>

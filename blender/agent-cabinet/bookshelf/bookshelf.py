@@ -368,7 +368,8 @@ if os.environ.get("PREVIEW", "1") == "1":
     bpy.context.scene.view_settings.exposure = float(os.environ.get("EXPO", "-1.2"))  # studio lights are hot: read as walnut
     cfg = {
         "three34": dict(elev=12, azim=32, dist_scale=1.65),
-        "side": dict(elev=10, azim=62, dist_scale=0.3, target=Vector((XO, -0.03, 0.3))),
+        "side": dict(elev=14, azim=60, dist_scale=0.27, target=Vector((XO, -0.04, 0.2))),
+        "base": dict(elev=16, azim=38, dist_scale=0.1, target=Vector((XO, YF, 0.05))),
         "sidefull": dict(elev=8, azim=80, dist_scale=1.45),
         "topslot": dict(elev=-6, azim=28, dist_scale=0.2, target=Vector((0.55, YF, 2.17))),
         "front": dict(elev=4, azim=0, dist_scale=1.6),

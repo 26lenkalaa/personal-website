@@ -1,11 +1,22 @@
 "use client";
 
 import { useTexture } from "@react-three/drei";
-import { useLayoutEffect, useMemo, useRef } from "react";
-import { AdditiveBlending, Matrix4, SRGBColorSpace, type InstancedMesh, type Texture } from "three";
+import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
+import {
+  AdditiveBlending,
+  Color,
+  Matrix4,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  SRGBColorSpace,
+  type InstancedMesh,
+  type Mesh,
+  type Texture,
+} from "three";
 import { site } from "@/content/site";
 import { withBase } from "@/lib/withBase";
 import { LIGHTMAPS, lightmapIntensity } from "./lightmaps";
+import { preloadModel, useModel } from "./useModel";
 import {
   C,
   display,
@@ -19,7 +30,6 @@ import {
 export const ROOM = { H: 3.4, BACK: -5, FRONT: 9, HALF: 4.9 };
 // The tunnel opening in the back wall
 export const TUNNEL = { x: -3.75, width: 1.2, height: 2.5 };
-const WAINSCOT = 1.15;
 
 /**
  * Lighting for the floor, walls and ceiling, baked in Blender (scripts in the
@@ -133,32 +143,64 @@ function Motto() {
   );
 }
 
+/**
+ * The wall and ceiling detail modules, modelled in Blender (wall-details.glb):
+ * a slat, felt backing, oak rail, cove light, ceiling slot light and speaker.
+ * Wall modules are 1 m long in the Wall's frame and get stretched along it;
+ * ceiling modules hang just below the ceiling plane. The light strips glow unlit.
+ */
+function useWallDetails(oak?: Texture) {
+  const object = useModel("wall-details.glb", (_, mat) => {
+    if (mat.name === "Glow") return new MeshBasicMaterial({ color: new Color(1.08, 1.06, 1.0), toneMapped: false });
+    if (mat.name === "Diffuser") return new MeshBasicMaterial({ color: new Color(1.05, 1.06, 1.1), toneMapped: false });
+    if (mat.name === "Oak" && oak) return new MeshStandardMaterial({ map: oak, roughness: 0.45 });
+  });
+  return (name: string) => object.getObjectByName(name) as Mesh;
+}
+preloadModel("wall-details.glb");
+
+/** One part of a module as its own mesh (sharing the model's geometry and material), stretched to `length`. */
+function Part({ mesh, length = 1, castShadow = false }: { mesh: Mesh; length?: number; castShadow?: boolean }) {
+  return <mesh geometry={mesh.geometry} material={mesh.material} scale-x={length} castShadow={castShadow} receiveShadow />;
+}
+
 /** Navy acoustic slats over a dark felt backing. */
-function Slats({ length }: { length: number }) {
+function Slats({ length, part }: { length: number; part: (name: string) => Mesh }) {
   const ref = useRef<InstancedMesh>(null);
   const pitch = 0.075;
   const count = Math.max(1, Math.floor(length / pitch));
+  const slat = part("Slat");
   useLayoutEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;
     const m = new Matrix4();
     const step = length / count;
+    // the slat is modelled in place (floor to rail, off the felt): only spread it along the wall
     for (let i = 0; i < count; i++) {
-      m.makeTranslation(-length / 2 + (i + 0.5) * step, WAINSCOT / 2, 0.035);
+      m.makeTranslation(-length / 2 + (i + 0.5) * step, 0, 0);
       mesh.setMatrixAt(i, m);
     }
     mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
   }, [length, count]);
   return (
     <>
-      <mesh position={[0, WAINSCOT / 2, 0.012]}>
-        <planeGeometry args={[length, WAINSCOT]} />
-        <meshStandardMaterial color="#070c22" roughness={1} />
-      </mesh>
-      <instancedMesh ref={ref} args={[undefined, undefined, count]} receiveShadow>
-        <boxGeometry args={[0.048, WAINSCOT, 0.03]} />
-        <meshStandardMaterial color={C.navy} roughness={0.5} />
-      </instancedMesh>
+      <Part mesh={part("Felt")} length={length} />
+      <instancedMesh ref={ref} args={[slat.geometry, slat.material, count]} receiveShadow />
+    </>
+  );
+}
+
+/** The slatted panelling, oak rail and cove light along one wall. */
+function WallModules({ length, oak }: { length: number; oak: Texture }) {
+  const part = useWallDetails(oak);
+  return (
+    <>
+      <Slats length={length} part={part} />
+      <Part mesh={part("Rail")} length={length} castShadow />
+      {/* cove light along the top, washing down the wall */}
+      <Part mesh={part("Channel")} length={length} />
+      <Part mesh={part("Glow")} length={length} />
     </>
   );
 }
@@ -188,17 +230,11 @@ function Wall({
         <planeGeometry args={[length, H]} />
         <meshBasicMaterial map={plaster} lightMap={light} lightMapIntensity={lightmapIntensity("shell-wall-left")} />
       </mesh>
-      <Slats length={length} />
-      {/* oak rail */}
-      <mesh position={[0, WAINSCOT + 0.025, 0.04]} castShadow>
-        <boxGeometry args={[length, 0.05, 0.07]} />
-        <meshStandardMaterial map={oak} roughness={0.45} />
-      </mesh>
-      {/* cove light along the top, washing down the wall */}
-      <mesh position={[0, H - 0.03, 0.06]}>
-        <boxGeometry args={[length, 0.02, 0.02]} />
-        <meshBasicMaterial color={[1.08, 1.06, 1.0]} toneMapped={false} />
-      </mesh>
+      {/* slats on felt, oak rail and cove light: modelled in Blender */}
+      <Suspense fallback={null}>
+        <WallModules length={length} oak={oak} />
+      </Suspense>
+      {/* the cove light's wash down the wall */}
       <mesh position={[0, H - 0.6, 0.01]}>
         <planeGeometry args={[length, 1.2]} />
         <meshBasicMaterial map={glow} color="#fff1dc" transparent opacity={0.1} blending={AdditiveBlending} depthWrite={false} />
@@ -207,21 +243,40 @@ function Wall({
   );
 }
 
-/** Long recessed slot lights in the ceiling. */
+const SLOT_X = [-2.6, 0, 2.6];
+const SPEAKER_X = [-3.9, 3.9];
+
+/** The slot lights' housings and diffusers, and two round speakers, modelled in Blender. */
+function CeilingModules() {
+  const part = useWallDetails();
+  return (
+    <>
+      {SLOT_X.map((x) => (
+        <group key={x} position={[x, ROOM.H, -1.8]}>
+          <Part mesh={part("Housing")} />
+          <Part mesh={part("Diffuser")} />
+        </group>
+      ))}
+      {SPEAKER_X.map((x) => (
+        <group key={x} position={[x, ROOM.H, -3.6]}>
+          <Part mesh={part("SpeakerTrim")} />
+          <Part mesh={part("SpeakerGrille")} />
+        </group>
+      ))}
+    </>
+  );
+}
+
+/** Long recessed slot lights in the ceiling, and the speakers. */
 function CeilingLights() {
   const glow = useGlowTexture();
   return (
     <>
-      {[-2.6, 0, 2.6].map((x) => (
+      <Suspense fallback={null}>
+        <CeilingModules />
+      </Suspense>
+      {SLOT_X.map((x) => (
         <group key={x} position={[x, ROOM.H - 0.005, -1.8]}>
-          <mesh rotation-x={Math.PI / 2}>
-            <planeGeometry args={[0.24, 5.6]} />
-            <meshStandardMaterial color="#05080f" />
-          </mesh>
-          <mesh rotation-x={Math.PI / 2} position={[0, -0.004, 0]}>
-            <planeGeometry args={[0.1, 5.4]} />
-            <meshBasicMaterial color={[1.05, 1.06, 1.1]} toneMapped={false} />
-          </mesh>
           {/* light spilling onto the ceiling tiles either side of the slot */}
           {[-1, 1].map((side) => (
             <mesh key={side} rotation-x={Math.PI / 2} rotation-z={side * (Math.PI / 2)} position={[side * 0.42, -0.002, 0]}>
@@ -230,13 +285,6 @@ function CeilingLights() {
             </mesh>
           ))}
         </group>
-      ))}
-      {/* round speakers */}
-      {[-3.9, 3.9].map((x) => (
-        <mesh key={x} rotation-x={Math.PI / 2} position={[x, ROOM.H - 0.006, -3.6]}>
-          <circleGeometry args={[0.16, 32]} />
-          <meshStandardMaterial color="#d9dee8" roughness={0.6} />
-        </mesh>
       ))}
     </>
   );

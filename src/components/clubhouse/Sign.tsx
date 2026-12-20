@@ -1,6 +1,91 @@
 "use client";
 
+import { Suspense } from "react";
+import { MeshStandardMaterial, type BufferGeometry, type Texture } from "three";
 import { C, display, useCanvasTexture } from "./helpers";
+import { preloadModel, useModel } from "./useModel";
+
+// The plaque in sign.glb is modelled 1 x 0.24 m. Its Face (where the words go)
+// is modelled 22 mm in from every edge, tucked under the gold frame, where the
+// frame's inner lip dips through it. It's trimmed to end at the frame's inner
+// edge, 28 mm in: it looks the same, the two surfaces never cross, and the
+// canvas covers only the part you can see.
+const MODEL_W = 1;
+const MODEL_H = 0.24;
+const FACE_TRIM = 0.006;
+const FACE_INSET = 2 * (0.022 + FACE_TRIM);
+
+/**
+ * Sizes the plaque by 9-slicing instead of scaling: each half moves outwards
+ * (by dx, dy), so the corners, bevels and the gold frame keep their modelled
+ * size. The model has no vertices near the middle, so nothing in between gets
+ * stretched oddly. Works on a copy: every use of a model shares its geometry.
+ */
+function nineSlice(source: BufferGeometry, dx: number, dy: number) {
+  const geo = source.clone();
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    pos.setXY(i, x + Math.sign(x) * dx, y + Math.sign(y) * dy);
+  }
+  pos.needsUpdate = true;
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+/**
+ * Tilts the gold frame's normals halfway towards the front. Its profile has
+ * millimetre steps that are under a pixel wide from across the room, and the
+ * ones facing down reflected the black below the room's light panels: they
+ * flickered as a dashed black line. Softened, they shade like the rest.
+ */
+function softenNormals(geo: BufferGeometry) {
+  const n = geo.attributes.normal;
+  for (let i = 0; i < n.count; i++) {
+    const x = n.getX(i);
+    const y = n.getY(i);
+    const z = n.getZ(i) + 1;
+    const l = Math.hypot(x, y, z);
+    n.setXYZ(i, x / l, y / l, z / l);
+  }
+  n.needsUpdate = true;
+}
+
+/** The plaque, modelled in Blender: bevelled navy body, raised gold frame, shadow-gap mount. */
+function SignModel({ width, height, tex, glow }: { width: number; height: number; tex: Texture; glow: number }) {
+  const object = useModel("sign.glb", (mesh, mat) => {
+    const trim = mesh.name === "Face" ? FACE_TRIM : 0;
+    mesh.geometry = nineSlice(mesh.geometry, (width - MODEL_W) / 2 - trim, (height - MODEL_H) / 2 - trim);
+    // the lettering; the Face's UVs follow three's convention, so no flip
+    if (mesh.name === "Face") {
+      return new MeshStandardMaterial({
+        map: tex,
+        emissiveMap: tex,
+        emissive: "#ffffff",
+        emissiveIntensity: glow,
+        roughness: 0.45,
+        metalness: 0.1,
+      });
+    }
+    if (mat.name === "SignGold") {
+      softenNormals(mesh.geometry);
+      // satin, not mirror-polished (that reads as black here), and glowing a
+      // little with the lettering, as the painted brass edge used to
+      return new MeshStandardMaterial({
+        color: mat.color,
+        metalness: 1,
+        roughness: 0.34,
+        envMapIntensity: 2,
+        emissive: mat.color,
+        emissiveIntensity: glow * 0.5,
+      });
+    }
+  });
+  return <primitive object={object} />;
+}
+preloadModel("sign.glb");
 
 /**
  * Wayfinding signage in the room's own style: a navy plate with a thin brass
@@ -23,49 +108,34 @@ export function Sign({
   /** How much the lettering glows, so it stays readable from across the room. */
   glow?: number;
 }) {
-  const ratio = width / height;
+  // The canvas covers only the Face: the edge and the gold frame are geometry now.
+  const faceW = width - FACE_INSET;
+  const faceH = height - FACE_INSET;
   const H = 128;
-  const W = Math.round(H * ratio);
+  const W = Math.round((H * faceW) / faceH);
+  // lettering keeps the size it had when the canvas covered the whole plate
+  const k = height / faceH;
   const tex = useCanvasTexture(
     W,
     H,
     (ctx, w, h) => {
-    ctx.fillStyle = C.navy;
-    ctx.beginPath();
-    ctx.roundRect(0, 0, w, h, h * 0.18);
-    ctx.fill();
-    ctx.strokeStyle = C.gold;
-    ctx.lineWidth = h * 0.05;
-    ctx.beginPath();
-    ctx.roundRect(h * 0.08, h * 0.08, w - h * 0.16, h - h * 0.16, h * 0.12);
-    ctx.stroke();
-    ctx.fillStyle = C.lily;
-    ctx.font = display(h * 0.5, 800);
-    ctx.letterSpacing = `${Math.round(h * 0.14)}px`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(text, w / 2 + h * 0.07, h / 2 + h * 0.03);
+      ctx.fillStyle = C.navy;
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = C.lily;
+      ctx.font = display(h * 0.5 * k, 800);
+      ctx.letterSpacing = `${Math.round(h * 0.14 * k)}px`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, w / 2 + h * 0.07 * k, h / 2 + h * 0.03 * k);
     },
     undefined,
     3,
   );
   return (
-    <mesh position={position} rotation={rotation}>
-      <boxGeometry args={[width, height, 0.015]} />
-      <meshStandardMaterial attach="material-0" color={C.navyDeep} />
-      <meshStandardMaterial attach="material-1" color={C.navyDeep} />
-      <meshStandardMaterial attach="material-2" color={C.navyDeep} />
-      <meshStandardMaterial attach="material-3" color={C.navyDeep} />
-      <meshStandardMaterial
-        attach="material-4"
-        map={tex}
-        emissiveMap={tex}
-        emissive="#ffffff"
-        emissiveIntensity={glow}
-        roughness={0.45}
-        metalness={0.1}
-      />
-      <meshStandardMaterial attach="material-5" color={C.navyDeep} />
-    </mesh>
+    <group position={position} rotation={rotation}>
+      <Suspense fallback={null}>
+        <SignModel width={width} height={height} tex={tex} glow={glow} />
+      </Suspense>
+    </group>
   );
 }
