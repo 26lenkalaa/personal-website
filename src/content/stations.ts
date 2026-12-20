@@ -22,7 +22,13 @@ export const stations = [
     href: "/projects",
     label: "Trophy cabinet",
     section: "Projects",
-    view: { position: [3.35, 1.55, -1.15], look: [3.75, 1.15, -5] },
+    // Far enough back to show the whole TaBet TV above the cabinet as well as
+    // the cabinet's base: from closer in, the TV's bottom edge (the "0.008
+    // behind" line) was cut off by the top of the screen.
+    view: { position: [3.35, 1.55, -0.4], look: [3.75, 1.45, -5] },
+    // Phones keep the closer view: their card covers the lower half, and from
+    // here the TV sits wholly above the screen instead of half on it.
+    phoneView: { position: [3.35, 1.55, -1.15], look: [3.75, 1.15, -5] },
   },
   {
     href: "/resume",
@@ -44,7 +50,7 @@ export const stations = [
     // The tunnel is too narrow to slide the camera sideways for the card.
     centered: true,
   },
-] satisfies { href: string; label: string; section: string; view: View; centered?: boolean }[];
+] satisfies { href: string; label: string; section: string; view: View; phoneView?: View; centered?: boolean }[];
 
 export function stationIndex(pathname: string) {
   return stations.findIndex((s) => pathname === s.href || pathname.startsWith(s.href + "/"));
