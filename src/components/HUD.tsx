@@ -18,7 +18,7 @@ import { Arrow } from "@/components/Arrow";
 export function HUD() {
   const pathname = usePath();
   const router = useRouter();
-  // "Abhi's Clubhouse" -> "Abhi's" in the serif, CLUBHOUSE in varsity lettering under it
+  // "Abhi's Clubhouse" -> ABHI'S large and CLUBHOUSE small, both in varsity lettering
   const words = site.brand.split(" ");
   const brandLead = words.slice(0, -1).join(" ");
   const brandTail = words[words.length - 1].toLowerCase();
@@ -79,7 +79,7 @@ export function HUD() {
                 who I am and the shortcuts a recruiter wants. */}
             <div className="[text-shadow:0_2px_14px_rgba(7,11,26,0.9)]">
               <Link href="/" className="block w-fit" aria-label={site.brand}>
-                <span className="block font-serif text-[46px] leading-[0.9] tracking-tight">{brandLead}</span>
+                <span className="block font-varsity text-[40px] uppercase leading-[0.9] tracking-[0.02em]">{brandLead}</span>
                 <span className="mt-2 flex w-fit items-center gap-2.5 font-varsity text-[15px] uppercase leading-none tracking-[0.32em] text-gold">
                   <span aria-hidden className="h-[2px] w-5 bg-gold" />
                   {brandTail}

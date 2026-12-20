@@ -8,10 +8,10 @@ import { site } from "@/content/site";
 const INK = "#1d3aa0"; // ballpoint blue for the handwriting
 
 const club = [
-  { pos: "GK", label: "about me", href: "/about" },
+  { pos: "GK", label: "about", href: "/about" },
   { pos: "DEF", label: "resume", href: "/resume" },
   { pos: "MID", label: "blog", href: "/blog" },
-  { pos: "FWD", label: "say hello", href: "/contact" },
+  { pos: "FWD", label: "contact", href: "/contact" },
 ];
 
 /** A little hand-drawn shirt in the corner of the sheet. */
@@ -32,7 +32,7 @@ function Row({ num, children, href }: { num: string; children: React.ReactNode; 
     <li>
       <Link
         href={href}
-        className="group flex items-baseline gap-2 whitespace-nowrap font-hand text-[21px] leading-[25px]"
+        className="group flex items-baseline gap-2 whitespace-nowrap font-marker text-[14px] uppercase leading-[25px] tracking-wide"
         style={{ color: INK }}
       >
         <span className="w-7 shrink-0 text-right font-marker text-[11px] text-navy/55">{num}</span>
@@ -84,8 +84,8 @@ export function Clipboard() {
             <div className="flex items-start justify-between">
               <div>
                 <p className="font-marker text-[22px] leading-none tracking-wide text-navy">TEAM SHEET</p>
-                <p className="mt-1 font-hand text-[17px] leading-none" style={{ color: INK }}>
-                  {site.brand} · 2026
+                <p className="mt-1.5 font-marker text-[11px] uppercase leading-none tracking-wider" style={{ color: INK }}>
+                  Season 2026
                 </p>
               </div>
               <div className="-mr-2 -mt-2 rotate-6 scale-75">
