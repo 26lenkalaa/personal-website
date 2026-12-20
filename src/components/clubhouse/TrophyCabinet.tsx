@@ -1,7 +1,7 @@
 "use client";
 
+import { usePath } from "@/lib/usePath";
 import { useFrame } from "@react-three/fiber";
-import { usePathname } from "next/navigation";
 import { useMemo, useRef } from "react";
 import { AdditiveBlending, DoubleSide, MathUtils, Vector2, type Group } from "three";
 import { projects } from "@/content/projects";
@@ -14,7 +14,7 @@ const H = 2.2;
 const D = 0.5;
 const SHELVES = [0.95, 1.55];
 const PER_SHELF = 3;
-export const CABINET_X = 3.35;
+export const CABINET_X = 3.7;
 
 function Cup({ scale = 1 }: { scale?: number }) {
   const profile = useMemo(
@@ -48,7 +48,7 @@ function Cup({ scale = 1 }: { scale?: number }) {
 
 /** One project's trophy. When its project is open it lifts out and turns. */
 function Trophy({ index, slug, enabled }: { index: number; slug: string; enabled: boolean }) {
-  const pathname = usePathname();
+  const pathname = usePath();
   const selected = pathname === `/projects/${slug}`;
   const t = useEased(selected, 3);
   const ref = useRef<Group>(null);
@@ -151,7 +151,7 @@ export function TrophyCabinet() {
       ))}
       <mesh position={[0, H - 0.06, D / 2 - 0.08]}>
         <boxGeometry args={[W - 0.12, 0.012, 0.02]} />
-        <meshBasicMaterial color={[2.8, 2.6, 2.1]} toneMapped={false} />
+        <meshBasicMaterial color={[1.5, 1.4, 1.15]} toneMapped={false} />
       </mesh>
       <pointLight position={[0, H - 0.3, 0.15]} intensity={2.5} distance={3} color="#ffe7bd" />
       {/* warm light falling over each shelf */}

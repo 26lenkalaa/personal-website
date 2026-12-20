@@ -17,7 +17,7 @@ import {
 
 export const ROOM = { H: 3.6, BACK: -5, FRONT: 12, HALF: 6 };
 // The tunnel opening in the back wall
-export const TUNNEL = { x: -4.7, width: 1.5, height: 2.6 };
+export const TUNNEL = { x: -4.2, width: 1.5, height: 2.6 };
 const WAINSCOT = 1.15;
 
 /** Polished resin floor with soft reflections. */
@@ -50,16 +50,16 @@ function Floor() {
       <planeGeometry args={[ROOM.HALF * 2, depth]} />
       <MeshReflectorMaterial
         map={tex}
-        blur={[400, 120]}
+        blur={[600, 200]}
         resolution={1024}
         mixBlur={1}
-        mixStrength={1.6}
+        mixStrength={0.9}
         mixContrast={1}
         depthScale={1}
         minDepthThreshold={0.6}
         maxDepthThreshold={1.2}
-        roughness={0.75}
-        metalness={0.2}
+        roughness={0.88}
+        metalness={0.1}
         mirror={0}
       />
     </mesh>
@@ -109,14 +109,20 @@ function Motto() {
     ctx.fillStyle = C.navy;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = display(110);
-    ctx.letterSpacing = "18px";
-    ctx.fillText("AUDERE  EST  FACERE", w / 2, h / 2);
+    ctx.font = display(96);
+    ctx.letterSpacing = "14px";
+    // Pascal. Squeezed to fit if the line is wider than the wall space.
+    const line = "MAN IS BUT A THINKING REED";
+    const width = ctx.measureText(line).width;
+    ctx.translate(w / 2, h / 2);
+    if (width > w * 0.96) ctx.scale((w * 0.96) / width, 1);
+    ctx.fillText(line, 0, 0);
   });
   return (
-    <mesh position={[-0.75, 3.0, ROOM.BACK + 0.012]}>
+    <mesh position={[0, 3.0, ROOM.BACK + 0.012]}>
       <planeGeometry args={[4.2, 0.33]} />
-      <meshStandardMaterial map={tex} transparent roughness={0.9} />
+      {/* no depth write, so the cove glow behind still shows through around the letters */}
+      <meshStandardMaterial map={tex} transparent roughness={0.9} depthWrite={false} />
     </mesh>
   );
 }
@@ -180,11 +186,11 @@ function Wall({
       {/* cove light along the top, washing down the wall */}
       <mesh position={[0, H - 0.03, 0.06]}>
         <boxGeometry args={[length, 0.02, 0.02]} />
-        <meshBasicMaterial color={[2.2, 2.15, 2]} toneMapped={false} />
+        <meshBasicMaterial color={[1.3, 1.27, 1.2]} toneMapped={false} />
       </mesh>
       <mesh position={[0, H - 0.6, 0.01]}>
         <planeGeometry args={[length, 1.2]} />
-        <meshBasicMaterial map={glow} color="#fff1dc" transparent opacity={0.22} blending={AdditiveBlending} depthWrite={false} />
+        <meshBasicMaterial map={glow} color="#fff1dc" transparent opacity={0.1} blending={AdditiveBlending} depthWrite={false} />
       </mesh>
     </group>
   );
@@ -195,14 +201,14 @@ function CeilingLights() {
   return (
     <>
       {[-3.2, 0, 3.2].map((x) => (
-        <group key={x} position={[x, ROOM.H - 0.005, 0]}>
+        <group key={x} position={[x, ROOM.H - 0.005, -1.4]}>
           <mesh rotation-x={Math.PI / 2}>
-            <planeGeometry args={[0.24, 8.4]} />
+            <planeGeometry args={[0.24, 6.6]} />
             <meshStandardMaterial color="#05080f" />
           </mesh>
           <mesh rotation-x={Math.PI / 2} position={[0, -0.004, 0]}>
-            <planeGeometry args={[0.1, 8.2]} />
-            <meshBasicMaterial color={[2, 2.05, 2.2]} toneMapped={false} />
+            <planeGeometry args={[0.1, 6.4]} />
+            <meshBasicMaterial color={[1.25, 1.27, 1.32]} toneMapped={false} />
           </mesh>
         </group>
       ))}
@@ -226,6 +232,24 @@ export function Room() {
   const leftW = tl + HALF;
   const rightW = HALF - tr;
   const plaster = usePlasterTexture(C.wall, [0.5, 0.4]);
+  // 60cm acoustic ceiling tiles
+  const ceilingTiles = useCanvasTexture(
+    256,
+    256,
+    (ctx, w, h) => {
+      ctx.fillStyle = "#4a5470";
+      ctx.fillRect(0, 0, w, h);
+      const r = rng(5);
+      for (let i = 0; i < 1500; i++) {
+        ctx.fillStyle = `rgba(0,0,0,${r() * 0.12})`;
+        ctx.fillRect(r() * w, r() * h, 2, 2);
+      }
+      ctx.strokeStyle = "#2a3046";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(0, 0, w, h);
+    },
+    [(HALF * 2) / 0.6, depth / 0.6],
+  );
 
   return (
     <group>
@@ -245,7 +269,7 @@ export function Room() {
       {/* Ceiling */}
       <mesh rotation-x={Math.PI / 2} position={[0, H, midZ]}>
         <planeGeometry args={[HALF * 2, depth]} />
-        <meshStandardMaterial color={C.ceiling} roughness={1} />
+        <meshStandardMaterial map={ceilingTiles} roughness={1} />
       </mesh>
       <CeilingLights />
       <Motto />

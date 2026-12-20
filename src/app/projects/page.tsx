@@ -19,7 +19,7 @@ export default function Projects() {
               <span className="font-semibold text-navy transition group-hover:translate-x-0.5">
                 {p.title}
               </span>
-              <span className="text-sm text-navy/50">{p.year ?? p.tags[0]}</span>
+              {p.year && <span className="text-sm text-navy/50">{p.year}</span>}
             </Link>
           </li>
         ))}

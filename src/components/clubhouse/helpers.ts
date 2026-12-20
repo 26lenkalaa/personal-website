@@ -1,5 +1,5 @@
+import { usePath } from "@/lib/usePath";
 import { useFrame } from "@react-three/fiber";
-import { usePathname } from "next/navigation";
 import { useMemo, useRef } from "react";
 import { CanvasTexture, MathUtils, RepeatWrapping, SRGBColorSpace } from "three";
 
@@ -58,7 +58,7 @@ export function useCanvasTexture(
 
 /** True while the current page belongs to `href` (or one of its sub-pages). */
 export function useIsAt(href: string) {
-  const pathname = usePathname();
+  const pathname = usePath();
   return pathname === href || pathname.startsWith(href + "/");
 }
 

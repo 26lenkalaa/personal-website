@@ -1,16 +1,18 @@
 "use client";
 
+import { usePath } from "@/lib/usePath";
 import { Environment, Lightformer, SoftShadows } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
 import { Bloom, EffectComposer, N8AO, SMAA, Vignette } from "@react-three/postprocessing";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { ACESFilmicToneMapping, type SpotLight } from "three";
+import { AgXToneMapping, type SpotLight } from "three";
 import { homeView, stationIndex } from "@/content/stations";
 import { Ball } from "./Ball";
 import { Bookshelf } from "./Bookshelf";
 import { CameraRig } from "./CameraRig";
 import { Lockers } from "./Lockers";
+import { Personal } from "./Personal";
 import { Props } from "./Props";
 import { Room } from "./Room";
 import { TrophyCabinet } from "./TrophyCabinet";
@@ -54,20 +56,20 @@ function Spot({
   );
 }
 
-const LOCKER_TARGET: [number, number, number] = [-0.75, 1.2, -4.6];
-const CABINET_TARGET: [number, number, number] = [3.35, 1.2, -4.6];
+const LOCKER_TARGET: [number, number, number] = [0, 1.2, -4.6];
+const CABINET_TARGET: [number, number, number] = [3.7, 1.2, -4.6];
 const FLOOR_TARGET: [number, number, number] = [0, 0, 0.5];
 
 function Lights() {
   return (
     <>
-      <ambientLight intensity={0.18} color="#9fb3ff" />
+      <ambientLight intensity={0.22} color="#9fb3ff" />
       <hemisphereLight args={["#e8eeff", "#141a2c", 0.35]} />
       {/* main overhead light, the only one that casts shadows */}
-      <Spot position={[0, 3.5, 2]} target={FLOOR_TARGET} angle={1.1} intensity={30} color="#f4f6ff" castShadow />
+      <Spot position={[0, 3.5, 2]} target={FLOOR_TARGET} angle={1.1} intensity={22} color="#f4f6ff" castShadow />
       {/* warm pools on the lockers and the cabinet */}
-      <Spot position={[-0.75, 3.5, -1.2]} target={LOCKER_TARGET} angle={0.75} intensity={22} color="#ffe2b8" />
-      <Spot position={[3.35, 3.5, -1.8]} target={CABINET_TARGET} angle={0.5} intensity={14} color="#ffd9a0" />
+      <Spot position={[0, 3.5, -1.2]} target={LOCKER_TARGET} angle={0.75} intensity={15} color="#ffe2b8" />
+      <Spot position={[3.7, 3.5, -1.8]} target={CABINET_TARGET} angle={0.5} intensity={9} color="#ffd9a0" />
       {/* cool fill along the side walls */}
       <pointLight position={[-4.5, 3.2, -1.5]} intensity={4} decay={1.6} color="#c9d8ff" />
       <pointLight position={[4.5, 3.2, -1.5]} intensity={4} decay={1.6} color="#c9d8ff" />
@@ -78,7 +80,7 @@ function Lights() {
 
 export default function Scene() {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = usePath();
   const focused = stationIndex(pathname) >= 0;
   // Phones get fewer effects so they stay smooth.
   const [lite] = useState(() => window.matchMedia("(max-width: 767px)").matches);
@@ -88,7 +90,7 @@ export default function Scene() {
       shadows
       dpr={lite ? [1, 1.5] : [1, 2]}
       camera={{ position: homeView.position, fov: 45, near: 0.05, far: 80 }}
-      gl={{ antialias: false, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
+      gl={{ antialias: false, toneMapping: AgXToneMapping, toneMappingExposure: 1.4 }}
       // Clicking anything that isn't an object takes you back to the room.
       onPointerMissed={() => {
         if (focused) router.push("/");
@@ -106,9 +108,10 @@ export default function Scene() {
         <Whiteboard />
         <Tunnel />
         <Props />
+        <Personal />
         <Ball />
         {/* Soft reflections for the metal and gold, generated locally */}
-        <Environment resolution={256} environmentIntensity={0.5}>
+        <Environment resolution={256} environmentIntensity={0.4}>
           <Lightformer intensity={3} position={[0, 4, 0]} rotation-x={Math.PI / 2} scale={[8, 4, 1]} />
           <Lightformer intensity={2} position={[-5, 2, 2]} rotation-y={Math.PI / 2} scale={[4, 2, 1]} />
           <Lightformer intensity={2} position={[5, 2, 2]} rotation-y={-Math.PI / 2} scale={[4, 2, 1]} />
@@ -118,7 +121,7 @@ export default function Scene() {
       <CameraRig />
       <EffectComposer multisampling={0} enableNormalPass={false}>
         {lite ? <></> : <N8AO aoRadius={0.8} intensity={2.2} distanceFalloff={0.6} quality="medium" halfRes />}
-        <Bloom mipmapBlur luminanceThreshold={1} intensity={0.7} radius={0.65} />
+        <Bloom mipmapBlur luminanceThreshold={1.1} intensity={0.28} radius={0.5} />
         <Vignette offset={0.32} darkness={0.6} />
         <SMAA />
       </EffectComposer>

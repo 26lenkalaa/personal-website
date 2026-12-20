@@ -1,8 +1,9 @@
 "use client";
 
+import { usePath } from "@/lib/usePath";
 import { Html, useCursor } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { Vector3, type Group } from "three";
 
@@ -30,7 +31,7 @@ export function Hotspot({
   children,
 }: Props) {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = usePath();
   const ref = useRef<Group>(null);
   const [hovered, setHovered] = useState(false);
   const active = pathname === href || pathname.startsWith(href + "/");

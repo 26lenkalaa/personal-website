@@ -7,14 +7,42 @@ import type { Group } from "three";
 import { posts } from "@/content/posts";
 import { C, display, smooth, text, useCanvasTexture, useEased, useIsAt, useWoodTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
+import { Flask } from "./Personal";
 import { MiniBall } from "./Props";
+
+const TEXTBOOKS = ["Linear Algebra", "Probability", "Discrete Structures", "Program Design"];
+
+function Textbook({ title, index }: { title: string; index: number }) {
+  const colors = [C.navy, C.lily, "#5b6b8c", C.gold];
+  const bg = colors[index % colors.length];
+  const spine = useCanvasTexture(512, 64, (ctx, w, h) => {
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = bg === C.lily || bg === C.gold ? C.navy : C.lily;
+    ctx.font = text(30, 700);
+    ctx.textBaseline = "middle";
+    ctx.fillText(title.toUpperCase(), 24, h / 2 + 1);
+  });
+  const t = 0.04;
+  return (
+    <mesh position={[-0.6, 0.58 + 0.02 + t / 2 + index * t, 0.02]} rotation-y={index * 0.06 - 0.08} castShadow>
+      <boxGeometry args={[0.3, t, 0.22]} />
+      <meshStandardMaterial attach="material-0" color={bg} />
+      <meshStandardMaterial attach="material-1" color={bg} />
+      <meshStandardMaterial attach="material-2" color="#f2efe6" />
+      <meshStandardMaterial attach="material-3" color="#f2efe6" />
+      <meshStandardMaterial attach="material-4" map={spine} />
+      <meshStandardMaterial attach="material-5" color={bg} />
+    </mesh>
+  );
+}
 
 const W = 2.3;
 const H = 2.3;
 const D = 0.38;
 const SHELF_Y = [0.08, 0.58, 1.08, 1.58, 2.08];
 const BOOK_COLORS = [C.navy, C.lily, C.navySoft, C.gold, "#5b6b8c", "#2e4a3b"];
-export const SHELF_POS: [number, number, number] = [-5.4, 0, -2.0];
+export const SHELF_POS: [number, number, number] = [-5.38, 0, -2.9];
 export const SHELF_ROT = Math.PI / 2 - 0.35;
 
 /** Books for posts, left to right from the middle shelf up. */
@@ -171,12 +199,11 @@ export function Bookshelf() {
       <group position={[0.5, 0.58 + 0.1, 0]}>
         <MiniBall radius={0.085} />
       </group>
-      {[0, 1, 2, 3].map((i) => (
-        <mesh key={i} position={[-0.6, 0.58 + 0.03 + i * 0.018, 0.02]} rotation-y={i * 0.12 - 0.15}>
-          <boxGeometry args={[0.24, 0.016, 0.3]} />
-          <meshStandardMaterial color={[C.lily, C.navySoft, C.gold, C.lily][i]} roughness={0.6} />
-        </mesh>
+      {/* textbooks for the degree, lying on their side */}
+      {TEXTBOOKS.map((title, i) => (
+        <Textbook key={title} title={title} index={i} />
       ))}
+      <Flask position={[0.05, 0.58 + 0.02, 0.02]} />
       <group position={[-0.8, 2.1, 0]}>
         <mesh position={[0, 0.07, 0]}>
           <cylinderGeometry args={[0.07, 0.055, 0.14, 20]} />

@@ -5,35 +5,37 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import { AdditiveBlending, DoubleSide, type Group, type Texture } from "three";
 import { site } from "@/content/site";
-import { C, display, smooth, useCanvasTexture, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
+import { C, smooth, useCanvasTexture, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { ROOM } from "./Room";
-import { Shirt } from "./Shirt";
+import { Shirt, drawKitName, drawKitNumber } from "./Shirt";
 
-const N = 6;
+const N = 5;
 const LW = 0.92;
 const LH = 2.2;
 const LD = 0.5;
 const GAP = 0.02;
 const MINE = 2;
-const NUMBERS = [1, 5, site.number, 7, 17, 23];
-export const LOCKERS_X = -0.75;
+const NUMBERS = [1, 7, site.number, 17, 23];
+export const LOCKERS_X = 0;
 export const lockerX = (i: number) => (i - (N - 1) / 2) * (LW + GAP);
 
 function Nameplate({ number, mine }: { number: number; mine: boolean }) {
-  const tex = useCanvasTexture(256, 96, (ctx, w, h) => {
+  const tex = useCanvasTexture(512, 128, (ctx, w, h) => {
     ctx.fillStyle = mine ? C.lily : "#dfe4ec";
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = C.navy;
-    ctx.font = display(58);
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(String(number), w / 2, h / 2 + 3);
+    if (mine) {
+      drawKitName(ctx, site.name.split(" ").slice(-1)[0], w * 0.58, h / 2 + 2, 260);
+      drawKitNumber(ctx, String(number), w * 0.16, h / 2, 74, 110);
+    } else {
+      drawKitNumber(ctx, String(number), w / 2, h / 2, 74, 130);
+    }
   });
   return (
-    <mesh position={[0, LH - 0.09, LD / 2 + 0.012]}>
-      <planeGeometry args={[0.32, 0.12]} />
-      <meshStandardMaterial map={tex} roughness={0.5} />
+    <mesh position={[0, LH - 0.1, LD / 2 + 0.022]}>
+      <planeGeometry args={[mine ? 0.52 : 0.34, mine ? 0.13 : 0.085]} />
+      {/* my plate sits right under the brightest light, so tone it down */}
+      <meshStandardMaterial map={tex} roughness={0.5} color={mine ? "#9aa3b3" : "#ffffff"} />
     </mesh>
   );
 }
@@ -85,7 +87,7 @@ function LightCone({ strength = 1 }: { strength?: number }) {
         map={glow}
         color="#dfe8ff"
         transparent
-        opacity={0.09 * strength}
+        opacity={0.045 * strength}
         blending={AdditiveBlending}
         depthWrite={false}
         side={DoubleSide}
@@ -127,7 +129,7 @@ function Locker({ index, oak }: { index: number; oak: Texture }) {
       </mesh>
       <mesh position={[0, LH - 0.205, 0.05]} rotation-x={Math.PI / 2}>
         <circleGeometry args={[0.04, 24]} />
-        <meshBasicMaterial color={mine ? [3, 3, 3.2] : [2, 2, 2.2]} toneMapped={false} />
+        <meshBasicMaterial color={mine ? [1.5, 1.5, 1.55] : [1.25, 1.25, 1.3]} toneMapped={false} />
       </mesh>
       <LightCone strength={mine ? 1.8 : 1} />
       <Nameplate number={NUMBERS[index]} mine={mine} />
@@ -139,7 +141,7 @@ function Locker({ index, oak }: { index: number; oak: Texture }) {
       {mine ? (
         <>
           <MyShirt />
-          <pointLight position={[0, 1.95, 0.3]} intensity={1.8} distance={2.4} color="#e8efff" />
+          <pointLight position={[0, 1.95, 0.3]} intensity={1.1} distance={2.4} color="#e8efff" />
         </>
       ) : (
         <group position={[0, 1.38, -LD / 2 + 0.14]}>
@@ -168,7 +170,7 @@ function Bench({ oak }: { oak: Texture }) {
         <boxGeometry args={[width - 0.04, 0.04, 0.4]} />
         <meshStandardMaterial map={oak} roughness={0.5} />
       </mesh>
-      {[-2.4, -0.8, 0.8, 2.4].map((x) => (
+      {[-2.1, -0.7, 0.7, 2.1].map((x) => (
         <mesh key={x} position={[x, 0.19, -0.05]} castShadow>
           <boxGeometry args={[0.05, 0.38, 0.3]} />
           <meshStandardMaterial color={C.steel} metalness={0.9} roughness={0.25} />
@@ -177,11 +179,11 @@ function Bench({ oak }: { oak: Texture }) {
       {/* LED strip under the bench, and its glow on the floor */}
       <mesh position={[0, 0.37, 0.17]}>
         <boxGeometry args={[width - 0.1, 0.01, 0.01]} />
-        <meshBasicMaterial color={[1.6, 1.9, 2.6]} toneMapped={false} />
+        <meshBasicMaterial color={[0.8, 0.95, 1.3]} toneMapped={false} />
       </mesh>
       <mesh position={[0, 0.006, 0.45]} rotation-x={-Math.PI / 2}>
         <planeGeometry args={[width, 0.9]} />
-        <meshBasicMaterial map={glow} color="#7fa8ff" transparent opacity={0.35} blending={AdditiveBlending} depthWrite={false} />
+        <meshBasicMaterial map={glow} color="#7fa8ff" transparent opacity={0.14} blending={AdditiveBlending} depthWrite={false} />
       </mesh>
     </group>
   );
