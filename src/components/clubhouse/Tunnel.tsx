@@ -105,12 +105,12 @@ export function Tunnel() {
       {[-1, 1].map((s) => (
         <mesh key={`e${s}`} position={[(s * w) / 2, h / 2, 0.1]}>
           <boxGeometry args={[0.02, h, 0.01]} />
-          <meshBasicMaterial color={[1.2, 1.25, 1.4]} toneMapped={false} />
+          <meshBasicMaterial color={[1.0, 1.04, 1.15]} toneMapped={false} />
         </mesh>
       ))}
       <mesh position={[0, h, 0.1]}>
         <boxGeometry args={[w, 0.02, 0.01]} />
-        <meshBasicMaterial color={[1.2, 1.25, 1.4]} toneMapped={false} />
+        <meshBasicMaterial color={[1.0, 1.04, 1.15]} toneMapped={false} />
       </mesh>
 
       {/* Corridor */}
@@ -139,12 +139,12 @@ export function Tunnel() {
           ))}
           <mesh position={[0, h - 0.02, 0]}>
             <boxGeometry args={[w - 0.2, 0.02, 0.05]} />
-            <meshBasicMaterial color={[1.15, 1.2, 1.35]} toneMapped={false} />
+            <meshBasicMaterial color={[1.0, 1.03, 1.12]} toneMapped={false} />
           </mesh>
           {[-1, 1].map((s) => (
             <mesh key={`f${s}`} position={[s * (w / 2 - 0.12), 0.006, 0]} rotation-x={-Math.PI / 2}>
               <planeGeometry args={[0.08, 0.08]} />
-              <meshBasicMaterial color={[1.0, 1.1, 1.35]} toneMapped={false} />
+              <meshBasicMaterial color={[0.85, 0.92, 1.1]} toneMapped={false} />
             </mesh>
           ))}
         </group>

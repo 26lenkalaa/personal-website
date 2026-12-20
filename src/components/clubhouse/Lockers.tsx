@@ -130,7 +130,7 @@ function Locker({ index, oak }: { index: number; oak: Texture }) {
       </mesh>
       <mesh position={[0, LH - 0.205, 0.05]} rotation-x={Math.PI / 2}>
         <circleGeometry args={[0.04, 24]} />
-        <meshBasicMaterial color={mine ? [1.5, 1.5, 1.55] : [1.25, 1.25, 1.3]} toneMapped={false} />
+        <meshBasicMaterial color={mine ? [1.1, 1.1, 1.15] : [1.0, 1.0, 1.05]} toneMapped={false} />
       </mesh>
       <LightCone strength={mine ? 1.8 : 1} />
       <Nameplate number={NUMBERS[index]} mine={mine} />
@@ -142,7 +142,8 @@ function Locker({ index, oak }: { index: number; oak: Texture }) {
       {mine ? (
         <>
           <MyShirt />
-          <pointLight position={[0, 1.95, 0.3]} intensity={1.1} distance={2.4} color="#e8efff" />
+          {/* low and in front, so it lights the shirt without blowing out the nameplate */}
+          <pointLight position={[0, 1.5, 0.45]} intensity={0.6} distance={2} color="#e8efff" />
         </>
       ) : (
         <group position={[0, 1.38, -LD / 2 + 0.14]}>
@@ -180,7 +181,7 @@ function Bench({ oak }: { oak: Texture }) {
       {/* LED strip under the bench, and its glow on the floor */}
       <mesh position={[0, 0.37, 0.17]}>
         <boxGeometry args={[width - 0.1, 0.01, 0.01]} />
-        <meshBasicMaterial color={[0.8, 0.95, 1.3]} toneMapped={false} />
+        <meshBasicMaterial color={[0.6, 0.72, 1.0]} toneMapped={false} />
       </mesh>
       <mesh position={[0, 0.006, 0.45]} rotation-x={-Math.PI / 2}>
         <planeGeometry args={[width, 0.9]} />

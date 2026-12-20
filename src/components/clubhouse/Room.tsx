@@ -7,7 +7,6 @@ import {
   C,
   display,
   rng,
-  text,
   useCanvasTexture,
   useGlowTexture,
   usePlasterTexture,
@@ -63,7 +62,7 @@ function Crest() {
     const c = w / 2;
     ctx.strokeStyle = C.lily;
     ctx.fillStyle = C.lily;
-    ctx.globalAlpha = 0.75;
+    ctx.globalAlpha = 0.6;
     ctx.lineWidth = 8;
     ctx.beginPath();
     ctx.arc(c, c, 490, 0, Math.PI * 2);
@@ -76,24 +75,13 @@ function Crest() {
     ctx.textBaseline = "middle";
     ctx.font = display(250);
     ctx.fillText(site.initials, c, c + 10);
-    const ring = `${site.name.toUpperCase()}  ·  EST. 2026  ·  `;
-    ctx.font = text(54, 600);
-    const step = (Math.PI * 2) / ring.length;
-    for (let i = 0; i < ring.length; i++) {
-      const a = i * step - Math.PI / 2;
-      ctx.save();
-      ctx.translate(c + Math.cos(a) * 425, c + Math.sin(a) * 425);
-      ctx.rotate(a + Math.PI / 2);
-      ctx.fillText(ring[i], 0, 0);
-      ctx.restore();
-    }
     },
     undefined,
     1.5,
   );
   return (
     <mesh rotation-x={-Math.PI / 2} position={[0, 0.004, -0.6]}>
-      <planeGeometry args={[2.6, 2.6]} />
+      <planeGeometry args={[2.2, 2.2]} />
       <meshStandardMaterial map={tex} transparent roughness={0.6} depthWrite={false} />
     </mesh>
   );
@@ -181,7 +169,7 @@ function Wall({
       {/* cove light along the top, washing down the wall */}
       <mesh position={[0, H - 0.03, 0.06]}>
         <boxGeometry args={[length, 0.02, 0.02]} />
-        <meshBasicMaterial color={[1.3, 1.27, 1.2]} toneMapped={false} />
+        <meshBasicMaterial color={[1.08, 1.06, 1.0]} toneMapped={false} />
       </mesh>
       <mesh position={[0, H - 0.6, 0.01]}>
         <planeGeometry args={[length, 1.2]} />
@@ -203,7 +191,7 @@ function CeilingLights() {
           </mesh>
           <mesh rotation-x={Math.PI / 2} position={[0, -0.004, 0]}>
             <planeGeometry args={[0.1, 5.4]} />
-            <meshBasicMaterial color={[1.25, 1.27, 1.32]} toneMapped={false} />
+            <meshBasicMaterial color={[1.05, 1.06, 1.1]} toneMapped={false} />
           </mesh>
         </group>
       ))}

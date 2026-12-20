@@ -1,9 +1,7 @@
 "use client";
 
 import { RoundedBox } from "@react-three/drei";
-import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
-import { Vector2, type CanvasTexture } from "three";
+import { Vector2 } from "three";
 import { C, display, text, useCanvasTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { ROOM } from "./Room";
@@ -89,25 +87,9 @@ function drawForecast(ctx: CanvasRenderingContext2D, w: number, h: number, tick:
   ctx.fillText("+0.008", 430, 405);
 }
 
-/** A wall TV above the trophy cabinet, cycling through a TaBet forecast. */
+/** A wall TV above the trophy cabinet showing a TaBet forecast. Drawn once: redrawing it every second caused a visible hitch. */
 function TV() {
   const tex = useCanvasTexture(1024, 460, (ctx, w, h) => drawForecast(ctx, w, h, 0), undefined, 1.25);
-  // Held in a ref so the frame loop can redraw it in place.
-  const texRef = useRef<CanvasTexture>(tex as CanvasTexture);
-  const last = useRef(0);
-  useFrame((state) => {
-    // redraw once a second so the live dot blinks and the chart drifts
-    const tick = Math.floor(state.clock.elapsedTime);
-    if (tick === last.current) return;
-    last.current = tick;
-    const t = texRef.current;
-    const canvas = t.image as HTMLCanvasElement;
-    const ctx = canvas.getContext("2d")!;
-    ctx.setTransform(canvas.width / 1024, 0, 0, canvas.height / 460, 0, 0);
-    ctx.textAlign = "left";
-    drawForecast(ctx, 1024, 460, tick);
-    t.needsUpdate = true;
-  });
   return (
     <Hotspot
       href="/projects/tabet"
