@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { projects } from "@/content/projects";
 import { site } from "@/content/site";
-import { navStations } from "@/content/stations";
+import { Arrow } from "@/components/Arrow";
 
 const INK = "#1d3aa0"; // ballpoint blue for the handwriting
 
@@ -25,13 +25,12 @@ function subscribeTucked(onChange: () => void) {
   };
 }
 
-// Only the spots the menus list: the blog row waits for a first post.
 const club = [
   { pos: "GK", label: "about", href: "/about" },
   { pos: "DEF", label: "resume", href: "/resume" },
   { pos: "MID", label: "blog", href: "/blog" },
   { pos: "FWD", label: "contact", href: "/contact" },
-].filter((c) => navStations.some((s) => s.href === c.href));
+];
 
 /** A little hand-drawn shirt in the corner of the sheet. */
 function ShirtDoodle() {
@@ -106,8 +105,10 @@ export function Clipboard() {
             type="button"
             onClick={toggle}
             aria-expanded={!tucked}
-            aria-label={tucked ? "Pull out the team sheet" : "Tuck the team sheet away"}
-            className="absolute -top-3 left-1/2 h-9 w-28 -translate-x-1/2 rounded-lg bg-[linear-gradient(180deg,#eef1f5,#a9b0ba)] shadow-[0_3px_6px_rgba(0,0,0,0.35)] outline-none transition hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-lily"
+            aria-label={tucked ? "Show the team sheet" : "Hide the team sheet"}
+            // Focus: a gold ring with a dark inner edge, so it stands out against the
+            // light metal, the wooden board and the dark room alike.
+            className="absolute -top-3 left-1/2 h-9 w-28 -translate-x-1/2 rounded-lg bg-[linear-gradient(180deg,#eef1f5,#a9b0ba)] shadow-[0_3px_6px_rgba(0,0,0,0.35)] outline-none transition hover:-translate-y-0.5 focus-visible:shadow-[0_0_0_2px_#0c1636,0_0_0_5px_#c9a55a]"
           >
             <span className="absolute inset-x-4 top-2 h-2 rounded-full bg-[#7d8590]/60" />
             <span className="absolute bottom-1.5 left-3 h-2.5 w-2.5 rounded-full bg-[#8d949e]" />
@@ -135,7 +136,16 @@ export function Clipboard() {
               </div>
             </div>
 
-            <p className="mt-1 font-marker text-[12px] tracking-wider text-navy">STARTING XI</p>
+            <div className="mt-1 flex items-baseline justify-between gap-2">
+              <p className="font-marker text-[12px] tracking-wider text-navy">STARTING XI</p>
+              {/* the cabinet's overview of every project */}
+              <Link href="/projects" className="group inline-flex items-center gap-1 font-marker text-[11px] uppercase tracking-wider" style={{ color: INK }}>
+                <span className="bg-[linear-gradient(transparent_60%,rgba(201,165,90,0.45)_60%)] bg-[length:0%_100%] bg-no-repeat transition-[background-size] duration-300 group-hover:bg-[length:100%_100%]">
+                  all projects
+                </span>
+                <Arrow className="h-3 w-3" />
+              </Link>
+            </div>
             <ul>
               {projects.map((p, i) => (
                 <Row key={p.slug} num={String(9 + i)} href={`/projects/${p.slug}`}>

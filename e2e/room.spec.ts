@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 import { projects } from "../src/content/projects";
-import { navStations } from "../src/content/stations";
 import { clickObject, trackErrors, waitForRoom } from "./helpers";
 
 test.describe("the 3D room", () => {
@@ -68,13 +67,11 @@ test.describe("the team sheet", () => {
     await waitForRoom(page);
 
     // Each row reads as its shirt number or position, then the name: "GK about".
-    // The blog row only shows once there's a post.
-    const rows = [["GK", "about"], ["DEF", "resume"], ["MID", "blog"], ["FWD", "contact"]].filter(([, label]) =>
-      navStations.some((s) => s.href === `/${label}`),
-    );
-    for (const [pos, label] of rows) {
-      await page.getByRole("link", { name: `${pos} ${label}`, exact: true }).click();
-      await expect(page).toHaveURL(new RegExp(`/${label}/?$`));
+    // "All projects" opens the cabinet's overview.
+    const rows = [["GK about", "about"], ["DEF resume", "resume"], ["MID blog", "blog"], ["FWD contact", "contact"], ["all projects", "projects"]];
+    for (const [name, path] of rows) {
+      await page.getByRole("link", { name, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/${path}/?$`));
       // Wait for the page's card before pressing Escape: in WebKit a key pressed
       // mid-navigation could land before the page was listening (a flaky failure).
       await expect(page.getByRole("link", { name: "Back to the room" }).last()).toBeVisible();
@@ -83,11 +80,10 @@ test.describe("the team sheet", () => {
       await expect(page).toHaveURL(/\/personal-website\/?$/);
     }
 
-    const clip = page.getByRole("button", { name: /team sheet/ });
-    await clip.click();
-    await expect(page.getByRole("button", { name: "Pull out the team sheet" })).toBeVisible();
-    await page.getByRole("button", { name: "Pull out the team sheet" }).click();
-    await expect(page.getByRole("button", { name: "Tuck the team sheet away" })).toBeVisible();
+    await page.getByRole("button", { name: "Hide the team sheet" }).click();
+    await expect(page.getByRole("button", { name: "Show the team sheet" })).toBeVisible();
+    await page.getByRole("button", { name: "Show the team sheet" }).click();
+    await expect(page.getByRole("button", { name: "Hide the team sheet" })).toBeVisible();
 
     await page.getByRole("link", { name: `9 ${projects[0].short ?? projects[0].title}`, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/projects/${projects[0].slug}/?$`));
@@ -98,23 +94,32 @@ test.describe("the team sheet", () => {
     test.skip(isMobile, "the team sheet is desktop only");
     await page.goto("");
     await waitForRoom(page);
-    await page.getByRole("button", { name: "Tuck the team sheet away" }).click();
-    await expect(page.getByRole("button", { name: "Pull out the team sheet" })).toBeVisible();
+    await page.getByRole("button", { name: "Hide the team sheet" }).click();
+    await expect(page.getByRole("button", { name: "Show the team sheet" })).toBeVisible();
     await page.reload();
     await waitForRoom(page);
-    await expect(page.getByRole("button", { name: "Tuck the team sheet away" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Hide the team sheet" })).toBeVisible();
   });
+});
 
-  test("leaves the blog out until it has a post", async ({ page, isMobile }) => {
-    test.skip(isMobile, "the team sheet is desktop only");
-    test.skip(navStations.some((s) => s.href === "/blog"), "the blog has posts");
-    await page.goto("");
-    await waitForRoom(page);
-    await expect(page.getByRole("link", { name: "MID blog", exact: true })).toHaveCount(0);
-    // ...but the page itself still works.
-    await page.goto("blog/");
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  });
+test("the bottom bar steps About, Projects, Resume, Blog, Contact and wraps", async ({ page }) => {
+  // Five camera moves; give it the long timeout.
+  test.slow();
+  const sections = ["About", "Projects", "Resume", "Blog", "Contact"];
+  await page.goto("about/");
+  await waitForRoom(page);
+  const bar = page.locator("nav", { has: page.locator('[aria-current="page"]') });
+  for (let i = 0; i <= sections.length; i++) {
+    const here = sections[i % 5];
+    const before = sections[(i + 4) % 5];
+    const after = sections[(i + 1) % 5];
+    await expect(bar.locator('[aria-current="page"]')).toHaveText(here);
+    await expect(bar.getByRole("link").first()).toHaveText(before);
+    await expect(bar.getByRole("link").last()).toHaveText(after);
+    if (i === sections.length) break;
+    await bar.getByRole("link").last().click();
+    await expect(page).toHaveURL(new RegExp(`/${after.toLowerCase()}/?$`));
+  }
 });
 
 test.describe("first screen", () => {

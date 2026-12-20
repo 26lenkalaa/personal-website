@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Clipboard } from "@/components/Clipboard";
 import { site } from "@/content/site";
-import { navStations, stationIndex, stations } from "@/content/stations";
+import { stationIndex, stations } from "@/content/stations";
 import { Arrow } from "@/components/Arrow";
 
 /**
@@ -26,20 +26,18 @@ export function HUD() {
   const brandTail = words[words.length - 1].toLowerCase();
   const index = stationIndex(pathname);
   const focused = index >= 0;
-  // Flip between the spots the menus list. A spot left out of them (the blog,
-  // reached through the bookshelf) still flips to its neighbours.
-  const ring = stations.filter((s, i) => i === index || navStations.includes(s));
-  const at = Math.max(0, ring.indexOf(stations[index]));
-  const prev = ring[(at - 1 + ring.length) % ring.length];
-  const next = ring[(at + 1) % ring.length];
+  // One cycle through every spot, in the order stations.ts lists them.
+  const n = stations.length;
+  const prev = stations[(index - 1 + n) % n];
+  const next = stations[(index + 1) % n];
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && e.target.closest("input, textarea")) return;
       if (pathname.startsWith("/simple")) return;
       if (document.querySelector("dialog[open]")) return; // an enlarged view is open
-      if (e.key === "ArrowLeft") router.push(focused ? prev.href : navStations[0].href);
-      if (e.key === "ArrowRight") router.push(focused ? next.href : navStations[0].href);
+      if (e.key === "ArrowLeft") router.push(focused ? prev.href : stations[0].href);
+      if (e.key === "ArrowRight") router.push(focused ? next.href : stations[0].href);
       if (e.key === "Escape" && focused) router.push("/");
     };
     window.addEventListener("keydown", onKey);
@@ -187,7 +185,7 @@ export function HUD() {
               {/* Only over the room itself: on a "not found" page its card sits here. */}
               {pathname === "/" && <p className="text-xs text-lily/60">Click anything in the room</p>}
               <nav className="pointer-events-auto flex flex-wrap justify-center gap-1 rounded-full bg-navy-deep/80 p-1.5 text-sm backdrop-blur">
-                {navStations.map((s) => (
+                {stations.map((s) => (
                   <Link
                     key={s.href}
                     href={s.href}

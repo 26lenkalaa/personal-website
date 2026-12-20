@@ -36,6 +36,12 @@ body {
    light surfaces (cards, the team sheet, the simple view), which set
    --focus-ring. In the base layer, so a component's own focus style wins. */
 @layer base {
+  /* The ring's colour is set ahead of time, so it shows at full strength at
+     once instead of fading in from the text colour with the element's own
+     colour transitions. */
+  * {
+    outline-color: var(--focus-ring, var(--gold));
+  }
   :focus-visible {
     outline: 2px solid var(--focus-ring, var(--gold));
     outline-offset: 3px;
