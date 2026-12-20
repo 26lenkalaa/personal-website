@@ -182,14 +182,16 @@ export function HUD() {
               exit={{ opacity: 0, y: 12 }}
               className="flex flex-col items-center gap-3 md:hidden"
             >
-              {/* Only over the room itself: on a "not found" page its card sits here. */}
-              {pathname === "/" && <p className="text-xs text-lily/60">Click anything in the room</p>}
+              {/* Only over the room itself, once it's on screen: not on a "not found"
+                  page (its card sits here) or where the room couldn't load. */}
+              {pathname === "/" && roomReady && <p className="text-xs text-lily/60">Click anything in the room</p>}
               <nav className="pointer-events-auto flex flex-wrap justify-center gap-1 rounded-full bg-navy-deep/80 p-1.5 text-sm backdrop-blur">
                 {stations.map((s) => (
                   <Link
                     key={s.href}
                     href={s.href}
-                    className="rounded-full px-4 py-2 text-lily/80 transition hover:bg-lily hover:text-navy"
+                    // Narrow enough for all five on one row on a 375px-wide phone.
+                    className="rounded-full px-2.5 py-2 text-[13px] text-lily/80 transition hover:bg-lily hover:text-navy"
                   >
                     {s.section}
                   </Link>
