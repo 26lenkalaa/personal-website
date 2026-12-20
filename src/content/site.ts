@@ -3,6 +3,8 @@ export const site = {
   name: "Abhinav Lenkala",
   // What the site is called (browser tab, logotype).
   brand: "Abhi's Clubhouse",
+  // Where the site lives (used for link previews).
+  url: "https://26lenkalaa.github.io/personal-website/",
   firstName: "Abhinav",
   initials: "AL",
   number: 19,

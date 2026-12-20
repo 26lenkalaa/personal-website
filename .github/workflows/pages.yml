@@ -29,6 +29,8 @@ jobs:
       - run: npm run build
         env:
           PAGES_BASE_PATH: /personal-website
+      - run: npm run lint
+      - run: npm run test:smoke
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out

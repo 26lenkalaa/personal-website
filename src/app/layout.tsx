@@ -3,6 +3,7 @@ import { Archivo, Graduate, Inter, Permanent_Marker } from "next/font/google";
 import "./globals.css";
 import { ClubhouseCanvas } from "@/components/clubhouse/ClubhouseCanvas";
 import { HUD } from "@/components/HUD";
+import { Providers } from "@/components/Providers";
 import { site } from "@/content/site";
 
 const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: ["wdth"] });
@@ -13,9 +14,21 @@ const marker = Permanent_Marker({ variable: "--nf-marker", subsets: ["latin"], w
 // Collegiate athletic lettering, like a varsity jersey or a club badge.
 const varsity = Graduate({ variable: "--nf-varsity", subsets: ["latin"], weight: "400" });
 
+const description = `${site.name}: ${site.tagline}`;
+
 export const metadata: Metadata = {
-  title: { default: site.brand, template: `%s · ${site.brand}` },
-  description: site.tagline,
+  // Origin only: Next adds the /personal-website base path to file URLs itself.
+  metadataBase: new URL(new URL(site.url).origin),
+  title: { default: `${site.brand} · ${site.name}`, template: `%s · ${site.name}` },
+  description,
+  openGraph: {
+    type: "website",
+    url: site.url,
+    siteName: site.brand,
+    title: `${site.name} · ${site.brand}`,
+    description,
+  },
+  twitter: { card: "summary_large_image", title: `${site.name} · ${site.brand}`, description },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -25,9 +38,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${archivo.variable} ${inter.variable} ${marker.variable} ${varsity.variable} antialiased`}
     >
       <body className="bg-night font-sans text-lily">
-        <ClubhouseCanvas />
-        <HUD />
-        {children}
+        <Providers>
+          <ClubhouseCanvas />
+          <HUD />
+          {children}
+        </Providers>
       </body>
     </html>
   );

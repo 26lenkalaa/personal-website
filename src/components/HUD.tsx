@@ -88,7 +88,7 @@ export function HUD() {
                   <span aria-hidden className="-ml-1.5 h-[2px] w-5 bg-gold" />
                 </span>
               </Link>
-              <p className="mt-4 text-[13px] font-medium text-lily/90">
+              <p className="mt-4 text-[15px] font-semibold text-lily">
                 {site.name} · {site.studying} at Northeastern
               </p>
               <nav className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium md:hidden">
@@ -126,9 +126,20 @@ export function HUD() {
               <Link href={prev.href} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-lily/70 transition hover:bg-lily/10 hover:text-lily">
                 <Arrow dir="left" /> {prev.section}
               </Link>
-              <Link href="/" className="rounded-full bg-lily px-4 py-2 font-semibold text-navy">
-                {stations[index].section}
-              </Link>
+              {/* The current spot: plain text on its own page; from a sub-page
+                  (one project) it leads back to that section's main view. */}
+              {pathname === stations[index].href ? (
+                <span aria-current="page" className="rounded-full bg-lily px-4 py-2 font-semibold text-navy">
+                  {stations[index].section}
+                </span>
+              ) : (
+                <Link
+                  href={stations[index].href}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-lily px-4 py-2 font-semibold text-navy transition hover:bg-white"
+                >
+                  <Arrow dir="left" /> All {stations[index].section.toLowerCase()}
+                </Link>
+              )}
               <Link href={next.href} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-lily/70 transition hover:bg-lily/10 hover:text-lily">
                 {next.section} <Arrow />
               </Link>
