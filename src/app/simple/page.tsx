@@ -56,7 +56,7 @@ export default function Simple() {
           </Link>
           <h1 className="mt-8 font-display text-4xl font-extrabold tracking-tight md:text-5xl">{site.name}</h1>
           <p className="mt-2 text-lg text-navy/70">
-            {site.studying} at Northeastern University · {site.location}
+            {site.studying} · {site.standing} · {site.location}
           </p>
           <p className="mt-4 max-w-2xl text-lg leading-relaxed">{site.tagline}</p>
           <div className="mt-6 flex flex-wrap gap-2">

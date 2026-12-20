@@ -96,8 +96,29 @@ export function HUD() {
                 </span>
               </Link>
               <p className="mt-4 text-[15px] font-semibold text-lily">
-                {site.name} · {site.studying} at Northeastern
+                {site.name} · {site.studying}
               </p>
+              <p className="mt-0.5 text-[13px] font-medium text-mist">{site.standing}</p>
+              {/* How to reach me, without opening anything first. */}
+              <ul aria-label="Contact" className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-medium">
+                <li>
+                  <a href={`mailto:${site.email}`} className="text-lily underline decoration-lily/40 underline-offset-4 transition hover:decoration-lily">
+                    {site.email}
+                  </a>
+                </li>
+                {site.links.map((l) => (
+                  <li key={l.href}>
+                    <a
+                      href={l.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-lily underline decoration-lily/40 underline-offset-4 transition hover:decoration-lily"
+                    >
+                      {l.label} <Arrow dir="out" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
               <nav className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium md:hidden">
                 <Link href="/projects" className="text-lily underline decoration-lily/30 underline-offset-4">
                   Projects
@@ -109,9 +130,10 @@ export function HUD() {
                   Simple view
                 </Link>
               </nav>
+              {/* The fast path for recruiters: everything on one plain page. */}
               <Link
                 href="/simple"
-                className="mt-1.5 hidden text-[13px] text-lily/80 underline decoration-lily/30 underline-offset-4 transition hover:text-lily md:inline-block"
+                className="mt-4 hidden items-center gap-2 rounded-full bg-lily px-4 py-2 text-sm font-semibold text-navy shadow-[0_10px_30px_-10px_rgba(0,0,0,0.6)] transition [text-shadow:none] hover:bg-white md:inline-flex"
               >
                 Quick portfolio view <Arrow />
               </Link>

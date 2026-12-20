@@ -90,6 +90,18 @@ test.describe("the team sheet", () => {
   });
 });
 
+test.describe("first screen", () => {
+  test("shows contact links, my standing and the quick portfolio view", async ({ page, isMobile }) => {
+    await page.goto("");
+    const contact = page.getByRole("list", { name: "Contact" });
+    await expect(contact.getByRole("link", { name: "abhi.lenkala@gmail.com" })).toHaveAttribute("href", "mailto:abhi.lenkala@gmail.com");
+    await expect(contact.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/26lenkalaa");
+    await expect(contact.getByRole("link", { name: "LinkedIn" })).toHaveAttribute("href", "https://www.linkedin.com/in/abhinav-lenkala");
+    await expect(page.getByText("Northeastern Honors · Class of 2030")).toBeVisible();
+    if (!isMobile) await expect(page.getByRole("link", { name: "Quick portfolio view" })).toBeVisible();
+  });
+});
+
 test("phones get a link bar to the main sections", async ({ page, isMobile }) => {
   test.skip(!isMobile, "phone only");
   // Load the room once and come back with the back button: reloading it for

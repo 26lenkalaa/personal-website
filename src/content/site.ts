@@ -12,6 +12,8 @@ export const site = {
     "I study AI & Math at Northeastern and build data tools, forecasting models and things for the web.",
   location: "Boston, MA",
   studying: "AI & Math",
+  // Shown under my name in the room's corner and the simple view.
+  standing: "Northeastern Honors · Class of 2030",
   club: "Tottenham Hotspur",
   email: "abhi.lenkala@gmail.com",
   links: [
