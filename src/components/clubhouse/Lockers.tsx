@@ -41,16 +41,164 @@ function Nameplate({ number, mine }: { number: number; mine: boolean }) {
   );
 }
 
-function Boots({ x }: { x: number }) {
+type BootStyle = { upper: string; accent: string; sole: string; pose: "neat" | "angled" | "tipped" | "apart" };
+
+// Every player's boots are different: colours, and how they were left.
+const BOOTS: BootStyle[] = [
+  { upper: "#0b0f1a", accent: "#f5f7fb", sole: "#f5f7fb", pose: "neat" },
+  { upper: "#f5f7fb", accent: "#132257", sole: "#132257", pose: "angled" },
+  { upper: "#132257", accent: "#c9a55a", sole: "#c9a55a", pose: "neat" }, // mine
+  { upper: "#7fb2ff", accent: "#0c1636", sole: "#0c1636", pose: "tipped" },
+  { upper: "#c9d1de", accent: "#132257", sole: "#2a2f3a", pose: "apart" },
+];
+
+/** One football boot: sole with studs, upper, laces and a heel tab. Toe faces +z. */
+function Boot({ style }: { style: BootStyle }) {
   return (
-    <group position={[x, 0.05, LD / 2 + 0.22]}>
-      {[-0.07, 0.07].map((bx) => (
-        <RoundedBox key={bx} args={[0.09, 0.08, 0.26]} radius={0.03} position={[bx, 0, 0]} castShadow>
-          <meshStandardMaterial color={bx < 0 ? "#0b0f1a" : "#0b0f1a"} roughness={0.35} />
-        </RoundedBox>
+    <group>
+      <RoundedBox args={[0.092, 0.018, 0.27]} radius={0.008} position={[0, 0.009, 0]} castShadow>
+        <meshStandardMaterial color={style.sole} roughness={0.5} />
+      </RoundedBox>
+      {[-0.09, -0.03, 0.04, 0.1].map((z) =>
+        [-0.026, 0.026].map((x) => (
+          <mesh key={`${x}${z}`} position={[x, -0.004, z]}>
+            <cylinderGeometry args={[0.007, 0.006, 0.01, 8]} />
+            <meshStandardMaterial color={style.sole} roughness={0.5} />
+          </mesh>
+        )),
+      )}
+      <RoundedBox args={[0.088, 0.062, 0.24]} radius={0.028} smoothness={4} position={[0, 0.045, -0.01]} castShadow>
+        <meshStandardMaterial color={style.upper} roughness={0.32} />
+      </RoundedBox>
+      {/* laces */}
+      {[0.0, 0.025, 0.05].map((z) => (
+        <mesh key={z} position={[0, 0.077, z - 0.02]}>
+          <boxGeometry args={[0.05, 0.004, 0.008]} />
+          <meshStandardMaterial color={style.accent} roughness={0.6} />
+        </mesh>
+      ))}
+      {/* heel tab and side stripe */}
+      <mesh position={[0, 0.06, -0.127]}>
+        <boxGeometry args={[0.03, 0.05, 0.006]} />
+        <meshStandardMaterial color={style.accent} roughness={0.5} />
+      </mesh>
+      {[-1, 1].map((sd) => (
+        <mesh key={sd} position={[sd * 0.0445, 0.04, 0]} rotation-y={(sd * Math.PI) / 2}>
+          <planeGeometry args={[0.16, 0.012]} />
+          <meshStandardMaterial color={style.accent} roughness={0.5} />
+        </mesh>
       ))}
     </group>
   );
+}
+
+function Boots({ style }: { style: BootStyle }) {
+  // [x, rotY, tiltZ] for the left and right boot, by how they were left
+  const poses: Record<BootStyle["pose"], [number, number, number][]> = {
+    neat: [
+      [-0.06, 0, 0],
+      [0.06, 0, 0],
+    ],
+    angled: [
+      [-0.07, 0.25, 0],
+      [0.06, -0.15, 0],
+    ],
+    tipped: [
+      [-0.07, 0.1, 0],
+      [0.09, -0.6, 1.35],
+    ],
+    apart: [
+      [-0.13, 0.35, 0],
+      [0.1, -0.3, 0],
+    ],
+  };
+  return (
+    <group position={[0, 0.012, LD / 2 + 0.22]}>
+      {poses[style.pose].map(([x, ry, rz], i) => (
+        <group key={i} position={[x, rz ? 0.045 : 0, 0]} rotation={[0, ry, rz]}>
+          <Boot style={style} />
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function Towel({ color, position }: { color: string; position: [number, number, number] }) {
+  return (
+    <RoundedBox args={[0.34, 0.09, 0.28]} radius={0.03} position={position}>
+      <meshStandardMaterial color={color} roughness={1} />
+    </RoundedBox>
+  );
+}
+
+function Headphones() {
+  return (
+    <group position={[0.16, 1.9, 0]} rotation={[0.2, 0.4, 0]}>
+      <mesh rotation-x={Math.PI / 2}>
+        <torusGeometry args={[0.07, 0.01, 8, 24, Math.PI]} />
+        <meshStandardMaterial color="#14171f" roughness={0.4} />
+      </mesh>
+      {[-1, 1].map((sd) => (
+        <mesh key={sd} position={[sd * 0.07, 0, 0]} rotation-z={Math.PI / 2}>
+          <cylinderGeometry args={[0.03, 0.03, 0.025, 20]} />
+          <meshStandardMaterial color={sd < 0 ? "#14171f" : "#14171f"} roughness={0.4} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function Cap() {
+  return (
+    <group position={[0.15, 1.89, 0]} rotation-y={-0.5}>
+      <mesh>
+        <sphereGeometry args={[0.075, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <meshStandardMaterial color={C.navy} roughness={0.8} />
+      </mesh>
+      <mesh position={[0, 0.003, 0.09]} rotation-x={-0.12}>
+        <boxGeometry args={[0.13, 0.008, 0.07]} />
+        <meshStandardMaterial color={C.navy} roughness={0.8} />
+      </mesh>
+      <mesh position={[0, 0.076, 0]}>
+        <sphereGeometry args={[0.01, 8, 8]} />
+        <meshStandardMaterial color={C.lily} />
+      </mesh>
+    </group>
+  );
+}
+
+function ShinPads() {
+  return (
+    <group position={[0.14, 1.95, -0.06]}>
+      {[-0.05, 0.05].map((x, i) => (
+        <group key={x} position={[x, 0, 0]} rotation={[-0.25, 0, i ? 0.08 : -0.06]}>
+          <RoundedBox args={[0.08, 0.15, 0.02]} radius={0.01}>
+            <meshStandardMaterial color={C.lily} roughness={0.5} />
+          </RoundedBox>
+          <mesh position={[0, 0, 0.011]}>
+            <planeGeometry args={[0.05, 0.11]} />
+            <meshStandardMaterial color={C.navySoft} roughness={0.5} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** What sits on each player's top shelf. */
+function ShelfItem({ index }: { index: number }) {
+  switch (index) {
+    case 1:
+      return <Headphones />;
+    case 2:
+      return <Towel color={C.navySoft} position={[0.18, 1.92, 0]} />;
+    case 3:
+      return <Cap />;
+    case 4:
+      return <ShinPads />;
+    default:
+      return <Towel color={C.lily} position={[0.18, 1.92, 0]} />;
+  }
 }
 
 /** My shirt: hangs in the locker, then comes out to meet you on the About page. */
@@ -120,9 +268,7 @@ function Locker({ index, oak }: { index: number; oak: Texture }) {
         <boxGeometry args={[LW - 0.03, 0.025, LD - 0.04]} />
         <meshStandardMaterial map={oak} roughness={0.5} />
       </mesh>
-      <RoundedBox args={[0.34, 0.09, 0.28]} radius={0.03} position={[0.18, 1.92, 0]}>
-        <meshStandardMaterial color={C.lily} roughness={1} />
-      </RoundedBox>
+      <ShelfItem index={index} />
       {/* hanger rail, hanger and downlight */}
       <mesh position={[0, 1.8, -0.06]} rotation-z={Math.PI / 2}>
         <cylinderGeometry args={[0.008, 0.008, LW - 0.04]} />
@@ -150,7 +296,7 @@ function Locker({ index, oak }: { index: number; oak: Texture }) {
           <Shirt number={NUMBERS[index]} />
         </group>
       )}
-      <Boots x={0} />
+      <Boots style={BOOTS[index]} />
     </group>
   );
 }

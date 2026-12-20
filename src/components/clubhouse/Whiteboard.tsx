@@ -12,7 +12,8 @@ import { Sign } from "./Sign";
 const BW = 1.6;
 const BH = 1.03;
 const CENTER_Y = 1.36;
-export const BOARD_POS: [number, number, number] = [4.45, 0, -2.2];
+// Far enough off the wall that the feet and all four wheels clear it.
+export const BOARD_POS: [number, number, number] = [4.3, 0, -2.2];
 export const BOARD_ROT = -(Math.PI / 2 - 0.25);
 
 // 4-3-3, attacking to the right. [x, y] as fractions of the pitch.
