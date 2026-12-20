@@ -92,7 +92,9 @@ export default function Scene() {
   return (
     <Canvas
       shadows
-      dpr={light ? [1, 1.25] : [1, 2]}
+      // Never render below 1.5x on desktop: dropping resolution is what made text
+      // blurry. When frames drop, the heavy effects go first instead.
+      dpr={lite ? [1, 1.5] : degraded ? [1.5, 1.5] : [1, 2]}
       camera={{ position: homeView.position, fov: 45, near: 0.05, far: 80 }}
       gl={{ antialias: false, toneMapping: AgXToneMapping, toneMappingExposure: 1.6 }}
       // Clicking anything that isn't an object takes you back to the room.
@@ -126,7 +128,7 @@ export default function Scene() {
       </Suspense>
       <CameraRig />
       <EffectComposer multisampling={0} enableNormalPass={false}>
-        {light ? <></> : <N8AO aoRadius={0.8} intensity={2.2} distanceFalloff={0.6} quality="medium" halfRes />}
+        {light ? <></> : <N8AO aoRadius={0.8} intensity={2.2} distanceFalloff={0.6} quality="medium" />}
         <Bloom mipmapBlur luminanceThreshold={1.1} intensity={0.28} radius={0.5} />
         <Vignette offset={0.32} darkness={0.6} />
         <SMAA />

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { FocusCard } from "@/components/FocusCard";
 import { site } from "@/content/site";
+import { Arrow } from "@/components/Arrow";
 
 export const metadata: Metadata = { title: "Contact" };
 
@@ -23,7 +24,7 @@ export default function Contact() {
             rel="noreferrer"
             className="rounded-full border border-navy/20 px-4 py-1.5 text-sm font-semibold text-navy transition hover:bg-navy hover:text-lily"
           >
-            {l.label} ↗
+            {l.label} <Arrow dir="out" />
           </a>
         ))}
       </div>

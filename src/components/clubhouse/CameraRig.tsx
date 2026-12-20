@@ -59,16 +59,16 @@ export function CameraRig() {
       look.set(...homeView.look);
       const visibleHalf = (z - FIT_DEPTH) * tanHalf * aspect;
       const pan = Math.max(0, FIT_HALF_WIDTH - visibleHalf);
-      look.x += Math.sin(state.clock.elapsedTime * 0.25) * pan;
+      look.x += Math.sin(state.clock.elapsedTime * 0.15) * pan;
     }
 
-    // Gentle parallax from the mouse: more in the overview, less up close.
-    const sway = station ? 0.06 : 0.4;
+    // A hint of parallax from the mouse, just enough to feel alive.
+    const sway = station ? 0.015 : 0.1;
     pos.x += pointer.x * sway;
-    pos.y += pointer.y * sway * 0.4;
+    pos.y += pointer.y * sway * 0.3;
 
     // Ease with a little more patience than linear, so moves feel like a dolly.
-    const t = 1 - Math.exp(-Math.min(delta, 0.05) * 2.4);
+    const t = 1 - Math.exp(-Math.min(delta, 0.05) * 1.9);
     camera.position.lerp(pos, t);
     currentLook.current.lerp(look, t);
     camera.lookAt(currentLook.current);

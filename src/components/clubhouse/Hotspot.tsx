@@ -61,7 +61,7 @@ export function Hotspot({
   useFrame((_, dt) => {
     const g = ref.current;
     if (!g) return;
-    const s = live ? 1.025 : 1;
+    const s = live ? 1.012 : 1;
     g.scale.lerp(target.set(s, s, s), 1 - Math.exp(-dt * 12));
     if (live) {
       glow.on = true;

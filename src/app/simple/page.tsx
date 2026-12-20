@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { projects } from "@/content/projects";
 import { site } from "@/content/site";
+import { Arrow } from "@/components/Arrow";
 
 export const metadata: Metadata = { title: "Simple view" };
 
@@ -44,8 +45,8 @@ export default function Simple() {
     <div className="fixed inset-0 z-40 overflow-y-auto bg-lily text-navy">
       <div className="mx-auto max-w-3xl px-5 pb-20 pt-10 md:px-8 md:pt-16">
         <header>
-          <Link href="/" className="text-sm font-semibold text-navy/60 transition hover:text-navy">
-            ← Back to the 3D room
+          <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy/60 transition hover:text-navy">
+            <Arrow dir="left" /> Back to the 3D room
           </Link>
           <h1 className="mt-8 font-display text-4xl font-extrabold tracking-tight md:text-5xl">{site.name}</h1>
           <p className="mt-2 text-lg text-navy/70">
@@ -58,7 +59,7 @@ export default function Simple() {
             </a>
             {site.links.map((l) => (
               <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className={pill}>
-                {l.label} ↗
+                {l.label} <Arrow dir="out" />
               </a>
             ))}
             {site.resumeUrl && (
@@ -100,7 +101,7 @@ export default function Simple() {
                     <div className="mt-3 flex gap-2">
                       {p.links.map((l) => (
                         <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className={pill}>
-                          {l.label} ↗
+                          {l.label} <Arrow dir="out" />
                         </a>
                       ))}
                     </div>

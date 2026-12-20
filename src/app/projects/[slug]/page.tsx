@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { FocusCard } from "@/components/FocusCard";
 import { projects } from "@/content/projects";
+import { Arrow } from "@/components/Arrow";
 
 export function generateStaticParams() {
   return projects.map((p) => ({ slug: p.slug }));
@@ -56,7 +57,7 @@ async function Project({ params }: { params: PageProps<"/projects/[slug]">["para
                   rel="noreferrer"
                   className="rounded-full border border-navy/20 px-4 py-1.5 text-sm font-semibold text-navy transition hover:bg-navy hover:text-lily"
                 >
-                  {l.label} ↗
+                  {l.label} <Arrow dir="out" />
                 </a>
               ))}
             </div>

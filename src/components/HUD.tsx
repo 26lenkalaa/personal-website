@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { site } from "@/content/site";
 import { stationIndex, stations } from "@/content/stations";
+import { Arrow } from "@/components/Arrow";
 
 /**
  * Name in the corner, and a bar at the bottom for moving around the room.
@@ -53,7 +54,7 @@ export function HUD() {
               className="group flex items-center gap-2 rounded-full bg-lily py-2.5 pl-3 pr-5 text-sm font-semibold text-navy shadow-[0_10px_30px_-10px_rgba(0,0,0,0.6)] transition hover:bg-white"
             >
               <span className="grid h-6 w-6 place-items-center rounded-full bg-navy text-lily transition group-hover:-translate-x-0.5">
-                ←
+                <Arrow dir="left" className="h-3.5 w-3.5" />
               </span>
               Back to the room
               <kbd className="ml-1 hidden rounded border border-navy/15 px-1.5 text-[10px] font-medium text-navy/50 md:inline">
@@ -84,8 +85,11 @@ export function HUD() {
                 </div>
               </div>
               <nav className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 pl-[52px] text-sm font-medium">
-                <Link href="/projects" className="text-lily underline decoration-lily/30 underline-offset-4 transition hover:decoration-lily">
-                  Featured projects →
+                <Link href="/projects" className="group inline-flex items-center gap-1.5 text-lily">
+                  <span className="underline decoration-lily/30 underline-offset-4 transition group-hover:decoration-lily">
+                    Featured projects
+                  </span>
+                  <Arrow className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
                 </Link>
                 <Link href="/resume" className="text-lily/80 underline decoration-lily/20 underline-offset-4 transition hover:text-lily hover:decoration-lily">
                   Resume
@@ -109,14 +113,14 @@ export function HUD() {
               exit={{ opacity: 0, y: 12 }}
               className="pointer-events-auto flex items-center gap-1 rounded-full bg-navy-deep/80 p-1.5 text-sm backdrop-blur"
             >
-              <Link href={prev.href} className="rounded-full px-4 py-2 text-lily/70 transition hover:bg-lily/10 hover:text-lily">
-                ← {prev.section}
+              <Link href={prev.href} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-lily/70 transition hover:bg-lily/10 hover:text-lily">
+                <Arrow dir="left" /> {prev.section}
               </Link>
               <Link href="/" className="rounded-full bg-lily px-4 py-2 font-semibold text-navy">
                 {stations[index].section}
               </Link>
-              <Link href={next.href} className="rounded-full px-4 py-2 text-lily/70 transition hover:bg-lily/10 hover:text-lily">
-                {next.section} →
+              <Link href={next.href} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-lily/70 transition hover:bg-lily/10 hover:text-lily">
+                {next.section} <Arrow />
               </Link>
             </motion.nav>
           ) : (
