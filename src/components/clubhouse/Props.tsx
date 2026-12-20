@@ -25,11 +25,11 @@ export function usePentagons(radius: number) {
   }, [radius]);
 }
 
-export function MiniBall({ radius = 0.11 }: { radius?: number }) {
+export function MiniBall({ radius = 0.11, castShadow = true }: { radius?: number; castShadow?: boolean }) {
   const pentagons = usePentagons(radius);
   return (
     <group>
-      <mesh castShadow>
+      <mesh castShadow={castShadow}>
         <sphereGeometry args={[radius, 32, 24]} />
         <meshStandardMaterial color={C.lily} roughness={0.45} />
       </mesh>
