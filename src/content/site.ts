@@ -9,7 +9,7 @@ export const site = {
   initials: "AL",
   number: 19,
   tagline:
-    "I study AI and Math at Northeastern and build data tools, forecasting models and things for the web.",
+    "I study AI & Math at Northeastern and build data tools, forecasting models and things for the web.",
   location: "Boston, MA",
   studying: "AI & Math",
   club: "Tottenham Hotspur",
