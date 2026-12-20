@@ -1,10 +1,10 @@
 "use client";
 
-import { useGLTF } from "@react-three/drei";
 import { useMemo } from "react";
 import { type BufferGeometry, type Material, Matrix4, Mesh, type MeshStandardMaterial, type Object3D, type Texture } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { withBase } from "@/lib/withBase";
+import { assetUrl } from "@/lib/assets";
+import { useGLB } from "./loaders";
 
 /**
  * A model from public/models (made in Blender, see blender/), cloned so each
@@ -20,7 +20,7 @@ export function useModel(
   tweak?: (mesh: Mesh, mat: MeshStandardMaterial) => Material | null | void,
   { merge = false }: { merge?: boolean } = {},
 ) {
-  const { scene } = useGLTF(withBase(`/models/${file}`));
+  const { scene } = useGLB(assetUrl(`/models/${file}`));
   return useMemo(() => {
     const o = scene.clone(true);
     o.traverse((m: Object3D) => {
@@ -39,7 +39,7 @@ export function useModel(
   }, [scene]);
 }
 
-export const preloadModel = (file: string) => useGLTF.preload(withBase(`/models/${file}`));
+export const preloadModel = (file: string) => useGLB.preload(assetUrl(`/models/${file}`));
 
 // A stable number per object, for building comparison keys.
 const ids = new WeakMap<object, number>();

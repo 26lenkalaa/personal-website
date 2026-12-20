@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useRef } from "react";
+import { useRef } from "react";
 import { AdditiveBlending, Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, type Group, type Texture } from "three";
 import { site } from "@/content/site";
 import { springOut, rng, useCanvasTexture, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
@@ -12,6 +12,7 @@ import { Shirt, drawKitName, drawKitNumber } from "./Shirt";
 import { Boot, type BootStyle } from "./Boot";
 import { Honour } from "./Honours";
 import { crispOnCompile, preloadModel, useModel } from "./useModel";
+import { Optional } from "./Optional";
 
 const N = 5;
 const LW = 0.92;
@@ -128,25 +129,25 @@ preloadModel("shinpads.glb");
 // the shelf top is at y = 1.8725
 function Headphones() {
   return (
-    <Suspense fallback={null}>
+    <Optional>
       <ShelfModel file="headphones.glb" position={[0.16, 1.8725, 0]} rotationY={0.4} />
-    </Suspense>
+    </Optional>
   );
 }
 
 function Cap() {
   return (
-    <Suspense fallback={null}>
+    <Optional>
       <ShelfModel file="cap.glb" position={[0.15, 1.8725, 0]} rotationY={-0.5} />
-    </Suspense>
+    </Optional>
   );
 }
 
 function ShinPads() {
   return (
-    <Suspense fallback={null}>
+    <Optional>
       <ShelfModel file="shinpads.glb" position={[0.14, 1.8725, -0.06]} />
-    </Suspense>
+    </Optional>
   );
 }
 
@@ -289,14 +290,14 @@ function Locker({ index, oak, back }: { index: number; oak: Texture; back: Textu
   return (
     <group position={[lockerX(index), 0, 0]}>
       {/* the cubicle: frame, header, slatted back, shelf, rail, quilted seat; modelled in Blender */}
-      <Suspense fallback={null}>
+      <Optional>
         <LockerModel oak={oak} back={back} mine={mine} />
-      </Suspense>
+      </Optional>
       <ShelfItem index={index} />
       {/* the hanger stays on the rail when my shirt lifts out */}
-      <Suspense fallback={null}>
+      <Optional>
         <Hanger />
-      </Suspense>
+      </Optional>
       <LightCone strength={mine ? 1.8 : 1} />
       <Nameplate number={PLAYERS[index].number} name={PLAYERS[index].name} mine={mine} />
 
@@ -336,9 +337,9 @@ function Bench({ oak }: { oak: Texture }) {
   return (
     <group position={[0, 0, LD / 2 + 0.3]}>
       {/* upholstered top, oak shelf, steel legs and LED strip: modelled in Blender */}
-      <Suspense fallback={null}>
+      <Optional>
         <BenchModel oak={oak} />
-      </Suspense>
+      </Optional>
       {/* the LED's glow on the floor */}
       <mesh position={[0, 0.006, 0.45]} rotation-x={-Math.PI / 2}>
         <planeGeometry args={[width, 0.9]} />
@@ -363,9 +364,9 @@ export function Lockers() {
         <Locker key={i} index={i} oak={oak} back={back} />
       ))}
       <Bench oak={oak} />
-      <Suspense fallback={null}>
+      <Optional>
         <LockerEnds />
-      </Suspense>
+      </Optional>
       <Sign text="ABOUT ME" width={1.2} height={0.24} position={[lockerX(MINE), LH + 0.2, LD / 2 - 0.02]} />
     </Hotspot>
   );

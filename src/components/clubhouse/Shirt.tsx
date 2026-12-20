@@ -1,10 +1,10 @@
 "use client";
 
 import { site } from "@/content/site";
-import { Suspense } from "react";
 import { MeshStandardMaterial, type Texture } from "three";
 import { C, display, useCanvasTexture } from "./helpers";
 import { crispMaps, preloadModel, useModel } from "./useModel";
+import { Optional } from "./Optional";
 
 /** Shirt silhouette: soft shoulders, set-in sleeves and a slightly curved hem. */
 function outline(ctx: CanvasRenderingContext2D, side: "back" | "front") {
@@ -323,9 +323,9 @@ export function Shirt({
 }) {
   const back = useCanvasTexture(512, 600, (ctx, w) => drawShirt(ctx, w, "back", number, name), undefined, sharpness ?? (name ? 2 : 1));
   return (
-    <Suspense fallback={null}>
+    <Optional>
       <ShirtModel back={back} />
-    </Suspense>
+    </Optional>
   );
 }
 

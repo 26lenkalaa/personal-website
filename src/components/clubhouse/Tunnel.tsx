@@ -1,12 +1,12 @@
 "use client";
 
-import { Suspense } from "react";
 import { AdditiveBlending, Color, MeshBasicMaterial, MeshStandardMaterial, type Texture } from "three";
 import { rng, useCanvasTexture, useGlowTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
 import { ROOM, TUNNEL } from "./Room";
 import { preloadModel, useModel } from "./useModel";
+import { Optional } from "./Optional";
 
 const LEN = 5;
 
@@ -215,9 +215,9 @@ export function Tunnel() {
       {/* Inside the hotspot, like the other signs, so clicking it opens Contact too. */}
       <Sign text="CONTACT" width={1.1} height={0.22} position={[0, 2.8, 0.03]} />
       {/* portal, trim, corridor, ribs and lights: modelled in Blender */}
-      <Suspense fallback={null}>
+      <Optional>
         <TunnelModel floorLight={floorLight} />
-      </Suspense>
+      </Optional>
       {/* the light each ceiling fitting throws on the ceiling around it */}
       {ribs.map((z) => (
         <group key={z} position={[0, 0, z]}>

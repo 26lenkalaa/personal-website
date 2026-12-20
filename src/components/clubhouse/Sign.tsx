@@ -1,9 +1,9 @@
 "use client";
 
-import { Suspense } from "react";
 import { MeshStandardMaterial, type BufferGeometry, type Texture } from "three";
 import { C, display, useCanvasTexture } from "./helpers";
 import { crispMaps, preloadModel, useModel } from "./useModel";
+import { Optional } from "./Optional";
 
 // The plaque in sign.glb is modelled 1 x 0.24 m. Its Face (where the words go)
 // is modelled 22 mm in from every edge, tucked under the gold frame, where the
@@ -138,9 +138,9 @@ export function Sign({
   );
   return (
     <group position={position} rotation={rotation}>
-      <Suspense fallback={null}>
+      <Optional>
         <SignModel width={width} height={height} tex={tex} glow={glow} />
-      </Suspense>
+      </Optional>
     </group>
   );
 }

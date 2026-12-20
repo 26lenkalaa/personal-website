@@ -10,7 +10,11 @@ import { Component, useEffect, useState, type ReactNode } from "react";
 
 
 // The loader overlay below covers the wait, so the dynamic import shows nothing itself.
-const Scene = dynamic(() => import("./Scene"), { ssr: false, loading: () => null });
+// A dropped request for the room's code is retried once before giving up.
+const Scene = dynamic(
+  () => import("./Scene").catch(() => new Promise((resolve) => setTimeout(resolve, 1200)).then(() => import("./Scene"))),
+  { ssr: false, loading: () => null },
+);
 
 /** "none" if the browser can't draw 3D; "software" if it draws it without a GPU. */
 function webGLSupport(): "none" | "software" | "gpu" {
@@ -39,30 +43,66 @@ function loadRoomFonts() {
 }
 
 /** Shown instead of the room when the browser can't draw 3D, or drawing it failed. */
-function NoWebGL({ message = "This browser can't show the 3D room, but everything is in the simple view." }: { message?: string }) {
+function NoWebGL({
+  message = "This browser can't show the 3D room, but everything is in the simple view.",
+  retry = false,
+}: {
+  message?: string;
+  retry?: boolean;
+}) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
       <p className="max-w-sm text-lily/80">{message}</p>
-      <Link href="/simple" className="rounded-full bg-lily px-5 py-2.5 font-semibold text-navy">
-        Open the simple view
-      </Link>
+      <div className="flex flex-wrap justify-center gap-3">
+        {retry && (
+          <button type="button" onClick={() => window.location.reload()} className="rounded-full bg-lily px-5 py-2.5 font-semibold text-navy">
+            Reload the room
+          </button>
+        )}
+        <Link
+          href="/simple"
+          className={retry ? "rounded-full border border-lily/40 px-5 py-2.5 font-semibold text-lily" : "rounded-full bg-lily px-5 py-2.5 font-semibold text-navy"}
+        >
+          Open the simple view
+        </Link>
+      </div>
     </div>
   );
 }
 
-/** If anything in the 3D room throws, show the simple-view way out instead of a blank page. */
+// A deploy replaces the site's code files; a page opened just before it can
+// ask for one that no longer exists. Reloading picks up the new version.
+const RELOADED = "clubhouse-reloaded-for-new-version";
+const isStaleCode = (error: Error) =>
+  error.name === "ChunkLoadError" || /loading (css )?chunk|dynamically imported module|importing a module script failed/i.test(error.message);
+
+/**
+ * If anything in the 3D room throws, offer a reload and the simple view
+ * instead of a blank page. (Single objects that fail to load are already left
+ * out on their own; see Optional.) If the room's code itself couldn't load
+ * because a new version was deployed mid-visit, reload once automatically.
+ */
 class RoomErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
   }
-  componentDidCatch() {
+  componentDidCatch(error: Error) {
+    try {
+      if (isStaleCode(error) && !sessionStorage.getItem(RELOADED)) {
+        sessionStorage.setItem(RELOADED, "1");
+        window.location.reload();
+        return;
+      }
+    } catch {
+      // storage blocked: fall through to the message
+    }
     // Clear the loading overlay so it can't sit on top of this message.
     markRoomReady();
   }
   render() {
     return this.state.failed ? (
-      <NoWebGL message="Something went wrong drawing the room. Everything is still in the simple view." />
+      <NoWebGL retry message="The room didn't load properly. Reloading usually fixes it, and everything is in the simple view too." />
     ) : (
       this.props.children
     );
@@ -79,6 +119,14 @@ const quickLinks = [
 export function ClubhouseCanvas() {
   const pathname = usePath();
   const roomReady = useRoomReady();
+  useEffect(() => {
+    if (!roomReady) return;
+    try {
+      sessionStorage.removeItem(RELOADED);
+    } catch {
+      // storage blocked: nothing to clear
+    }
+  }, [roomReady]);
   // If the room still isn't up after a while, say so and offer a way round it.
   const [slow, setSlow] = useState(false);
   useEffect(() => {

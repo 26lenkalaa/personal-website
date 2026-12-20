@@ -92,12 +92,16 @@ test.describe("the team sheet", () => {
 
 test("phones get a link bar to the main sections", async ({ page, isMobile }) => {
   test.skip(!isMobile, "phone only");
+  // Load the room once and come back with the back button: reloading it for
+  // every link took this test past its time limit on CI's GPU-less machines.
+  // The simple view goes last, as it's the one link that leaves the room.
   await page.goto("");
   await waitForRoom(page);
   for (const [name, path] of [["Projects", "projects"], ["Resume", "resume"], ["Simple view", "simple"]]) {
     await page.getByRole("link", { name, exact: true }).first().click();
     await expect(page).toHaveURL(new RegExp(`/${path}/?$`));
-    await page.goto("");
-    await waitForRoom(page);
+    if (path === "simple") break;
+    await page.goBack();
+    await expect(page).toHaveURL(/\/personal-website\/?$/);
   }
 });
