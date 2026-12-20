@@ -122,7 +122,7 @@ export function TrophyCabinet() {
     <Hotspot
       href="/projects"
       label="the trophy cabinet"
-      tag="Projects"
+     
       position={[CABINET_X, 0, ROOM.BACK + D / 2 + 0.06]}
       labelPosition={[0, H + 0.3, 0.4]}
     >

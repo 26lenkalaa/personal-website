@@ -1,5 +1,6 @@
 "use client";
 
+import { markRoomReady, resetRoomReady } from "@/lib/roomReady";
 import { usePath } from "@/lib/usePath";
 import { Environment, Lightformer } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
@@ -7,7 +8,6 @@ import { EffectComposer, SMAA, Vignette } from "@react-three/postprocessing";
 import { useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { AgXToneMapping, type SpotLight } from "three";
-import { BallLoader } from "@/components/SoccerBall";
 import { homeView, stationIndex } from "@/content/stations";
 import { Ball } from "./Ball";
 import { Bookshelf } from "./Bookshelf";
@@ -123,7 +123,12 @@ export default function Scene() {
   // Phones get fewer effects so they stay smooth.
   const [lite] = useState(() => window.matchMedia("(max-width: 767px)").matches);
   const [ready, setReady] = useState(false);
-  const onReady = useCallback(() => setReady(true), []);
+  const onReady = useCallback(() => {
+    setReady(true);
+    // Tell the page the room is up once its first frames have actually drawn.
+    requestAnimationFrame(() => requestAnimationFrame(markRoomReady));
+  }, []);
+  useEffect(() => resetRoomReady, []);
 
   return (
     <>
@@ -172,11 +177,6 @@ export default function Scene() {
         <SMAA />
       </EffectComposer>
     </Canvas>
-    {!ready && (
-      <div className="pointer-events-none absolute inset-0 bg-night">
-        <BallLoader />
-      </div>
-    )}
     </>
   );
 }

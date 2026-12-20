@@ -3,14 +3,13 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { BallLoader } from "@/components/SoccerBall";
+import { useRoomReady } from "@/lib/roomReady";
 import { usePath } from "@/lib/usePath";
 import { useEffect, useState } from "react";
 
-function Loader() {
-  return <BallLoader />;
-}
 
-const Scene = dynamic(() => import("./Scene"), { ssr: false, loading: Loader });
+// The loader overlay below covers the wait, so the dynamic import shows nothing itself.
+const Scene = dynamic(() => import("./Scene"), { ssr: false, loading: () => null });
 
 function hasWebGL() {
   try {
@@ -38,6 +37,7 @@ function NoWebGL() {
 /** The 3D room, fixed behind every page (except the simple view). */
 export function ClubhouseCanvas() {
   const pathname = usePath();
+  const roomReady = useRoomReady();
   // Canvas textures draw text with the page fonts, so wait until they've loaded.
   const [ready, setReady] = useState<"wait" | "ok" | "no-webgl">("wait");
   useEffect(() => {
@@ -51,7 +51,19 @@ export function ClubhouseCanvas() {
   if (pathname.startsWith("/simple")) return null;
   return (
     <div className="fixed inset-0 z-0">
-      {ready === "ok" ? <Scene /> : ready === "no-webgl" ? <NoWebGL /> : <Loader />}
+      {ready === "ok" && <Scene />}
+      {ready === "no-webgl" && <NoWebGL />}
+      {/* One loader for the whole wait (fonts, 3D code, shaders), so the ball
+          never restarts mid-bounce; it fades out once the room has drawn. */}
+      {ready !== "no-webgl" && (
+        <div
+          className={`absolute inset-0 bg-night transition-opacity duration-700 ${
+            roomReady ? "pointer-events-none opacity-0" : "opacity-100"
+          }`}
+        >
+          <BallLoader />
+        </div>
+      )}
     </div>
   );
 }

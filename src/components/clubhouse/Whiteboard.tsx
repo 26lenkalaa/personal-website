@@ -199,7 +199,7 @@ export function Whiteboard() {
     <Hotspot
       href="/resume"
       label="tactics board"
-      tag="Resume"
+     
       position={BOARD_POS}
       rotation={[0, BOARD_ROT, 0]}
       labelPosition={[0, CENTER_Y + BH / 2 + 0.35, 0.3]}

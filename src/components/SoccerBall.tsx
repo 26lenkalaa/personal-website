@@ -57,14 +57,14 @@ export function BallLoader({ label = "Loading the room…" }: { label?: string }
   return (
     <div className="flex h-full flex-col items-center justify-center">
       <div className="relative h-28 w-16">
-        <div className="absolute left-1/2 top-0" style={{ animation: "bounce-ball 0.8s cubic-bezier(.45,0,.55,1) infinite" }}>
-          <div style={{ animation: "spin-ball 1.6s linear infinite" }}>
+        <div className="absolute left-1/2 top-0 will-change-transform" style={{ animation: "bounce-ball 0.9s infinite" }}>
+          <div className="will-change-transform" style={{ animation: "spin-ball 2.4s linear infinite" }}>
             <SoccerBall className="h-14 w-14" />
           </div>
         </div>
         <div
-          className="absolute bottom-0 left-1/2 h-2 w-12 rounded-[50%] bg-black/40 blur-[2px]"
-          style={{ animation: "ball-shadow 0.8s cubic-bezier(.45,0,.55,1) infinite" }}
+          className="absolute bottom-0 left-1/2 h-2 w-12 rounded-[50%] bg-black/50 will-change-transform"
+          style={{ animation: "ball-shadow 0.9s infinite" }}
         />
       </div>
       <p className="mt-5 text-sm text-lily/60">{label}</p>
