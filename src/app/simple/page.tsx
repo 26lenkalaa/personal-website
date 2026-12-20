@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { projects } from "@/content/projects";
 import { site } from "@/content/site";
+import { withBase } from "@/lib/withBase";
 import { Arrow } from "@/components/Arrow";
 
 export const metadata: Metadata = { title: "Simple view" };
@@ -63,8 +64,8 @@ export default function Simple() {
               </a>
             ))}
             {site.resumeUrl && (
-              <a href={site.resumeUrl} className={pill}>
-                Resume PDF
+              <a href={withBase(site.resumeUrl)} target="_blank" rel="noreferrer" className={pill}>
+                Resume PDF <Arrow dir="out" />
               </a>
             )}
           </div>

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { FocusCard } from "@/components/FocusCard";
+import { Arrow } from "@/components/Arrow";
 import { site } from "@/content/site";
+import { withBase } from "@/lib/withBase";
 
 export const metadata: Metadata = { title: "Resume" };
 
@@ -41,18 +43,20 @@ export default function Resume() {
               <li key={c}>{c}</li>
             ))}
           </ul>
-          {site.resumeUrl && (
-            <a
-              href={site.resumeUrl}
-              className="mt-6 inline-block rounded-full border border-navy/20 px-4 py-1.5 text-sm font-semibold text-navy transition hover:bg-navy hover:text-lily"
-            >
-              Download PDF
-            </a>
-          )}
         </>
       }
     >
       <Entries items={site.experience} />
+      {site.resumeUrl && (
+        <a
+          href={withBase(site.resumeUrl)}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-lily transition hover:bg-navy-deep"
+        >
+          Download resume (PDF) <Arrow dir="out" />
+        </a>
+      )}
     </FocusCard>
   );
 }

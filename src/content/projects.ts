@@ -11,7 +11,6 @@ export type Project = {
   body: string[];
 };
 
-// TODO: point each GitHub link at the project's repo instead of the profile.
 const GITHUB = "https://github.com/26lenkalaa";
 
 export const projects: Project[] = [
@@ -21,7 +20,10 @@ export const projects: Project[] = [
     summary:
       "A live Premier League forecasting site. My model gets within 0.008 log loss of the bookmakers' closing odds.",
     tags: ["Python", "Node.js", "Express", "PostgreSQL", "GitHub Actions", "Vercel"],
-    links: [{ label: "GitHub", href: GITHUB }],
+    links: [
+      { label: "Live site", href: "https://ta-bet-ml-model-edition.vercel.app" },
+      { label: "GitHub", href: `${GITHUB}/TaBet` },
+    ],
     body: [
       "TaBet forecasts football matches and publishes them live. I built the Express API and the match, research and notebook pages, and kept an eye on how fast they load.",
       "The model is a Dixon-Coles setup with expected goals, trained on more than 4,000 Premier League matches since 2015 from FPL, API-Football and Supabase. Bootstrap intervals show how uncertain each forecast is.",
@@ -35,7 +37,7 @@ export const projects: Project[] = [
     summary:
       "An iMessage assistant that reminds me to drink water and logs what I text back. Runs entirely on my Mac.",
     tags: ["Python", "SQLite", "AppleScript", "Claude API"],
-    links: [{ label: "GitHub", href: GITHUB }],
+    links: [{ label: "GitHub", href: `${GITHUB}/WaterTracker` }],
     body: [
       "WaterTracker reads my replies straight from the macOS Messages database with SQLite and turns free-text answers into intake logs.",
       "An optional Claude API parser handles messy replies, with a deterministic fallback for when it's off. A doctor command diagnoses missing permissions.",
@@ -49,7 +51,7 @@ export const projects: Project[] = [
     summary:
       "A command-line tool that finds vesicle transition points in plate-reader spectra, built from my lab research.",
     tags: ["Python", "pandas", "SciPy", "scikit-learn"],
-    links: [{ label: "GitHub", href: GITHUB }],
+    links: [{ label: "GitHub", href: `${GITHUB}/Critical-Vesicle-Concentration-Analysis-Through-ML-Model` }],
     body: [
       "The tool detects where vesicles transition in plate-reader spectra using an R² drop breakpoint, and reports a confidence level for each one.",
       "Plate maps are written in YAML, and every file gets its own Markdown and JSON report.",
