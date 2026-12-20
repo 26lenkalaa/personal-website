@@ -1,7 +1,10 @@
 "use client";
 
 import { site } from "@/content/site";
+import { Suspense } from "react";
+import { MeshStandardMaterial, type Texture } from "three";
 import { C, display, useCanvasTexture } from "./helpers";
+import { preloadModel, useModel } from "./useModel";
 
 /** Shirt silhouette: soft shoulders, set-in sleeves and a slightly curved hem. */
 function outline(ctx: CanvasRenderingContext2D, side: "back" | "front") {
@@ -133,7 +136,10 @@ function drawShirt(
   name?: string,
 ) {
   // Base fabric: a touch off-white so it doesn't blow out under the lights.
+  // Fill the whole canvas, not just the shirt, so nothing dark bleeds in at
+  // the edges when the 3D shirt's texture is filtered.
   ctx.fillStyle = "#e9edf3";
+  ctx.fillRect(0, 0, w, 600);
   outline(ctx, side);
   ctx.fill();
 
@@ -261,37 +267,34 @@ function drawShirt(
 export function Shirt({
   number,
   name,
-  width = 0.66,
-  front = false,
   sharpness,
 }: {
   number: number;
   name?: string;
-  width?: number;
-  front?: boolean;
   /** Texture scale; named shirts default to 2x so the lettering stays crisp. */
   sharpness?: number;
 }) {
   const back = useCanvasTexture(512, 600, (ctx, w) => drawShirt(ctx, w, "back", number, name), undefined, sharpness ?? (name ? 2 : 1));
-  const h = width * (600 / 512);
   return (
-    <group>
-      <mesh position={[0, 0, 0.002]} castShadow>
-        <planeGeometry args={[width, h]} />
-        <meshStandardMaterial map={back} transparent alphaTest={0.5} roughness={0.8} side={front ? 0 : 2} />
-      </mesh>
-      {front && <ShirtFront number={number} width={width} />}
-    </group>
+    <Suspense fallback={null}>
+      <ShirtModel back={back} />
+    </Suspense>
   );
 }
 
-function ShirtFront({ number, width }: { number: number; width: number }) {
-  const tex = useCanvasTexture(512, 600, (ctx, w) => drawShirt(ctx, w, "front", number), undefined, 2);
-  const h = width * (600 / 512);
-  return (
-    <mesh rotation-y={Math.PI} position={[0, 0, -0.002]}>
-      <planeGeometry args={[width, h]} />
-      <meshStandardMaterial map={tex} transparent alphaTest={0.5} roughness={0.8} />
-    </mesh>
-  );
+/**
+ * The shirt itself is modelled in Blender: it hangs with real folds, a collar
+ * and cuffs. Its back is mapped exactly to the canvas above, so each player's
+ * name, number and trim are painted on as before.
+ */
+function ShirtModel({ back }: { back: Texture }) {
+  const object = useModel("shirt.glb", (mesh) => {
+    if (mesh.name !== "ShirtBack") return;
+    const map = back.clone();
+    map.flipY = false; // glTF UVs
+    map.needsUpdate = true;
+    return new MeshStandardMaterial({ map, roughness: 0.8 });
+  });
+  return <primitive object={object} />;
 }
+preloadModel("shirt.glb");
