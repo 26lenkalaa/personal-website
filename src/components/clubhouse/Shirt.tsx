@@ -4,7 +4,7 @@ import { site } from "@/content/site";
 import { Suspense } from "react";
 import { MeshStandardMaterial, type Texture } from "three";
 import { C, display, useCanvasTexture } from "./helpers";
-import { preloadModel, useModel } from "./useModel";
+import { crispMaps, preloadModel, useModel } from "./useModel";
 
 /** Shirt silhouette: soft shoulders, set-in sleeves and a slightly curved hem. */
 function outline(ctx: CanvasRenderingContext2D, side: "back" | "front") {
@@ -100,33 +100,79 @@ export function drawKitNumber(
   ctx.restore();
 }
 
-/** The name across the shoulders: big, bold condensed capitals with a thin outline. */
+/**
+ * The name across the shoulders, in the numbers' style: bold condensed
+ * capitals, navy with a thin white pinline inside a navy outline. Every name
+ * gets the same cap height; a long name loses tracking first, is narrowed by
+ * at most 12% after that, and only shrinks if it still doesn't fit.
+ */
 export function drawKitName(
   ctx: CanvasRenderingContext2D,
   name: string,
   cx: number,
   cy: number,
   maxWidth: number,
-  size = 66,
+  {
+    capHeight = 48,
+    tracking = 0.06,
+    stretch = "condensed",
+    pinline = true,
+  }: { capHeight?: number; tracking?: number; stretch?: CanvasFontStretch; pinline?: boolean } = {},
 ) {
   ctx.save();
-  ctx.fontStretch = "condensed";
-  ctx.font = display(size, 800);
-  ctx.letterSpacing = `${Math.round(size * 0.08)}px`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
   const label = name.toUpperCase();
-  const width = ctx.measureText(label).width;
+  // Setting the font resets the stretch, so it's always set second.
+  const setFont = (size: number) => {
+    ctx.font = display(size, 800);
+    ctx.fontStretch = stretch;
+  };
+  setFont(100);
+  const size = (capHeight * 100) / ctx.measureText("H").actualBoundingBoxAscent;
+  setFont(size);
+  // canvas adds the spacing after the last letter too; leave it out of the width
+  const widthAt = (t: number) => {
+    ctx.letterSpacing = `${t * size}px`;
+    return ctx.measureText(label).width - t * size;
+  };
+  let t = tracking;
+  let width = widthAt(t);
+  while (width > maxWidth && t > 0) {
+    t = Math.max(0, t - 0.01);
+    width = widthAt(t);
+  }
+  const sx = Math.max(0.88, Math.min(1, maxWidth / width));
+  const fit = Math.min(1, maxWidth / (width * sx));
   ctx.translate(cx, cy);
-  if (width > maxWidth) ctx.scale(maxWidth / width, 1);
+  ctx.scale(sx * fit, fit);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  // centre the capitals themselves on cy (and undo the trailing spacing's shift)
+  const x = (t * size) / 2;
+  const y = capHeight / 2;
   ctx.lineJoin = "round";
-  ctx.lineWidth = size * 0.06;
   ctx.strokeStyle = C.navy;
-  ctx.strokeText(label, 0, 0);
+  if (pinline) {
+    ctx.lineWidth = capHeight * 0.075;
+    ctx.strokeText(label, x, y);
+    ctx.strokeStyle = C.lily;
+    ctx.lineWidth = capHeight * 0.035;
+    ctx.strokeText(label, x, y);
+  } else {
+    // a navy edge only, which just makes the letters a touch bolder
+    ctx.lineWidth = capHeight * 0.085;
+    ctx.strokeText(label, x, y);
+  }
   ctx.fillStyle = C.navy;
-  ctx.fillText(label, 0, 0);
+  ctx.fillText(label, x, y);
   ctx.restore();
 }
+
+// The back's number is this tall; the name's capitals are 0.29 of it, as on
+// real kits, centred between the collar (its shadow ends at y = 66) and the
+// number's top (y = 266).
+const NUMBER_H = 192;
+const NUMBER_Y = 362;
+const NAME_Y = (66 + (NUMBER_Y - NUMBER_H / 2)) / 2;
 
 function drawShirt(
   ctx: CanvasRenderingContext2D,
@@ -241,10 +287,10 @@ function drawShirt(
   ctx.stroke();
 
   if (side === "back") {
-    if (name) drawKitName(ctx, name, w / 2, 138, 300);
+    if (name) drawKitName(ctx, name, w / 2, NAME_Y, 290, { capHeight: NUMBER_H * 0.29 });
     // Sized like a real kit: about a third of the back's height and at most ~70%
     // of the torso's width, so two-digit numbers keep clear of the side panels.
-    drawKitNumber(ctx, String(number), w / 2, name ? 362 : 340, 192, 200);
+    drawKitNumber(ctx, String(number), w / 2, name ? NUMBER_Y : 340, NUMBER_H, 200);
   } else {
     // crest over the heart (the wearer's left), and HUSKIES across the chest
     drawCrest(ctx, 340, 178, 54);
@@ -293,7 +339,7 @@ function ShirtModel({ back }: { back: Texture }) {
     const map = back.clone();
     map.flipY = false; // glTF UVs
     map.needsUpdate = true;
-    return new MeshStandardMaterial({ map, roughness: 0.8 });
+    return crispMaps(new MeshStandardMaterial({ map, roughness: 0.8 }));
   });
   return <primitive object={object} />;
 }

@@ -4,10 +4,11 @@ import { markRoomReady, resetRoomReady } from "@/lib/roomReady";
 import { usePath } from "@/lib/usePath";
 import { Environment, Lightformer } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { EffectComposer, SMAA, Vignette } from "@react-three/postprocessing";
+import { EffectComposer, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { ToneMappingMode } from "postprocessing";
 import { useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { AgXToneMapping, type SpotLight } from "three";
+import type { SpotLight } from "three";
 import { homeView, stationIndex } from "@/content/stations";
 import { Ball } from "./Ball";
 import { Bookshelf } from "./Bookshelf";
@@ -108,8 +109,8 @@ function Lights() {
     <>
       {/* Low, cool fill so corners fall off into shade; the spots do the work.
           (A strong even fill is what made the room look flat.) */}
-      <ambientLight intensity={0.12} color="#c3ccec" />
-      <hemisphereLight args={["#f1f2f6", "#161a28", 0.42]} />
+      <ambientLight intensity={0.18} color="#c3ccec" />
+      <hemisphereLight args={["#f1f2f6", "#161a28", 0.6]} />
       {/* main overhead light, the only one that casts shadows */}
       <Spot position={[0, 3.3, 1.2]} target={FLOOR_TARGET} angle={1.1} intensity={34} color="#fff7ee" castShadow />
       {/* warm pools on the lockers and the cabinet */}
@@ -143,13 +144,16 @@ export default function Scene() {
       // Hold rendering until shaders have compiled in the background.
       frameloop={ready ? "always" : "never"}
       shadows
-      // Never render below 1.5x on desktop: dropping resolution is what made text
-      // blurry. When frames drop, the heavy effects go first instead.
-      dpr={lite ? [1, 1.5] : [1, 2]}
+      // Up to 2x everywhere: phone screens are 3x, and the old 1.5x cap on phones
+      // stretched the room to twice its rendered size, so lettering looked soft.
+      // Phones skip MSAA instead, which is where their frame time would go.
+      dpr={[1, 2]}
       // A near plane this tight was wasting depth precision and made layered
       // surfaces (wall washes, decals) flicker; nothing gets closer than ~0.4m.
       camera={{ position: homeView.position, fov: 45, near: 0.3, far: 40 }}
-      gl={{ antialias: false, toneMapping: AgXToneMapping, toneMappingExposure: 1.4 }}
+      // Tone mapping itself happens in the effects chain below (the composer turns
+      // the renderer's own off); this exposure feeds it.
+      gl={{ antialias: false, toneMappingExposure: 1.45 }}
       // Clicking anything that isn't an object takes you back to the room.
       onPointerMissed={() => {
         if (focused) router.push("/");
@@ -179,9 +183,18 @@ export default function Scene() {
         </Environment>
       </Suspense>
       <CameraRig />
-      <EffectComposer multisampling={0} enableNormalPass={false}>
+      {/* 4x multisampling smooths geometric edges (light strips, glass frames, shelf
+          noses) far better than SMAA alone, which left them stair-stepped and dotted.
+          Phones keep SMAA only: their dense screens hide jaggies and MSAA costs fill rate. */}
+      <EffectComposer multisampling={lite ? 0 : 4} enableNormalPass={false}>
+        {/* The composer switches the renderer's tone mapping off, so without this the
+            room had none: highlights clipped flat (the white light strips) and the
+            pale walls washed out. Neutral rolls highlights off gently while keeping
+            the club navy, white and gold true to colour. */}
+        <ToneMapping mode={ToneMappingMode.NEUTRAL} />
         <Vignette offset={0.32} darkness={0.6} />
-        <SMAA />
+        {/* SMAA softens small lettering, so only phones (no MSAA) use it */}
+        {lite ? <SMAA /> : null}
       </EffectComposer>
     </Canvas>
     </>

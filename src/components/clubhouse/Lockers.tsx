@@ -4,14 +4,14 @@ import { useFrame } from "@react-three/fiber";
 import { Suspense, useRef } from "react";
 import { AdditiveBlending, Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, type Group, type Texture } from "three";
 import { site } from "@/content/site";
-import { springOut, C, rng, useCanvasTexture, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
+import { springOut, rng, useCanvasTexture, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
-import { Sign } from "./Sign";
+import { Sign, nineSlice } from "./Sign";
 import { ROOM } from "./Room";
 import { Shirt, drawKitName, drawKitNumber } from "./Shirt";
 import { Boot, type BootStyle } from "./Boot";
 import { Honour } from "./Honours";
-import { preloadModel, useModel } from "./useModel";
+import { crispOnCompile, preloadModel, useModel } from "./useModel";
 
 const N = 5;
 const LW = 0.92;
@@ -31,18 +31,38 @@ const PLAYERS: { number: number; name: string }[] = [
 export const LOCKERS_X = 0;
 export const lockerX = (i: number) => (i - (N - 1) / 2) * (LW + GAP);
 
+// Nameplates fill most of the header (0.94 x 0.2 m) so they read from the
+// home view: 4.5:1, with the modelled frame 9-sliced around them. Mine is a
+// little bigger; the header's height is what caps it.
+const PLATE_ASPECT = 4.5;
+const plateSize = (mine: boolean): [number, number] => {
+  const h = mine ? 0.18 : 0.172;
+  return [h * PLATE_ASPECT, h];
+};
+// the face as modelled in locker.glb, whose frame's lip overlaps it by 6 mm
+const MODEL_PLATE: [number, number] = [0.44, 0.11];
+
 function Nameplate({ number, name, mine }: { number: number; name: string; mine: boolean }) {
-  const tex = useCanvasTexture(512, 128, (ctx, w, h) => {
-    ctx.fillStyle = mine ? C.lily : "#dfe4ec";
+  // Big, bold, navy on ivory: the number and the name share the plate, and
+  // both keep clear of the frame's lip.
+  const tex = useCanvasTexture(128 * PLATE_ASPECT, 128, (ctx, w, h) => {
+    ctx.fillStyle = "#eeebe3";
     ctx.fillRect(0, 0, w, h);
-    drawKitName(ctx, name, w * 0.6, h / 2 + 2, 260, 46);
-    drawKitNumber(ctx, String(number), w * 0.16, h / 2, 74, 110);
+    drawKitNumber(ctx, String(number), w * 0.15, h / 2, 84, 124);
+    drawKitName(ctx, name, w * 0.615, h / 2, w * 0.6, { capHeight: 59, tracking: 0.03, stretch: "semi-condensed", pinline: false });
   });
   return (
     <mesh position={[0, LH - 0.1, LD / 2 + 0.022]}>
-      <planeGeometry args={[mine ? 0.52 : 0.44, mine ? 0.13 : 0.11]} />
-      {/* my plate sits right under the brightest light, so tone it down */}
-      <meshStandardMaterial map={tex} roughness={0.5} color={mine ? "#9aa3b3" : "#ffffff"} />
+      <planeGeometry args={plateSize(mine)} />
+      {/* matte, so the spotlights don't lay a sheen over the lettering; my
+          plate sits right under the brightest light, so it's a little dimmer */}
+      <meshStandardMaterial
+        map={tex}
+        roughness={0.85}
+        envMapIntensity={0.5}
+        color={mine ? "#c9ced8" : "#ffffff"}
+        onBeforeCompile={crispOnCompile}
+      />
     </mesh>
   );
 }
@@ -249,8 +269,11 @@ function LockerModel({ oak, back, mine }: { oak: Texture; back: Texture; mine: b
       mesh.castShadow = false;
       return new MeshBasicMaterial({ color: mine ? new Color(1.1, 1.1, 1.15) : new Color(1, 1, 1.05), toneMapped: false });
     }
-    // my nameplate is bigger
-    if (mesh.name === "NameplateFrame" && mine) mesh.scale.setScalar(0.52 / 0.44);
+    // the frame grows with the plate, keeping its modelled rim
+    if (mesh.name === "NameplateFrame") {
+      const [w, h] = plateSize(mine);
+      mesh.geometry = nineSlice(mesh.geometry, (w - MODEL_PLATE[0]) / 2, (h - MODEL_PLATE[1]) / 2);
+    }
   });
   return <primitive object={object} />;
 }

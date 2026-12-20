@@ -6,12 +6,23 @@
 const SCALE = 0.1492; // from the bake
 const EXPOSURE = {
   "shell-floor": 2.0,
-  "shell-ceiling": 1.2,
-  "shell-wall-left": 3.3,
-  "shell-wall-right": 2.67,
-  "shell-wall-back-left": 3.2,
-  "shell-wall-back-right": 1.57,
+  "shell-ceiling": 1.6,
+  "shell-wall-left": 2.15,
+  "shell-wall-right": 1.74,
+  "shell-wall-back-left": 2.08,
+  "shell-wall-back-right": 1.02,
 } as const;
+// Each map is stored stretched to the full 8-bit range (see
+// blender/smooth_lightmaps.py, which prints these factors), so dim surfaces
+// keep smooth gradients instead of a few dozen levels; divided back out here.
+const GAIN: Record<keyof typeof EXPOSURE, number> = {
+  "shell-floor": 2.6757,
+  "shell-ceiling": 1.5954,
+  "shell-wall-left": 8.9783,
+  "shell-wall-right": 8.6824,
+  "shell-wall-back-left": 19.5304,
+  "shell-wall-back-right": 6.0483,
+};
 export type LightmapName = keyof typeof EXPOSURE;
 export const LIGHTMAPS = Object.keys(EXPOSURE) as LightmapName[];
-export const lightmapIntensity = (name: LightmapName) => (Math.PI / SCALE) * EXPOSURE[name];
+export const lightmapIntensity = (name: LightmapName) => ((Math.PI / SCALE) * EXPOSURE[name]) / GAIN[name];

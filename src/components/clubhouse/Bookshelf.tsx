@@ -8,7 +8,7 @@ import { springOut, C, display, text, useCanvasTexture, useEased, useIsAt, useWo
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
 import { Flask } from "./Personal";
-import { preloadModel, useModel } from "./useModel";
+import { crispMaps, preloadModel, useModel } from "./useModel";
 
 // The four textbooks in textbooks.glb, bottom to top, and their cloth colours.
 const TEXTBOOKS = ["Linear Algebra", "Probability", "Discrete Structures", "Program Design"];
@@ -39,7 +39,7 @@ function TextbooksModel() {
     const map = spines[Number(spine[1])].clone();
     map.flipY = false; // glTF UVs
     map.needsUpdate = true;
-    return new MeshStandardMaterial({ map, color: "#ffffff", roughness: mat.roughness });
+    return crispMaps(new MeshStandardMaterial({ map, color: "#ffffff", roughness: mat.roughness }));
   });
   // the stack's base centre, on the second shelf
   return <primitive object={object} position={[-0.45, 0.6, 0.02]} />;
@@ -80,7 +80,11 @@ function NotebookModel({ cover }: { cover: Texture }) {
     const map = cover.clone();
     map.flipY = false; // glTF UVs
     map.needsUpdate = true;
-    return new MeshStandardMaterial({ map, roughness: 0.6 });
+    // the printed cover lies exactly on the board's face: pull it forward in
+    // depth so the two don't fight
+    return crispMaps(
+      new MeshStandardMaterial({ map, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }),
+    );
   });
   return <primitive object={object} />;
 }

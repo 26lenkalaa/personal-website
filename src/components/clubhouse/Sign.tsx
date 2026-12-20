@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 import { MeshStandardMaterial, type BufferGeometry, type Texture } from "three";
 import { C, display, useCanvasTexture } from "./helpers";
-import { preloadModel, useModel } from "./useModel";
+import { crispMaps, preloadModel, useModel } from "./useModel";
 
 // The plaque in sign.glb is modelled 1 x 0.24 m. Its Face (where the words go)
 // is modelled 22 mm in from every edge, tucked under the gold frame, where the
@@ -21,7 +21,7 @@ const FACE_INSET = 2 * (0.022 + FACE_TRIM);
  * size. The model has no vertices near the middle, so nothing in between gets
  * stretched oddly. Works on a copy: every use of a model shares its geometry.
  */
-function nineSlice(source: BufferGeometry, dx: number, dy: number) {
+export function nineSlice(source: BufferGeometry, dx: number, dy: number) {
   const geo = source.clone();
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -60,14 +60,19 @@ function SignModel({ width, height, tex, glow }: { width: number; height: number
     mesh.geometry = nineSlice(mesh.geometry, (width - MODEL_W) / 2 - trim, (height - MODEL_H) / 2 - trim);
     // the lettering; the Face's UVs follow three's convention, so no flip
     if (mesh.name === "Face") {
-      return new MeshStandardMaterial({
-        map: tex,
-        emissiveMap: tex,
-        emissive: "#ffffff",
-        emissiveIntensity: glow,
-        roughness: 0.45,
-        metalness: 0.1,
-      });
+      // Matte enamel: a satin face caught the locker and cabinet spotlights as
+      // a grey sheen over the navy, which washed the lettering out.
+      return crispMaps(
+        new MeshStandardMaterial({
+          map: tex,
+          emissiveMap: tex,
+          emissive: "#ffffff",
+          emissiveIntensity: glow,
+          roughness: 0.85,
+          metalness: 0,
+          envMapIntensity: 0.6,
+        }),
+      );
     }
     if (mat.name === "SignGold") {
       softenNormals(mesh.geometry);

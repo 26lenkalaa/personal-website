@@ -32,9 +32,12 @@ export const text = (size: number, weight = 500) =>
 
 // Lettered textures are drawn at a multiple of their nominal size so text stays
 // crisp up close and on high-density screens. Phones get a smaller boost.
-const SHARP =
-  typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches ? 1.25 : 2;
-const MAX_SIDE = 3072;
+const PHONE = typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches;
+const SHARP = PHONE ? 1.25 : 2;
+// Phones render at 2x at most, so a canvas drawn finer than that only costs
+// graphics memory; they also get a smaller size cap.
+const MAX_SCALE = PHONE ? 2 : Infinity;
+const MAX_SIDE = PHONE ? 2048 : 3072;
 
 /**
  * Draws once into a 2D canvas and returns it as a texture. Draw functions work
@@ -51,7 +54,7 @@ export function useCanvasTexture(
   // Drawn once per mount: draw functions only read static content.
   return useMemo(() => {
     const wanted = scale ?? (repeat ? 1 : SHARP);
-    const s = Math.min(wanted, MAX_SIDE / Math.max(width, height));
+    const s = Math.min(wanted, MAX_SCALE, MAX_SIDE / Math.max(width, height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(width * s);
     canvas.height = Math.round(height * s);
@@ -148,56 +151,201 @@ export function rng(seed: number) {
   };
 }
 
-/** Procedural wood grain: long wavy streaks over a warm base. */
-export function useWoodTexture(base = C.wood, repeat: [number, number] = [1, 1], seed = 7) {
-  return useSharedPattern(
-    `wood:${base}:${seed}`,
-    512,
-    (ctx, w, h) => {
-      const r = rng(seed);
-      ctx.fillStyle = base;
-      ctx.fillRect(0, 0, w, h);
-      // Fine, low-contrast grain: bold streaks and knots read as cartoon wood.
-      for (let i = 0; i < 220; i++) {
-        const y0 = r() * h;
-        const amp = 1 + r() * 3;
-        const freq = 0.003 + r() * 0.006;
-        const dark = r() < 0.6;
-        ctx.strokeStyle = dark ? `rgba(40,22,10,${0.025 + r() * 0.06})` : `rgba(255,230,200,${0.015 + r() * 0.035})`;
-        ctx.lineWidth = 0.4 + r() * 1.4;
-        ctx.beginPath();
-        for (let x = 0; x <= w; x += 8) {
-          const y = y0 + Math.sin(x * freq + i) * amp + Math.sin(x * freq * 3.1) * amp * 0.3;
-          if (x === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.stroke();
-      }
-    },
-    repeat,
-  );
+/**
+ * Like useCanvasTexture, but for a greyscale mask (alphaMap, aoMap...): the
+ * values are used as they are, not decoded as sRGB colour. Lettering drawn as
+ * a mask filters cleanly (a transparent colour texture bleeds black into its
+ * edges as it is filtered, which makes small text look muddy).
+ */
+export function useCanvasMask(
+  width: number,
+  height: number,
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+  scale = SHARP,
+) {
+  return useMemo(() => {
+    const s = Math.min(scale, MAX_SCALE, MAX_SIDE / Math.max(width, height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(width * s);
+    canvas.height = Math.round(height * s);
+    const ctx = canvas.getContext("2d")!;
+    ctx.scale(canvas.width / width, canvas.height / height);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, width, height);
+    draw(ctx, width, height);
+    const tex = new CanvasTexture(canvas);
+    tex.anisotropy = 16;
+    return tex;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [width, height]);
 }
 
-/** Soft plaster: a pale base with fine mottling. */
+/** "#rrggbb" nudged lighter (d > 0) or darker (d < 0), as an rgba() string. */
+function shade(hex: string, d: number, alpha: number) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = (v: number) => Math.max(0, Math.min(255, Math.round(v + d)));
+  return `rgba(${c((n >> 16) & 255)},${c((n >> 8) & 255)},${c(n & 255)},${alpha})`;
+}
+
+/**
+ * Fills many tiny rects in a few batched paths, one per alpha step, lighter and
+ * darker than `base` by the same amount so the average tone doesn't move.
+ */
+function speckle(
+  ctx: CanvasRenderingContext2D,
+  r: () => number,
+  base: string,
+  count: number,
+  delta: number,
+  maxAlpha: number,
+  size: (r: () => number) => [number, number],
+  w: number,
+  h: number,
+) {
+  const steps = 4;
+  for (const sign of [1, -1]) {
+    for (let k = 0; k < steps; k++) {
+      ctx.fillStyle = shade(base, sign * delta, (maxAlpha * (k + 1)) / steps);
+      ctx.beginPath();
+      for (let i = 0; i < count / (2 * steps); i++) {
+        const [sw, sh] = size(r);
+        ctx.rect(r() * w, r() * h, sw, sh);
+      }
+      ctx.fill();
+    }
+  }
+}
+
+const woodCache = new Map<string, CanvasTexture>();
+
+/**
+ * Draws a wood texture: grain along u, so it needs far more detail across (v)
+ * than along. Broad growth bands, fine grain lines and pores all follow one
+ * smooth wander, so the figure flows together like real flat-sawn boards.
+ * Every period is whole, so it tiles in both directions.
+ */
+function drawWood(base: string, seed: number) {
+  const W = PHONE ? 512 : 1024;
+  const H = PHONE ? 1024 : 2048;
+  const s = W / 1024;
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d")!;
+  const r = rng(seed);
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, W, H);
+  const TAU = Math.PI * 2;
+  const k1 = 1 + Math.floor(r() * 2);
+  const k2 = 3 + Math.floor(r() * 3);
+  const m1 = 1 + Math.floor(r() * 3);
+  const p1 = r() * TAU;
+  const p2 = r() * TAU;
+  const a1 = H * (0.006 + r() * 0.006);
+  const a2 = H * 0.0018;
+  const wander = (x: number, y: number) =>
+    a1 * Math.sin((TAU * k1 * x) / W + p1 + (TAU * m1 * y) / H) + a2 * Math.sin((TAU * k2 * x) / W + p2 + (TAU * y) / H);
+  const step = 16 * s;
+  const margin = a1 + a2 + 40 * s;
+  // one polyline per streak, bucketed by style so each bucket is a single stroke() call
+  const streaks = (n: number, style: () => [string, number], jitter: number) => {
+    const buckets = new Map<string, number[]>();
+    for (let i = 0; i < n; i++) {
+      const [colour, width] = style();
+      const key = `${colour}|${width.toFixed(1)}`;
+      const ys = buckets.get(key) ?? [];
+      ys.push(r() * H, r() * TAU, jitter * (0.3 + r()));
+      buckets.set(key, ys);
+    }
+    for (const [key, ys] of buckets) {
+      const [colour, width] = key.split("|");
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = Number(width) * s;
+      ctx.beginPath();
+      for (let j = 0; j < ys.length; j += 3) {
+        const [y0, ph, amp] = [ys[j], ys[j + 1], ys[j + 2]];
+        for (const off of y0 < margin ? [0, H] : y0 > H - margin ? [0, -H] : [0]) {
+          for (let x = 0; x <= W; x += step) {
+            const y = y0 + off + wander(x, y0) + amp * Math.sin((TAU * 2 * x) / W + ph);
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+        }
+      }
+      ctx.stroke();
+    }
+  };
+  const pick = <T,>(xs: T[]) => xs[Math.floor(r() * xs.length)];
+  // broad growth bands: the figure you see from across the room
+  streaks(46, () => [r() < 0.5 ? shade(base, 26, pick([0.05, 0.08])) : shade(base, -30, pick([0.06, 0.1])), pick([10, 18, 30, 44])], 6);
+  // fine grain lines, mostly darker latewood
+  streaks(PHONE ? 420 : 820, () => (r() < 0.68 ? [shade(base, -45, pick([0.07, 0.12, 0.18])), pick([0.8, 1.2, 1.8])] : [shade(base, 30, pick([0.06, 0.1])), pick([1, 1.6])]), 2.5);
+  // pores: short dark dashes along the grain
+  for (const alpha of [0.08, 0.14, 0.2]) {
+    ctx.fillStyle = shade(base, -55, alpha);
+    ctx.beginPath();
+    for (let i = 0; i < (PHONE ? 1500 : 3200); i++) {
+      const x = r() * W;
+      const y0 = r() * H;
+      ctx.rect(x, y0 + wander(x, y0), (3 + r() * 12) * s, (0.8 + r() * 0.8) * s);
+    }
+    ctx.fill();
+  }
+  const tex = new CanvasTexture(canvas);
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = 16;
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  return tex;
+}
+
+/**
+ * Procedural wood grain (along u) over a warm base. Drawn once per colour and
+ * seed at 1024x2048 (half on phones) and shared; each caller gets a clone with
+ * its own repeat.
+ */
+export function useWoodTexture(base = C.wood, repeat: [number, number] = [1, 1], seed = 7) {
+  const [rx, ry] = repeat;
+  return useMemo(() => {
+    const key = `${base}:${seed}`;
+    let tex = woodCache.get(key);
+    if (!tex) {
+      tex = drawWood(base, seed);
+      woodCache.set(key, tex);
+    }
+    const out = tex.clone();
+    out.repeat.set(rx, ry);
+    return out;
+  }, [base, seed, rx, ry]);
+}
+
+/**
+ * Painted plaster: soft trowel mottling and a fine roller stipple, lighter and
+ * darker than the base by equal amounts so the wall's average tone is unchanged.
+ */
 export function usePlasterTexture(base: string, repeat: [number, number]) {
   return useSharedPattern(
     `plaster:${base}`,
-    512,
+    PHONE ? 512 : 1024,
     (ctx, w, h) => {
       const r = rng(3);
+      const s = w / 1024;
       ctx.fillStyle = base;
       ctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < 900; i++) {
+      // trowel mottling, a few centimetres across
+      for (let i = 0; i < 700; i++) {
         const x = r() * w;
         const y = r() * h;
-        const rad = 4 + r() * 22;
+        const rad = (10 + r() * 50) * s;
         const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
-        const light = r() < 0.5;
-        g.addColorStop(0, light ? "rgba(255,255,255,0.01)" : "rgba(10,20,50,0.01)");
-        g.addColorStop(1, "rgba(0,0,0,0)");
+        const d = i % 2 ? 18 : -18;
+        const a = 0.05 + r() * 0.05;
+        g.addColorStop(0, shade(base, d, a));
+        g.addColorStop(1, shade(base, d, 0));
         ctx.fillStyle = g;
         ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
       }
+      // roller stipple
+      speckle(ctx, r, base, PHONE ? 9000 : 30000, 22, 0.14, (rr) => [(1 + rr() * 1.5) * s, (1 + rr() * 1.5) * s], w, h);
     },
     repeat,
   );

@@ -39,10 +39,10 @@ export function SoccerBall({ className = "h-12 w-12" }: { className?: string }) 
           return (
             <line
               key={i}
-              x1={50 + 15 * Math.sin(a)}
-              y1={50 - 15 * Math.cos(a)}
-              x2={50 + 34 * Math.sin(a)}
-              y2={50 - 34 * Math.cos(a)}
+              x1={(50 + 15 * Math.sin(a)).toFixed(2)}
+              y1={(50 - 15 * Math.cos(a)).toFixed(2)}
+              x2={(50 + 34 * Math.sin(a)).toFixed(2)}
+              y2={(50 - 34 * Math.cos(a)).toFixed(2)}
             />
           );
         })}
