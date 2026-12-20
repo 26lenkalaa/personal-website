@@ -81,7 +81,7 @@ export function HUD() {
             {/* Overview: a logotype in the corner, like a sign over the door, then
                 who I am and the shortcuts a recruiter wants. */}
             <div className="[text-shadow:0_2px_14px_rgba(7,11,26,0.9)]">
-              <Link href="/" className="block w-fit" aria-label={site.brand}>
+              <Link href="/" className="block w-fit">
                 <span className="block font-varsity text-[40px] uppercase leading-[0.9] tracking-[0.02em]">{brandLead}</span>
                 <span className="mt-2 flex w-fit items-center gap-2.5 font-varsity text-[15px] uppercase leading-none tracking-[0.32em] text-gold">
                   <span aria-hidden className="h-[2px] w-5 bg-gold" />
