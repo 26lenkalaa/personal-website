@@ -4,11 +4,14 @@ import { useTexture } from "@react-three/drei";
 import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import {
   AdditiveBlending,
+  BufferAttribute,
+  CanvasTexture,
   Color,
   Matrix4,
   MeshBasicMaterial,
   MeshStandardMaterial,
   SRGBColorSpace,
+  type BufferGeometry,
   type InstancedMesh,
   type Mesh,
   type Texture,
@@ -21,6 +24,7 @@ import {
   C,
   display,
   rng,
+  useCanvasMask,
   useCanvasTexture,
   useGlowTexture,
   usePlasterTexture,
@@ -54,7 +58,9 @@ function useLightmaps(): Record<string, Texture> {
 /**
  * Fitted club carpet: a fine pile (thousands of tiny light and dark fibres) over
  * deep navy, and fully matte. It replaced a shiny resin floor, whose plastic
- * sheen was a big part of why the room looked like a game.
+ * sheen was a big part of why the room looked like a game. The fibres are drawn
+ * in a few batched paths (one per shade), not one fill per fibre, which kept
+ * the page busy for a noticeable moment while it loaded.
  */
 function Floor({ light }: { light: Texture }) {
   const tex = useCanvasTexture(
@@ -65,16 +71,22 @@ function Floor({ light }: { light: Texture }) {
       ctx.fillStyle = C.floor;
       ctx.fillRect(0, 0, w, h);
       // pile: short fibres, slightly lighter and darker than the base
-      for (let i = 0; i < 60000; i++) {
-        const light = r() < 0.5;
-        ctx.fillStyle = light ? `rgba(190,205,255,${0.03 + r() * 0.05})` : `rgba(4,8,22,${0.06 + r() * 0.1})`;
-        ctx.fillRect(r() * w, r() * h, 1 + r() * 1.5, 1 + r() * 1.5);
+      for (const [colour, alphas] of [
+        ["rgba(190,205,255,", [0.035, 0.055, 0.075]],
+        ["rgba(4,8,22,", [0.07, 0.11, 0.15]],
+      ] as const) {
+        for (const a of alphas) {
+          ctx.fillStyle = `${colour}${a})`;
+          ctx.beginPath();
+          for (let i = 0; i < 10000; i++) ctx.rect(r() * w, r() * h, 1 + r() * 1.5, 1 + r() * 1.5);
+          ctx.fill();
+        }
       }
       // the faintest tufted rows, as in a woven carpet
-      for (let y = 0; y < h; y += 4) {
-        ctx.fillStyle = "rgba(4,8,22,0.035)";
-        ctx.fillRect(0, y, w, 1);
-      }
+      ctx.fillStyle = "rgba(4,8,22,0.035)";
+      ctx.beginPath();
+      for (let y = 0; y < h; y += 4) ctx.rect(0, y, w, 1);
+      ctx.fill();
     },
     [9, 12],
   );
@@ -87,46 +99,80 @@ function Floor({ light }: { light: Texture }) {
   );
 }
 
+// Four taps on a rotated grid a quarter-pixel apart, from one mip level finer
+// than the GPU would pick: plain trilinear filtering blends in a mip level
+// smaller than the lettering is on screen, which made it look soft from across
+// the room. Used on the motto's and crest's masks.
+const SHARP_ALPHA = /* glsl */ `
+float sharpMask( sampler2D tex, vec2 uv ) {
+  vec2 dx = dFdx( uv );
+  vec2 dy = dFdy( uv );
+  return 0.25 * (
+    texture2D( tex, uv + 0.125 * dx + 0.375 * dy, -1.0 ).g +
+    texture2D( tex, uv - 0.375 * dx + 0.125 * dy, -1.0 ).g +
+    texture2D( tex, uv - 0.125 * dx - 0.375 * dy, -1.0 ).g +
+    texture2D( tex, uv + 0.375 * dx - 0.125 * dy, -1.0 ).g );
+}
+`;
+// Module-level so both materials share one program.
+function crispMask(shader: { fragmentShader: string }) {
+  shader.fragmentShader = shader.fragmentShader
+    .replace("#include <common>", `#include <common>\n${SHARP_ALPHA}`)
+    .replace("#include <alphamap_fragment>", "#ifdef USE_ALPHAMAP\n\tdiffuseColor.a *= sharpMask( alphaMap, vAlphaMapUv );\n#endif");
+}
+
+/** The initials in a centre circle, painted on the carpet. Drawn as a mask, so the edges filter cleanly. */
 function Crest() {
-  const tex = useCanvasTexture(
+  const mask = useCanvasMask(
     1024,
     1024,
     (ctx, w) => {
-    const c = w / 2;
-    ctx.strokeStyle = C.lily;
-    ctx.fillStyle = C.lily;
-    ctx.globalAlpha = 0.6;
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.arc(c, c, 490, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(c, c, 360, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.font = display(250);
-    ctx.fillText(site.initials, c, c + 10);
+      const c = w / 2;
+      ctx.strokeStyle = "#fff";
+      ctx.fillStyle = "#fff";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(c, c, 490, 0, Math.PI * 2);
+      ctx.stroke();
+      // a touch heavier than before, so the far side of the ring doesn't break up
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(c, c, 360, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = display(250);
+      ctx.fillText(site.initials, c, c + 10);
     },
-    undefined,
     1.5,
   );
   return (
     <mesh rotation-x={-Math.PI / 2} position={[0, 0.004, -0.6]}>
       <planeGeometry args={[2.2, 2.2]} />
-      <meshStandardMaterial map={tex} transparent roughness={0.6} depthWrite={false} />
+      <meshStandardMaterial
+        color={C.lily}
+        alphaMap={mask}
+        opacity={0.6}
+        transparent
+        roughness={0.6}
+        depthWrite={false}
+        onBeforeCompile={crispMask}
+      />
     </mesh>
   );
 }
 
+// The motto's plane: 488 canvas units per metre, as before.
+const MOTTO = { width: 4.8, height: 0.46 };
+
 function Motto() {
-  const tex = useCanvasTexture(2048, 160, (ctx, w, h) => {
-    ctx.fillStyle = C.navy;
+  const mask = useCanvasMask(2340, 224, (ctx, w, h) => {
+    ctx.fillStyle = "#fff";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = display(96);
-    ctx.letterSpacing = "14px";
+    // 1.4x the old cap height and the heaviest weight, so it reads from the door
+    ctx.font = display(134, 900);
+    ctx.letterSpacing = "20px";
     // Pascal. Squeezed to fit if the line is wider than the wall space.
     const line = "MAN IS BUT A THINKING REED";
     const width = ctx.measureText(line).width;
@@ -135,10 +181,11 @@ function Motto() {
     ctx.fillText(line, 0, 0);
   });
   return (
-    <mesh position={[0, 2.86, ROOM.BACK + 0.012]}>
-      <planeGeometry args={[4.2, 0.33]} />
-      {/* no depth write, so the cove glow behind still shows through around the letters */}
-      <meshStandardMaterial map={tex} transparent roughness={0.9} depthWrite={false} />
+    <mesh position={[0, 2.88, ROOM.BACK + 0.012]}>
+      <planeGeometry args={[MOTTO.width, MOTTO.height]} />
+      {/* Unlit deepest navy: lit paint went blue-grey against the pale wall and
+          lost its contrast. No depth write, so the cove glow still shows around the letters. */}
+      <meshBasicMaterial color={C.navyDeep} alphaMap={mask} transparent depthWrite={false} onBeforeCompile={crispMask} />
     </mesh>
   );
 }
@@ -150,14 +197,113 @@ function Motto() {
  * ceiling modules hang just below the ceiling plane. The light strips glow unlit.
  */
 function useWallDetails(oak?: Texture) {
-  const object = useModel("wall-details.glb", (_, mat) => {
+  const object = useModel("wall-details.glb", (mesh, mat) => {
     if (mat.name === "Glow") return new MeshBasicMaterial({ color: new Color(1.08, 1.06, 1.0), toneMapped: false });
-    if (mat.name === "Diffuser") return new MeshBasicMaterial({ color: new Color(1.05, 1.06, 1.1), toneMapped: false });
+    if (mat.name === "Diffuser") {
+      mesh.geometry = footprintUVs(mesh.geometry);
+      return slotMaterials().diffuser;
+    }
+    if (mat.name === "SlotTrim") {
+      mesh.geometry = footprintUVs(mesh.geometry);
+      return slotMaterials().trim;
+    }
     if (mat.name === "Oak" && oak) return new MeshStandardMaterial({ map: oak, roughness: 0.45 });
   });
   return (name: string) => object.getObjectByName(name) as Mesh;
 }
 preloadModel("wall-details.glb");
+
+const uvCache = new WeakMap<BufferGeometry, BufferGeometry>();
+
+/** A copy of a ceiling part with UVs from its footprint: u across the slot (x), v along it (z). */
+function footprintUVs(geometry: BufferGeometry) {
+  let out = uvCache.get(geometry);
+  if (!out) {
+    out = geometry.clone();
+    out.computeBoundingBox();
+    const { min, max } = out.boundingBox!;
+    const pos = out.attributes.position;
+    const uv = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      uv[i * 2] = (pos.getX(i) - min.x) / (max.x - min.x);
+      uv[i * 2 + 1] = (pos.getZ(i) - min.z) / (max.z - min.z);
+    }
+    out.setAttribute("uv", new BufferAttribute(uv, 2));
+    uvCache.set(geometry, out);
+  }
+  return out;
+}
+
+/** A texture drawn once from a 2D draw function (module-level, shared). */
+function canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void) {
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  draw(canvas.getContext("2d")!);
+  const tex = new CanvasTexture(canvas);
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = 16;
+  return tex;
+}
+
+let slot: { diffuser: MeshBasicMaterial; trim: MeshBasicMaterial } | undefined;
+
+/**
+ * The slot lights' opal diffuser and trim. The diffuser is brightest down its
+ * middle and falls off softly to its edges and ends, like a real LED lens,
+ * instead of a flat white bar; the trim is a satin flange that catches the
+ * diffuser's light next to it and fades to the tone of the lit ceiling beside
+ * it (it was near-black). Low contrast at both edges is also what stops the
+ * strips from stair-stepping.
+ */
+function slotMaterials() {
+  if (!slot) {
+    const across = (ctx: CanvasRenderingContext2D, w: number, h: number, stops: [number, string][]) => {
+      const g = ctx.createLinearGradient(0, 0, w, 0);
+      for (const [t, c] of stops) g.addColorStop(t, c);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    };
+    const diffuser = canvasTexture(128, 1024, (ctx) => {
+      across(ctx, 128, 1024, [
+        [0, "#b9c0d0"],
+        [0.08, "#d6dae3"],
+        [0.25, "#eff1f5"],
+        [0.5, "#ffffff"],
+        [0.75, "#eff1f5"],
+        [0.92, "#d6dae3"],
+        [1, "#b9c0d0"],
+      ]);
+      // ends: the last few centimetres dim into the end caps
+      for (const [y0, y1] of [[0, 8], [1024, 1016]]) {
+        const g = ctx.createLinearGradient(0, y0, 0, y1);
+        g.addColorStop(0, "rgba(40,44,58,0.6)");
+        g.addColorStop(1, "rgba(40,44,58,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, Math.min(y0, y1), 128, 8);
+      }
+    });
+    // the diffuser spans 0.287..0.713 of the trim's width
+    const trim = canvasTexture(256, 4, (ctx) => {
+      // no thin highlights: a line that narrow breaks into dots on the diagonal slots
+      across(ctx, 256, 4, [
+        [0, "#7a84a6"],
+        [0.12, "#7e88a9"],
+        [0.24, "#99a2bc"],
+        [0.287, "#b2b9cb"],
+        [0.713, "#b2b9cb"],
+        [0.76, "#99a2bc"],
+        [0.88, "#7e88a9"],
+        [1, "#7a84a6"],
+      ]);
+    });
+    slot = {
+      diffuser: new MeshBasicMaterial({ map: diffuser, color: new Color(1.06, 1.07, 1.1), toneMapped: false }),
+      trim: new MeshBasicMaterial({ map: trim }),
+    };
+  }
+  return slot;
+}
 
 /** One part of a module as its own mesh (sharing the model's geometry and material), stretched to `length`. */
 function Part({ mesh, length = 1, castShadow = false }: { mesh: Mesh; length?: number; castShadow?: boolean }) {
@@ -221,7 +367,8 @@ function Wall({
   rotation?: [number, number, number];
 }) {
   const { H } = ROOM;
-  const plaster = usePlasterTexture(C.wall, [Math.max(1, length / 3), 1.2]);
+  // plaster detail at a constant 1.6 m per repeat
+  const plaster = usePlasterTexture(C.wall, [length / 1.6, H / 1.6]);
   const oak = useWoodTexture(C.wood, [length / 2, 0.2], 5);
   const glow = useGlowTexture();
   return (
@@ -298,22 +445,44 @@ export function Room() {
   const tr = TUNNEL.x + TUNNEL.width / 2;
   const leftW = tl + HALF;
   const rightW = HALF - tr;
-  const plaster = usePlasterTexture(C.wall, [0.5, 0.4]);
-  // 60cm acoustic ceiling tiles
+  const plaster = usePlasterTexture(C.wall, [TUNNEL.width / 1.6, (H - TUNNEL.height) / 1.6]);
+  // 60cm acoustic ceiling tiles. Drawn at 512 with a wide, soft groove for the
+  // seam (a dark core with shaded shoulders) rather than a thin hard line, so
+  // the mip levels keep it as a clean line at grazing angles instead of dots.
   const ceilingTiles = useCanvasTexture(
-    256,
-    256,
+    512,
+    512,
     (ctx, w, h) => {
-      ctx.fillStyle = "#5a6482";
+      const base = "#5a6482";
+      ctx.fillStyle = base;
       ctx.fillRect(0, 0, w, h);
       const r = rng(5);
-      for (let i = 0; i < 1500; i++) {
-        ctx.fillStyle = `rgba(0,0,0,${r() * 0.12})`;
-        ctx.fillRect(r() * w, r() * h, 2, 2);
+      // mineral-fibre surface: fine pits and flecks, lighter and darker in equal measure
+      for (const [colour, a] of [["rgba(0,0,0,", 0.16], ["rgba(150,162,196,", 0.16]] as const) {
+        for (const k of [0.35, 0.7, 1]) {
+          ctx.fillStyle = `${colour}${a * k})`;
+          ctx.beginPath();
+          for (let i = 0; i < 2200; i++) ctx.rect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2);
+          ctx.fill();
+        }
       }
-      ctx.strokeStyle = "#2a3046";
-      ctx.lineWidth = 6;
-      ctx.strokeRect(0, 0, w, h);
+      // the seam, split across the tile's edges so it tiles: 4px core, 7px shoulders each side
+      const seam = (horizontal: boolean) => {
+        for (const [from, dir] of [[0, 1], [horizontal ? h : w, -1]] as const) {
+          const g = horizontal
+            ? ctx.createLinearGradient(0, from, 0, from + dir * 9)
+            : ctx.createLinearGradient(from, 0, from + dir * 9, 0);
+          g.addColorStop(0, "rgba(30,35,54,1)");
+          g.addColorStop(0.22, "rgba(30,35,54,0.95)");
+          g.addColorStop(0.55, "rgba(30,35,54,0.35)");
+          g.addColorStop(1, "rgba(30,35,54,0)");
+          ctx.fillStyle = g;
+          if (horizontal) ctx.fillRect(0, dir > 0 ? 0 : h - 9, w, 9);
+          else ctx.fillRect(dir > 0 ? 0 : w - 9, 0, 9, h);
+        }
+      };
+      seam(true);
+      seam(false);
     },
     [(HALF * 2) / 0.6, depth / 0.6],
   );

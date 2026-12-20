@@ -3,11 +3,11 @@
 import { usePath } from "@/lib/usePath";
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useMemo, useRef } from "react";
-import { AdditiveBlending, Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, Vector2, type Group, type Mesh, type Object3D, type Texture } from "three";
+import { AdditiveBlending, Color, MeshBasicMaterial, MeshStandardMaterial, Vector2, type Group, type Mesh, type Object3D, type Texture } from "three";
 import { withBase } from "@/lib/withBase";
 import { projects } from "@/content/projects";
 import { RoundedBox, useGLTF } from "@react-three/drei";
-import { springOut, prefersReducedMotion, C, smooth, useCanvasTexture, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
+import { springOut, prefersReducedMotion, C, smooth, useCanvasTexture, useEased, useIsAt, useWoodTexture } from "./helpers";
 import { MiniBall } from "./Props";
 import { preloadModel, useModel } from "./useModel";
 import { Hotspot } from "./Hotspot";
@@ -108,6 +108,36 @@ function CabinetModel({ walnut }: { walnut: Texture }) {
     mesh.receiveShadow = true;
     if (mat.name === "Walnut") return new MeshStandardMaterial({ map: walnut, roughness: 0.4 });
     if (mat.name === "LED") return new MeshBasicMaterial({ color: new Color(1.1, 1.05, 0.9), toneMapped: false });
+    if (mat.name === "Glass") {
+      // Clean glass: it only adds its reflections (stronger at glancing angles,
+      // as real glass does) and never lays a grey veil over the trophies. A
+      // touch of roughness spreads the cabinet spotlight's reflection into a
+      // faint sheen instead of a hot white spot on the open door; the room's
+      // soft reflections are boosted to make up for the low opacity.
+      mesh.castShadow = false;
+      return new MeshStandardMaterial({
+        color: "#000000",
+        roughness: 0.32,
+        metalness: 0,
+        envMapIntensity: 6,
+        transparent: true,
+        opacity: 0.25,
+        blending: AdditiveBlending,
+        depthWrite: false,
+      });
+    }
+    if (mat.name === "DoorFrame") {
+      // The door stiles are a few pixels wide; a polished finish sparkled along
+      // them as dotted highlights. Brushed steel shades evenly.
+      mat.roughness = 0.5;
+      mat.envMapIntensity = 1.2;
+      // the piano hinges share faces with the door stiles; let the stiles win
+      if (mesh.name === "Hinges") {
+        mat.polygonOffset = true;
+        mat.polygonOffsetFactor = 1;
+        mat.polygonOffsetUnits = 2;
+      }
+    }
   });
   useMemo(() => {
     // clicks pass through the glass and doors to the trophies
@@ -213,9 +243,58 @@ function LowerShelf() {
   );
 }
 
+// The back panel's front face, and the span a downlight's scallop covers on it:
+// from just under the LED channel down to the trophy shelf.
+const BACK_Z = -0.226;
+const SCALLOP_TOP = H - 0.08;
+const SCALLOP_H = SCALLOP_TOP - SHELF_Y;
+
+/**
+ * A downlight's scallop: a bright arch just below the light that spreads and
+ * fades as it falls, with soft sides so neighbouring pools blend.
+ */
+function useScallopTexture() {
+  return useCanvasTexture(
+    128,
+    256,
+    (ctx, w, h) => {
+      ctx.save();
+      ctx.translate(w / 2, h * 0.02);
+      ctx.scale(0.5, 1);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, h * 0.98);
+      g.addColorStop(0, "rgba(255,255,255,0.95)");
+      g.addColorStop(0.12, "rgba(255,255,255,0.7)");
+      g.addColorStop(0.4, "rgba(255,255,255,0.22)");
+      g.addColorStop(0.7, "rgba(255,255,255,0.05)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(-w / 0.5, 0, (2 * w) / 0.5, h);
+      ctx.restore();
+      // fade out towards the sides, so no pool ends in a hard edge
+      const sides = ctx.createLinearGradient(0, 0, w, 0);
+      sides.addColorStop(0, "rgba(0,0,0,0)");
+      sides.addColorStop(0.3, "rgba(0,0,0,1)");
+      sides.addColorStop(0.7, "rgba(0,0,0,1)");
+      sides.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalCompositeOperation = "destination-in";
+      ctx.fillStyle = sides;
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalCompositeOperation = "source-over";
+      // the light's own shield cuts off the very top
+      const top = ctx.createLinearGradient(0, 0, 0, h * 0.08);
+      top.addColorStop(0, "rgba(0,0,0,1)");
+      top.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = top;
+      ctx.fillRect(0, 0, w, h * 0.08);
+    },
+    undefined,
+    1,
+  );
+}
+
 export function TrophyCabinet() {
   const walnut = useWoodTexture("#5a3b24", [1, 1.5], 21);
-  const glow = useGlowTexture();
+  const scallop = useScallopTexture();
   return (
     <Hotspot
       href="/projects"
@@ -229,11 +308,12 @@ export function TrophyCabinet() {
         <CabinetModel walnut={walnut} />
       </Suspense>
       <pointLight position={[0, H - 0.3, 0.15]} intensity={2.5} distance={3} color="#ffe7bd" />
-      {/* warm light falling on each trophy */}
+      {/* the soft arch each trophy's downlight throws on the back panel (it
+          replaces solid-looking light cones) */}
       {SLOTS.map((x) => (
-        <mesh key={x} position={[x, (H + SHELF_Y) / 2 - 0.05, 0]} raycast={noHit}>
-          <coneGeometry args={[0.15 * Math.min(1, SPACING / 0.32), H - SHELF_Y - 0.1, 24, 1, true]} />
-          <meshBasicMaterial map={glow} color="#ffd9a0" transparent opacity={0.05} blending={AdditiveBlending} depthWrite={false} side={DoubleSide} />
+        <mesh key={x} position={[x, SCALLOP_TOP - SCALLOP_H / 2, BACK_Z + 0.002]} raycast={noHit}>
+          <planeGeometry args={[SPACING, SCALLOP_H]} />
+          <meshBasicMaterial map={scallop} color="#ffd29a" transparent opacity={0.28} blending={AdditiveBlending} depthWrite={false} />
         </mesh>
       ))}
       <Sign text="PROJECTS" width={1.16} height={0.22} position={[0, H + 0.16, D / 2 - 0.06]} />

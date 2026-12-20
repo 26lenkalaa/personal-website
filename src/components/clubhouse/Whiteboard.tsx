@@ -8,7 +8,7 @@ import { site } from "@/content/site";
 import { C, display, springOut, text, useCanvasTexture, useEased, useIsAt } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
-import { preloadModel, useModel } from "./useModel";
+import { crispMaps, preloadModel, useModel } from "./useModel";
 
 const BW = 1.6;
 const BH = 1.03;
@@ -130,7 +130,7 @@ function Magnet({ number, keeper, position }: { number: number; keeper: boolean;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(String(number), w / 2, w / 2 + 3);
-  }, undefined, 1.25);
+  });
   return (
     <group position={position} rotation-x={Math.PI / 2}>
       <Suspense fallback={null}>
@@ -147,7 +147,7 @@ function Magnet({ number, keeper, position }: { number: number; keeper: boolean;
  */
 function MagnetModel({ top, keeper }: { top: Texture; keeper: boolean }) {
   const object = useModel("board-props.glb", (mesh) => {
-    if (mesh.name === "MagnetTop") return new MeshStandardMaterial({ map: top, roughness: 0.35 });
+    if (mesh.name === "MagnetTop") return crispMaps(new MeshStandardMaterial({ map: top, roughness: 0.35 }));
     if (mesh.name === "MagnetBody") return new MeshStandardMaterial({ color: keeper ? C.gold : C.navy, roughness: 0.35 });
   });
   const magnet = useMemo(() => object.getObjectByName("Magnet")!.clone(), [object]);
@@ -166,7 +166,7 @@ function BoardModel({ tex }: { tex: Texture }) {
   const object = useModel("whiteboard.glb", (mesh, mat) => {
     if (mesh.name !== "Board") return;
     // the pitch; the model's UVs match three's plane, so no flip
-    return new MeshStandardMaterial({ map: tex, roughness: mat.roughness, metalness: 0 });
+    return crispMaps(new MeshStandardMaterial({ map: tex, roughness: mat.roughness, metalness: 0 }));
   });
   return <primitive object={object} />;
 }

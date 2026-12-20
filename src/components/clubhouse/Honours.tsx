@@ -5,6 +5,7 @@ import { Suspense, useMemo, type ReactNode } from "react";
 import { type Mesh, type MeshStandardMaterial, type Object3D } from "three";
 import { withBase } from "@/lib/withBase";
 import { C, display, text, useCanvasTexture } from "./helpers";
+import { crispOnCompile } from "./useModel";
 
 /**
  * A nod to each legend in their locker: the honour they're best known for,
@@ -40,7 +41,7 @@ function Plaque({ title, detail }: { title: string; detail: string }) {
       </mesh>
       <mesh position={[0, 0.028, 0.0045]}>
         <planeGeometry args={[0.23, 0.054]} />
-        <meshStandardMaterial map={tex} metalness={0.6} roughness={0.35} />
+        <meshStandardMaterial map={tex} metalness={0.6} roughness={0.35} onBeforeCompile={crispOnCompile} />
       </mesh>
     </group>
   );

@@ -19,7 +19,8 @@ function Stadium() {
     sky.addColorStop(1, "#5b79c9");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, horizon);
-    // stands
+    // stands, under a roof whose lit fascia catches the floodlights
+    const top = (x: number) => h * 0.3 + (x / w) * h * 0.04;
     ctx.fillStyle = "#152455";
     ctx.beginPath();
     ctx.moveTo(0, h * 0.3);
@@ -27,15 +28,64 @@ function Stadium() {
     ctx.lineTo(w, horizon);
     ctx.lineTo(0, horizon);
     ctx.fill();
-    // crowd
+    // crowd: rows of small figures in club colours, one batched path per colour
+    // (a scatter of single dots read as snow from the tunnel)
     const r = rng(31);
-    for (let i = 0; i < 1400; i++) {
-      const x = r() * w;
-      const top = h * 0.3 + (x / w) * h * 0.04;
-      const y = top + r() * (horizon - top);
-      ctx.fillStyle = r() < 0.5 ? "rgba(245,247,251,0.32)" : "rgba(30,50,120,0.9)";
-      ctx.fillRect(x, y, 3, 3);
+    const palette = [
+      "rgba(245,247,251,0.5)",
+      "rgba(32,52,122,0.95)",
+      "rgba(22,36,92,0.95)",
+      "rgba(150,172,228,0.45)",
+      "rgba(196,168,146,0.32)",
+      "rgba(96,78,70,0.4)",
+    ];
+    const paths = palette.map(() => new Path2D());
+    for (let y = h * 0.3 + 10; y < horizon - 16; y += 4.6) {
+      for (let x = r() * 3; x < w; x += 3.1 + r() * 0.8) {
+        const yy = y + (x / w) * h * 0.04;
+        if (yy > horizon - 16 || r() < 0.12) continue;
+        const k = r();
+        const i = k < 0.3 ? 0 : k < 0.55 ? 1 : k < 0.72 ? 2 : k < 0.84 ? 3 : k < 0.93 ? 4 : 5;
+        paths[i].rect(x, yy + (r() - 0.5) * 1.2, 2.2, 2.8);
+      }
     }
+    palette.forEach((c, i) => {
+      ctx.fillStyle = c;
+      ctx.fill(paths[i]);
+    });
+    // the upper tier sits in the roof's shadow
+    const shadow = ctx.createLinearGradient(0, h * 0.3, 0, horizon);
+    shadow.addColorStop(0, "rgba(8,14,40,0.55)");
+    shadow.addColorStop(0.45, "rgba(8,14,40,0.15)");
+    shadow.addColorStop(1, "rgba(8,14,40,0)");
+    ctx.fillStyle = shadow;
+    ctx.fill(new Path2D(`M0 ${h * 0.3} L${w} ${h * 0.34} L${w} ${horizon} L0 ${horizon} Z`));
+    // a concourse gap between the tiers
+    ctx.strokeStyle = "rgba(8,14,40,0.6)";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.44);
+    ctx.lineTo(w, h * 0.44 + h * 0.025);
+    ctx.stroke();
+    // roof edge and its lit fascia
+    ctx.fillStyle = "#0b1433";
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.285);
+    ctx.lineTo(w, h * 0.327);
+    ctx.lineTo(w, top(w) + 4);
+    ctx.lineTo(0, top(0) + 4);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(200,214,250,0.45)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, top(0) + 4);
+    ctx.lineTo(w, top(w) + 4);
+    ctx.stroke();
+    // advertising boards along the touchline
+    ctx.fillStyle = "#0f1c4a";
+    ctx.fillRect(0, horizon - 14, w, 14);
+    ctx.fillStyle = "rgba(205,218,255,0.32)";
+    for (let x = 6; x < w; x += 96) ctx.fillRect(x, horizon - 10, 60, 6);
     // floodlights: small and soft, not a white blob
     for (const x of [w * 0.12, w * 0.88]) {
       const glow = ctx.createRadialGradient(x, h * 0.12, 0, x, h * 0.12, 110);
@@ -52,6 +102,16 @@ function Stadium() {
       const y1 = horizon + ((h - horizon) * ((i + 1) / 10) ** 1.6);
       ctx.fillStyle = i % 2 ? "#2f8a52" : "#287a48";
       ctx.fillRect(0, y0, w, y1 - y0 + 1);
+    }
+    // mown grass: fine light and dark flecks, so the stripes aren't flat paint
+    for (const c of ["rgba(255,255,255,0.05)", "rgba(0,30,10,0.08)"]) {
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      for (let i = 0; i < 6000; i++) {
+        const y = horizon + (h - horizon) * r() ** 0.8;
+        ctx.rect(r() * w, y, 1 + ((y - horizon) / (h - horizon)) * 2, 1);
+      }
+      ctx.fill();
     }
     // floodlit haze hanging over the far side of the pitch
     const haze = ctx.createLinearGradient(0, horizon - 120, 0, horizon + 140);

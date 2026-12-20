@@ -6,7 +6,7 @@ import { C, display, text, useCanvasTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { ROOM } from "./Room";
 import { CABINET_X } from "./TrophyCabinet";
-import { preloadModel, useModel } from "./useModel";
+import { crispMaps, preloadModel, useModel } from "./useModel";
 
 /**
  * Things in the room that are specifically mine: a TV with a TaBet forecast, my laptop on the bench, and a flask from the lab.
@@ -84,7 +84,7 @@ function TVModel({ tex }: { tex: Texture }) {
     const screen = tex.clone();
     screen.flipY = false; // glTF UVs
     screen.needsUpdate = true;
-    return new MeshBasicMaterial({ map: screen, color: new Color(0.95, 0.95, 0.95), toneMapped: false });
+    return crispMaps(new MeshBasicMaterial({ map: screen, color: new Color(0.95, 0.95, 0.95), toneMapped: false }));
   });
   // the Hotspot sits 6 cm off the wall; the model's mount reaches 8.6 cm back
   return <primitive object={object} position-z={0.026} />;
@@ -93,7 +93,8 @@ preloadModel("tv.glb");
 
 /** A wall TV above the trophy cabinet: an example TaBet forecast and the real backtest result. Drawn once: redrawing it every second caused a visible hitch. */
 function TV() {
-  const tex = useCanvasTexture(1024, 460, (ctx, w, h) => drawForecast(ctx, w, h), undefined, 1.25);
+  // drawn at the sharp scale (2048 px wide on desktop, less on phones) so the small print reads
+  const tex = useCanvasTexture(1024, 460, (ctx, w, h) => drawForecast(ctx, w, h));
   return (
     <Hotspot
       href="/projects/tabet"
@@ -154,12 +155,21 @@ function Laptop({ position }: { position: [number, number, number] }) {
 /** The laptop, modelled in Blender, with TaBet's code painted on its screen. */
 function LaptopModel() {
   const screen = useCanvasTexture(640, 400, drawCode);
-  const object = useModel("laptop.glb", (mesh) => {
+  const object = useModel("laptop.glb", (mesh, mat) => {
+    // the trackpad, its gap and the speaker grilles lie flush on the deck;
+    // lift them in depth so they don't flicker through it
+    const lift = { Trackpad: 2, TrackpadGap: 1, Speakers: 1 }[mesh.name];
+    if (lift) {
+      mat.polygonOffset = true;
+      mat.polygonOffsetFactor = -lift;
+      mat.polygonOffsetUnits = -2 * lift;
+      return mat;
+    }
     if (mesh.name !== "Screen") return;
     const tex = screen.clone();
     tex.flipY = false; // glTF UVs
     tex.needsUpdate = true;
-    return new MeshBasicMaterial({ map: tex, color: new Color(0.95, 0.95, 0.95), toneMapped: false });
+    return crispMaps(new MeshBasicMaterial({ map: tex, color: new Color(0.95, 0.95, 0.95), toneMapped: false }));
   });
   return <primitive object={object} />;
 }
