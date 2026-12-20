@@ -46,6 +46,7 @@ test.describe("the 3D room", () => {
   test("Escape and the back button return to the room", async ({ page }) => {
     await page.goto("about/");
     await waitForRoom(page);
+    await expect(page.getByRole("link", { name: "Back to the room" }).last()).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(/\/personal-website\/?$/);
 
@@ -66,6 +67,9 @@ test.describe("the team sheet", () => {
     for (const [pos, label] of [["GK", "about"], ["DEF", "resume"], ["MID", "blog"], ["FWD", "contact"]]) {
       await page.getByRole("link", { name: `${pos} ${label}`, exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`/${label}/?$`));
+      // Wait for the page's card before pressing Escape: in WebKit a key pressed
+      // mid-navigation could land before the page was listening (a flaky failure).
+      await expect(page.getByRole("link", { name: "Back to the room" }).last()).toBeVisible();
       // the sheet only shows in the main room
       await page.keyboard.press("Escape");
       await expect(page).toHaveURL(/\/personal-website\/?$/);

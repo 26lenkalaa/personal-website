@@ -83,7 +83,7 @@ async function Project({
       }
       more={
         <>
-          <Zoomable label={diagramTitle(project.slug)}>
+          <Zoomable label={diagramTitle(project.slug)} enlarged={<ProjectDiagram slug={project.slug} idSuffix="-big" />}>
             <ProjectDiagram slug={project.slug} />
           </Zoomable>
           {project.images?.map((img) => (

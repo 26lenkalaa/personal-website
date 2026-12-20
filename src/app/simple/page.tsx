@@ -111,7 +111,7 @@ export default function Simple() {
                     ))}
                   </ul>
                   <div className="mt-4 grid gap-3 md:grid-cols-2">
-                    <Zoomable label={diagramTitle(p.slug)}>
+                    <Zoomable label={diagramTitle(p.slug)} enlarged={<ProjectDiagram slug={p.slug} idSuffix="-big" />}>
                       <ProjectDiagram slug={p.slug} />
                     </Zoomable>
                     {p.images?.slice(0, 1).map((img) => (

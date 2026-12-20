@@ -120,7 +120,8 @@ export function hasDiagram(slug: string) {
 
 export const diagramTitle = (slug: string) => diagrams[slug]?.title ?? "Diagram";
 
-export function ProjectDiagram({ slug }: { slug: string }) {
+export function ProjectDiagram({ slug, idSuffix = "" }: { slug: string; idSuffix?: string }) {
+  const markerId = `arrow-${slug}${idSuffix}`;
   const d = diagrams[slug];
   if (!d) return null;
   const byId = Object.fromEntries(d.nodes.map((n) => [n.id, n]));
@@ -128,7 +129,7 @@ export function ProjectDiagram({ slug }: { slug: string }) {
     <figure className="overflow-hidden rounded-2xl border border-navy/10 bg-[#f8f9fc] p-3">
       <svg viewBox={`0 0 520 ${d.height}`} className="h-auto w-full" role="img" aria-label={d.title}>
         <defs>
-          <marker id={`arrow-${slug}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <marker id={markerId} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path d="M0 0 L10 5 L0 10 z" fill="#132257" />
           </marker>
         </defs>
@@ -148,7 +149,7 @@ export function ProjectDiagram({ slug }: { slug: string }) {
                 strokeOpacity={0.55}
                 strokeWidth={1.6}
                 strokeDasharray={e.dashed ? "5 4" : undefined}
-                markerEnd={`url(#arrow-${slug})`}
+                markerEnd={`url(#${markerId})`}
               />
               {e.label && (
                 // sideways arrows: label centred above the line; vertical ones: beside it

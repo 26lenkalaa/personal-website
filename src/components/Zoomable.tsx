@@ -7,7 +7,17 @@ import { useRef, type ReactNode } from "react";
  * native <dialog>: it sits above everything, traps focus, and Escape or a click
  * outside closes it.
  */
-export function Zoomable({ label, children }: { label: string; children: ReactNode }) {
+export function Zoomable({
+  label,
+  children,
+  enlarged,
+}: {
+  label: string;
+  children: ReactNode;
+  /** What the full-size view shows; defaults to the children. Pass a separate
+   * instance for SVGs so the two copies don't share element ids. */
+  enlarged?: ReactNode;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   return (
     <>
@@ -20,7 +30,7 @@ export function Zoomable({ label, children }: { label: string; children: ReactNo
         {children}
         <span
           aria-hidden
-          className="pointer-events-none absolute right-2 top-2 rounded-full bg-navy/80 px-2 py-0.5 text-[11px] font-semibold text-lily opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100"
+          className="pointer-events-none absolute right-2 top-2 rounded-full bg-navy/80 px-2 py-0.5 text-[11px] font-semibold text-lily opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
         >
           Enlarge
         </span>
@@ -34,7 +44,11 @@ export function Zoomable({ label, children }: { label: string; children: ReactNo
         }}
         className="m-auto w-[min(1100px,94vw)] max-w-none overflow-visible bg-transparent p-0 backdrop:bg-night/85 backdrop:backdrop-blur-sm"
       >
-        <div className="max-h-[90vh] overflow-auto rounded-2xl bg-lily">{children}</div>
+        {/* On phones the figure is drawn wider than the screen, so it can be
+            panned and pinch-zoomed instead of squeezed to fit. */}
+        <div className="max-h-[85vh] touch-pan-x touch-pan-y touch-pinch-zoom overflow-auto overscroll-contain rounded-2xl bg-lily">
+          <div className="max-sm:w-[200%]">{enlarged ?? children}</div>
+        </div>
         <button
           type="button"
           onClick={() => ref.current?.close()}
