@@ -3,11 +3,9 @@
 import { RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { DoubleSide, Quaternion, Vector2, Vector3, type Group } from "three";
-import { site } from "@/content/site";
+import { Quaternion, Vector3, type Group } from "three";
 import { C, useCanvasTexture } from "./helpers";
 import { ROOM, TUNNEL } from "./Room";
-import { Shirt } from "./Shirt";
 import { Sign } from "./Sign";
 
 /** The 12 pentagon centers of a classic ball sit on the vertices of an icosahedron. */
@@ -40,87 +38,6 @@ export function MiniBall({ radius = 0.11 }: { radius?: number }) {
           <circleGeometry args={[radius * 0.33, 5]} />
           <meshStandardMaterial color={C.navy} roughness={0.5} polygonOffset polygonOffsetFactor={-2} />
         </mesh>
-      ))}
-    </group>
-  );
-}
-
-function BallBag({ position }: { position: [number, number, number] }) {
-  const balls: [number, number, number][] = [
-    [-0.12, 0.12, 0.05], [0.12, 0.12, -0.04], [0, 0.12, 0.15], [0.02, 0.12, -0.16],
-    [-0.06, 0.33, -0.02], [0.1, 0.32, 0.08], [-0.1, 0.5, 0.08],
-  ];
-  return (
-    <group position={position}>
-      {balls.map((p, i) => (
-        <group key={i} position={p} rotation={[i, i * 2, 0]}>
-          <MiniBall radius={0.11} />
-        </group>
-      ))}
-      {/* net */}
-      <mesh position={[0, 0.32, 0]}>
-        <cylinderGeometry args={[0.24, 0.3, 0.64, 14, 6, true]} />
-        <meshBasicMaterial color={C.lily} wireframe transparent opacity={0.35} />
-      </mesh>
-      <mesh position={[0, 0.66, 0]} rotation-x={Math.PI / 2}>
-        <torusGeometry args={[0.24, 0.012, 8, 24]} />
-        <meshStandardMaterial color={C.navy} />
-      </mesh>
-    </group>
-  );
-}
-
-// Saucer-style marker cone: a low dome with a hole in the top.
-const SAUCER = [
-  [0.105, 0], [0.104, 0.006], [0.092, 0.012], [0.06, 0.034], [0.032, 0.05], [0.026, 0.052], [0.026, 0.046],
-  [0.056, 0.03], [0.088, 0.009], [0.1, 0.003], [0.105, 0],
-].map(([x, y]) => new Vector2(x, y));
-
-// Tall agility cone: a slim body that flares at the bottom.
-const TALL = [
-  [0.0, 0.36], [0.012, 0.36], [0.016, 0.35], [0.06, 0.05], [0.07, 0.02], [0.07, 0.0],
-].map(([x, y]) => new Vector2(x, y));
-
-function Cones({ position }: { position: [number, number, number] }) {
-  const plastic = { roughness: 0.55, metalness: 0, side: DoubleSide };
-  return (
-    <group position={position}>
-      {/* a stack of marker discs */}
-      {Array.from({ length: 9 }, (_, i) => (
-        <mesh key={i} position={[0, i * 0.012, 0]} rotation-y={i * 0.7} castShadow receiveShadow>
-          <latheGeometry args={[SAUCER, 40]} />
-          <meshStandardMaterial color={i % 3 === 0 ? "#e9edf3" : "#3f6fd0"} {...plastic} />
-        </mesh>
-      ))}
-      {/* a couple laid out, as if mid-drill */}
-      {[
-        [0.55, 0.25],
-        [1.05, -0.05],
-      ].map(([x, z]) => (
-        <mesh key={x} position={[x, 0, z]} castShadow receiveShadow>
-          <latheGeometry args={[SAUCER, 40]} />
-          <meshStandardMaterial color="#3f6fd0" {...plastic} />
-        </mesh>
-      ))}
-      {/* tall agility cones on square bases */}
-      {[
-        [-0.45, 0.15],
-        [-0.3, -0.35],
-      ].map(([x, z], i) => (
-        <group key={i} position={[x, 0, z]} rotation-y={i * 0.6}>
-          <RoundedBox args={[0.17, 0.018, 0.17]} radius={0.008} position={[0, 0.009, 0]} castShadow receiveShadow>
-            <meshStandardMaterial color="#1c2850" roughness={0.6} />
-          </RoundedBox>
-          <mesh position={[0, 0.018, 0]} castShadow>
-            <latheGeometry args={[TALL, 40]} />
-            <meshStandardMaterial color="#e9edf3" {...plastic} />
-          </mesh>
-          {/* reflective band */}
-          <mesh position={[0, 0.2, 0]}>
-            <cylinderGeometry args={[0.035, 0.044, 0.05, 32, 1, true]} />
-            <meshStandardMaterial color="#3f6fd0" roughness={0.4} side={DoubleSide} />
-          </mesh>
-        </group>
       ))}
     </group>
   );
@@ -213,77 +130,17 @@ function Clock({ position }: { position: [number, number, number] }) {
   );
 }
 
-function FramedShirt({
-  position,
-  rotation,
-  number,
-  name,
-}: {
-  position: [number, number, number];
-  rotation: number;
-  number: number;
-  name?: string;
-}) {
-  return (
-    <group position={position} rotation-y={rotation}>
-      <mesh>
-        <boxGeometry args={[0.95, 1.05, 0.05]} />
-        <meshStandardMaterial color={C.navyDeep} roughness={0.5} />
-      </mesh>
-      <mesh position={[0, 0, 0.026]}>
-        <planeGeometry args={[0.85, 0.95]} />
-        <meshStandardMaterial color={C.navySoft} roughness={0.9} />
-      </mesh>
-      <group position={[0, 0, 0.03]}>
-        <Shirt number={number} name={name} width={0.6} />
-      </group>
-      <mesh position={[0, 0, 0.04]}>
-        <planeGeometry args={[0.85, 0.95]} />
-        <meshStandardMaterial color="#ffffff" transparent opacity={0.06} roughness={0} />
-      </mesh>
-    </group>
-  );
-}
-
-function Plant({ position }: { position: [number, number, number] }) {
-  return (
-    <group position={position}>
-      <mesh position={[0, 0.25, 0]} castShadow>
-        <cylinderGeometry args={[0.22, 0.17, 0.5, 24]} />
-        <meshStandardMaterial color={C.navy} roughness={0.6} />
-      </mesh>
-      {Array.from({ length: 9 }, (_, i) => (
-        <mesh
-          key={i}
-          position={[Math.cos(i * 0.7) * 0.12, 0.75 + (i % 3) * 0.18, Math.sin(i * 0.7) * 0.12]}
-          rotation={[Math.cos(i) * 0.7, i, Math.sin(i * 1.7) * 0.7]}
-          castShadow
-        >
-          <coneGeometry args={[0.09, 0.55, 5]} />
-          <meshStandardMaterial color={i % 2 ? C.grass : "#2a8a4f"} roughness={0.8} flatShading />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
 /** Everything that makes the room feel lived-in. */
 export function Props() {
   const { BACK, HALF } = ROOM;
   return (
     <>
-      <BallBag position={[3.5, 0, -0.2]} />
-      <Cones position={[2.6, 0, 0.5]} />
       <Bottles position={[1.55, 0.51, BACK + 0.88]} />
       <Towels position={[-1.75, 0.51, BACK + 0.88]} />
       {/* the TV took the spot above the cabinet, so the clock sits over the bookshelf */}
       <group position={[-HALF + 0.03, 2.8, -2.4]} rotation-y={Math.PI / 2}>
         <Clock position={[0, 0, 0]} />
       </group>
-      <FramedShirt position={[-HALF + 0.04, 1.85, 0.6]} rotation={Math.PI / 2} number={9} />
-      <FramedShirt position={[HALF - 0.04, 1.85, 0.6]} rotation={-Math.PI / 2} number={site.number} name={site.name.split(" ").slice(-1)[0]} />
-      <Plant position={[-HALF + 0.4, 0, 2.2]} />
-      <Plant position={[HALF - 0.4, 0, 2.6]} />
       <Sign text="CONTACT" width={1.1} height={0.22} position={[TUNNEL.x, 2.8, ROOM.BACK + 0.03]} />
     </>
   );

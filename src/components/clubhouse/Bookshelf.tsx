@@ -1,6 +1,5 @@
 "use client";
 
-import { RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group } from "three";
@@ -9,7 +8,6 @@ import { springOut, C, display, text, useCanvasTexture, useEased, useIsAt, useWo
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
 import { Flask } from "./Personal";
-import { MiniBall } from "./Props";
 
 const TEXTBOOKS = ["Linear Algebra", "Probability", "Discrete Structures", "Program Design"];
 
@@ -194,43 +192,15 @@ export function Bookshelf() {
       ))}
 
       <Sign text="BLOG" width={0.86} height={0.25} position={[0, H + 0.135, 0.06]} />
-      {/* Bits and pieces so the shelf feels lived-in until the posts arrive */}
+      {/* A few personal things so the shelf isn't bare until the posts arrive */}
       <Notebook />
       <Photo />
       <Scarf />
-      <group position={[0.45, 0.58 + 0.1, 0]}>
-        <MiniBall radius={0.085} />
-      </group>
       {/* textbooks for the degree, lying on their side */}
       {TEXTBOOKS.map((title, i) => (
         <Textbook key={title} title={title} index={i} />
       ))}
       <Flask position={[0.05, 0.58 + 0.02, 0.02]} />
-      <group position={[-0.6, 2.1, 0]}>
-        <mesh position={[0, 0.07, 0]}>
-          <cylinderGeometry args={[0.07, 0.055, 0.14, 20]} />
-          <meshStandardMaterial color={C.lily} roughness={0.6} />
-        </mesh>
-        {[0, 1, 2, 3, 4].map((i) => (
-          <mesh
-            key={i}
-            position={[Math.cos(i * 1.3) * 0.05, 0.2 + (i % 2) * 0.05, Math.sin(i * 1.3) * 0.05]}
-            rotation={[Math.cos(i) * 0.6, i, Math.sin(i) * 0.6]}
-          >
-            <sphereGeometry args={[0.06, 8, 6]} />
-            <meshStandardMaterial color={C.grass} roughness={0.8} flatShading />
-          </mesh>
-        ))}
-      </group>
-      <mesh position={[0.15, 1.6 + 0.09, 0]}>
-        <cylinderGeometry args={[0.035, 0.05, 0.18, 16]} />
-        <meshStandardMaterial color={C.gold} metalness={1} roughness={0.3} />
-      </mesh>
-      {[-0.06, 0.06].map((x) => (
-        <RoundedBox key={x} args={[0.09, 0.08, 0.26]} radius={0.03} position={[0.55 + x, 0.08 + 0.06, 0]}>
-          <meshStandardMaterial color="#0b0f1a" roughness={0.4} />
-        </RoundedBox>
-      ))}
     </Hotspot>
   );
 }

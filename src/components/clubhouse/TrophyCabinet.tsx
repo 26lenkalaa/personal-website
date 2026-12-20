@@ -153,7 +153,7 @@ export function TrophyCabinet() {
       ))}
       <mesh position={[0, H - 0.06, D / 2 - 0.08]}>
         <boxGeometry args={[W - 0.12, 0.012, 0.02]} />
-        <meshBasicMaterial color={[1.5, 1.4, 1.15]} toneMapped={false} />
+        <meshBasicMaterial color={[1.1, 1.05, 0.9]} toneMapped={false} />
       </mesh>
       <pointLight position={[0, H - 0.3, 0.15]} intensity={2.5} distance={3} color="#ffe7bd" />
       {/* warm light falling over each shelf */}

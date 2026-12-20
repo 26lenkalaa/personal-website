@@ -2,11 +2,12 @@
 
 import { usePath } from "@/lib/usePath";
 import { Environment, Lightformer } from "@react-three/drei";
-import { Canvas, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { EffectComposer, SMAA, Vignette } from "@react-three/postprocessing";
 import { useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { AgXToneMapping, type SpotLight } from "three";
+import { BallLoader } from "@/components/SoccerBall";
 import { homeView, stationIndex } from "@/content/stations";
 import { Ball } from "./Ball";
 import { Bookshelf } from "./Bookshelf";
@@ -80,6 +81,26 @@ function Warmup({ onReady }: { onReady: () => void }) {
   return null;
 }
 
+/**
+ * Shadows are re-rendered only for a few seconds after the page changes (when
+ * the shirt, trophies, notebook or board are moving), not every frame.
+ */
+function ShadowManager() {
+  const pathname = usePath();
+  // Frame time until which shadows keep refreshing; reset whenever the page changes.
+  const until = useRef({ t: 0, path: "" });
+  useFrame(({ gl }) => {
+    const u = until.current;
+    if (u.path !== pathname) {
+      u.path = pathname;
+      u.t = performance.now() + 3500;
+    }
+    gl.shadowMap.autoUpdate = false;
+    if (performance.now() < u.t) gl.shadowMap.needsUpdate = true;
+  });
+  return null;
+}
+
 function Lights() {
   return (
     <>
@@ -112,9 +133,11 @@ export default function Scene() {
       shadows
       // Never render below 1.5x on desktop: dropping resolution is what made text
       // blurry. When frames drop, the heavy effects go first instead.
-      dpr={lite ? [1, 1.25] : [1, 1.5]}
-      camera={{ position: homeView.position, fov: 45, near: 0.05, far: 80 }}
-      gl={{ antialias: false, toneMapping: AgXToneMapping, toneMappingExposure: 1.6 }}
+      dpr={lite ? [1, 1.5] : [1, 2]}
+      // A near plane this tight was wasting depth precision and made layered
+      // surfaces (wall washes, decals) flicker; nothing gets closer than ~0.4m.
+      camera={{ position: homeView.position, fov: 45, near: 0.3, far: 40 }}
+      gl={{ antialias: false, toneMapping: AgXToneMapping, toneMappingExposure: 1.4 }}
       // Clicking anything that isn't an object takes you back to the room.
       onPointerMissed={() => {
         if (focused) router.push("/");
@@ -133,6 +156,7 @@ export default function Scene() {
         <Props />
         <Personal />
         <Warmup onReady={onReady} />
+        <ShadowManager />
         <Ball />
         {/* Soft reflections for the metal and gold, generated locally */}
         <Environment resolution={128} frames={1} environmentIntensity={0.45}>
@@ -149,9 +173,8 @@ export default function Scene() {
       </EffectComposer>
     </Canvas>
     {!ready && (
-      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-6 bg-night">
-        <div className="h-10 w-10 rounded-full bg-lily" style={{ animation: "bounce-ball 0.7s ease-in-out infinite" }} />
-        <p className="text-sm text-lily/60">Loading the room…</p>
+      <div className="pointer-events-none absolute inset-0 bg-night">
+        <BallLoader />
       </div>
     )}
     </>
