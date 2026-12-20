@@ -82,13 +82,15 @@ export function Ball() {
       >
         <MiniBall radius={R} />
       </group>
-      {hovered && !kicked && (
-        <Html position={[0, R + 0.25, 0]} center style={{ pointerEvents: "none" }}>
-          <div className="whitespace-nowrap rounded-full bg-lily px-3 py-1 text-sm font-semibold text-navy shadow-lg">
-            Kick me
-          </div>
-        </Html>
-      )}
+      <Html position={[0, R + 0.25, 0]} center style={{ pointerEvents: "none" }}>
+        <div
+          className={`whitespace-nowrap rounded-full bg-lily px-3 py-1 text-sm font-semibold text-navy shadow-lg transition ${
+            hovered && !kicked ? "opacity-100" : "opacity-0"
+          }`}
+        >
+          Kick me
+        </div>
+      </Html>
     </group>
   );
 }

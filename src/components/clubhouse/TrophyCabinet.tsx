@@ -7,6 +7,7 @@ import { AdditiveBlending, DoubleSide, MathUtils, Vector2, type Group } from "th
 import { projects } from "@/content/projects";
 import { C, smooth, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
+import { Sign } from "./Sign";
 import { ROOM } from "./Room";
 
 const W = 2.0;
@@ -121,6 +122,7 @@ export function TrophyCabinet() {
     <Hotspot
       href="/projects"
       label="Trophy cabinet"
+      tag="Projects"
       position={[CABINET_X, 0, ROOM.BACK + D / 2 + 0.06]}
       labelPosition={[0, H + 0.3, 0.4]}
     >
@@ -170,6 +172,7 @@ export function TrophyCabinet() {
           </mesh>
         )),
       )}
+      <Sign text="PROJECTS" width={1.3} height={0.24} position={[0, H + 0.16, D / 2 - 0.06]} />
       <Door side={-1} />
       <Door side={1} />
 

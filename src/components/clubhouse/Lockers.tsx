@@ -7,6 +7,7 @@ import { AdditiveBlending, DoubleSide, type Group, type Texture } from "three";
 import { site } from "@/content/site";
 import { C, smooth, useCanvasTexture, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
+import { Sign } from "./Sign";
 import { ROOM } from "./Room";
 import { Shirt, drawKitName, drawKitNumber } from "./Shirt";
 
@@ -195,6 +196,7 @@ export function Lockers() {
     <Hotspot
       href="/about"
       label="My locker"
+      tag="About"
       position={[LOCKERS_X, 0, ROOM.BACK + LD / 2 + 0.06]}
       labelPosition={[lockerX(MINE), LH + 0.35, 0.4]}
     >
@@ -202,6 +204,7 @@ export function Lockers() {
         <Locker key={i} index={i} oak={oak} />
       ))}
       <Bench oak={oak} />
+      <Sign text="ABOUT ME" width={1.2} height={0.24} position={[lockerX(MINE), LH + 0.2, LD / 2 - 0.02]} />
     </Hotspot>
   );
 }

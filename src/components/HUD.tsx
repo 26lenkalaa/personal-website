@@ -25,13 +25,16 @@ export function HUD() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && e.target.closest("input, textarea")) return;
+      if (pathname.startsWith("/simple")) return;
       if (e.key === "ArrowLeft") router.push(focused ? prev.href : stations[0].href);
       if (e.key === "ArrowRight") router.push(focused ? next.href : stations[0].href);
       if (e.key === "Escape" && focused) router.push("/");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [router, focused, prev, next]);
+  }, [router, focused, prev, next, pathname]);
+
+  if (pathname.startsWith("/simple")) return null;
 
   return (
     <>
@@ -60,18 +63,38 @@ export function HUD() {
           </motion.div>
         ) : (
           <motion.div
-            key="name"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed left-6 top-6 z-30"
+            key="intro"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            className="fixed left-4 right-4 top-4 z-30 md:left-6 md:right-auto md:top-6"
           >
-            <Link href="/" className="flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-full bg-lily font-display text-sm font-extrabold text-navy">
-                {site.initials}
-              </span>
-              <span className="font-display text-lg font-extrabold tracking-tight">{site.name}</span>
-            </Link>
+            {/* Overview: who I am and the shortcuts a recruiter wants, set as plain
+                lettering over the room rather than in a box. */}
+            <div className="[text-shadow:0_1px_12px_rgba(7,11,26,0.85)]">
+              <div className="flex items-center gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-lily font-display text-sm font-extrabold text-navy [text-shadow:none]">
+                  {site.initials}
+                </span>
+                <div className="min-w-0">
+                  <h1 className="font-display text-lg font-extrabold leading-tight tracking-tight">{site.name}</h1>
+                  <p className="text-sm text-lily/75">
+                    {site.studying} at Northeastern · {site.location}
+                  </p>
+                </div>
+              </div>
+              <nav className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 pl-[52px] text-sm font-medium">
+                <Link href="/projects" className="text-lily underline decoration-lily/30 underline-offset-4 transition hover:decoration-lily">
+                  Featured projects →
+                </Link>
+                <Link href="/resume" className="text-lily/80 underline decoration-lily/20 underline-offset-4 transition hover:text-lily hover:decoration-lily">
+                  Resume
+                </Link>
+                <Link href="/simple" className="text-lily/80 underline decoration-lily/20 underline-offset-4 transition hover:text-lily hover:decoration-lily">
+                  Simple view
+                </Link>
+              </nav>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
