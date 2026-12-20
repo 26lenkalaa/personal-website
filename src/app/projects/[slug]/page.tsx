@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { FocusCard } from "@/components/FocusCard";
 import { projects } from "@/content/projects";
 
@@ -12,7 +13,16 @@ export async function generateMetadata({ params }: PageProps<"/projects/[slug]">
   return { title: projects.find((p) => p.slug === slug)?.title ?? "Project" };
 }
 
-export default async function ProjectPage({ params }: PageProps<"/projects/[slug]">) {
+// Reading the URL happens inside Suspense so navigating between trophies stays instant.
+export default function ProjectPage({ params }: PageProps<"/projects/[slug]">) {
+  return (
+    <Suspense fallback={null}>
+      <Project params={params} />
+    </Suspense>
+  );
+}
+
+async function Project({ params }: { params: PageProps<"/projects/[slug]">["params"] }) {
   const { slug } = await params;
   const i = projects.findIndex((p) => p.slug === slug);
   if (i < 0) notFound();
@@ -24,7 +34,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
   return (
     <FocusCard
       key={slug}
-      eyebrow={`Project · ${project.year}`}
+      eyebrow={project.year ? `Project · ${project.year}` : "Project"}
       title={project.title}
       back={{ href: "/projects", label: "Back to the cabinet" }}
       prev={n > 1 ? { href: `/projects/${prev.slug}`, label: prev.title } : undefined}

@@ -35,6 +35,12 @@ export default function Resume() {
           </div>
           <h2 className="mt-8 text-xs font-semibold uppercase tracking-[0.16em] text-navy/50">Skills</h2>
           <p className="mt-3">{site.skills.join(", ")}</p>
+          <h2 className="mt-8 text-xs font-semibold uppercase tracking-[0.16em] text-navy/50">Certifications</h2>
+          <ul className="mt-3 space-y-1">
+            {site.certifications.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
           {site.resumeUrl && (
             <a
               href={site.resumeUrl}
