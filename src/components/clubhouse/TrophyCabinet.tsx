@@ -3,7 +3,7 @@
 import { usePath } from "@/lib/usePath";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { AdditiveBlending, DoubleSide, MathUtils, Vector2, type Group } from "three";
+import { AdditiveBlending, DoubleSide, Vector2, type Group } from "three";
 import { projects } from "@/content/projects";
 import { springOut, C, smooth, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
@@ -15,6 +15,9 @@ const H = 2.2;
 const D = 0.5;
 const SHELVES = [0.95, 1.55];
 const PER_SHELF = 3;
+// For see-through or decorative parts that shouldn't catch clicks.
+const noHit = () => null;
+
 export const CABINET_X = 3.75;
 
 function Cup({ scale = 1 }: { scale?: number }) {
@@ -47,8 +50,8 @@ function Cup({ scale = 1 }: { scale?: number }) {
   );
 }
 
-/** One project's trophy. When its project is open it lifts out and turns. */
-function Trophy({ index, slug, enabled }: { index: number; slug: string; enabled: boolean }) {
+/** One project's trophy. Clickable from anywhere: it opens that project and lifts out. */
+function Trophy({ index, slug }: { index: number; slug: string }) {
   const pathname = usePath();
   const selected = pathname === `/projects/${slug}`;
   const t = useEased(selected, 3);
@@ -64,10 +67,11 @@ function Trophy({ index, slug, enabled }: { index: number; slug: string; enabled
     const g = ref.current;
     if (!g) return;
     const k = springOut(t.current);
+    // Positions are relative to the trophy's own shelf spot (the hotspot sits there).
     g.position.set(
-      MathUtils.lerp(home[0], out[0], k),
-      MathUtils.lerp(home[1], out[1], k) + Math.sin(k * Math.PI) * 0.25 + Math.sin(state.clock.elapsedTime * 1.5) * 0.02 * k,
-      MathUtils.lerp(home[2], out[2], k),
+      (out[0] - home[0]) * k,
+      (out[1] - home[1]) * k + Math.sin(k * Math.PI) * 0.25 + Math.sin(state.clock.elapsedTime * 1.5) * 0.02 * k,
+      (out[2] - home[2]) * k,
     );
     spin.current = selected ? spin.current + dt * 0.8 : spin.current * (1 - Math.min(dt * 3, 1));
     g.rotation.y = spin.current;
@@ -75,9 +79,20 @@ function Trophy({ index, slug, enabled }: { index: number; slug: string; enabled
   });
 
   return (
-    <Hotspot href={`/projects/${slug}`} label={projects[index].title} enabled={enabled} labelPosition={[0, 0.55, 0.3]}>
+    <Hotspot
+      href={`/projects/${slug}`}
+      label={projects[index].title}
+      // anchored at this trophy's spot, so its label and arrow sit right above it
+      position={home}
+      labelPosition={[0, 0.62, 0.05]}
+    >
       <group ref={ref}>
         <Cup />
+        {/* invisible, generous click target: the cup itself is thin and hard to hit */}
+        <mesh position={[0, 0.18, 0]}>
+          <boxGeometry args={[0.3, 0.46, 0.3]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+        </mesh>
       </group>
     </Hotspot>
   );
@@ -94,18 +109,18 @@ function Door({ side }: { side: -1 | 1 }) {
   return (
     <group ref={ref} position={[(side * W) / 2 - side * 0.035, 1.3, D / 2 - 0.01]}>
       <group position={[-side * (dw / 2), 0, 0]}>
-        <mesh>
+        <mesh raycast={noHit}>
           <planeGeometry args={[dw, 1.75]} />
           <meshStandardMaterial color="#d8e6ff" transparent opacity={0.1} roughness={0} metalness={0.3} />
         </mesh>
         {/* door frame */}
         {[-1, 1].map((s) => (
-          <mesh key={s} position={[0, (s * 1.75) / 2, 0]}>
+          <mesh key={s} position={[0, (s * 1.75) / 2, 0]} raycast={noHit}>
             <boxGeometry args={[dw, 0.02, 0.02]} />
             <meshStandardMaterial color={C.steel} metalness={1} roughness={0.3} />
           </mesh>
         ))}
-        <mesh position={[(side * -dw) / 2 + side * -0.0, 0, 0]}>
+        <mesh position={[(side * -dw) / 2 + side * -0.0, 0, 0]} raycast={noHit}>
           <boxGeometry args={[0.02, 1.75, 0.02]} />
           <meshStandardMaterial color={C.steel} metalness={1} roughness={0.3} />
         </mesh>
@@ -115,7 +130,6 @@ function Door({ side }: { side: -1 | 1 }) {
 }
 
 export function TrophyCabinet() {
-  const inCabinet = useIsAt("/projects");
   const walnut = useWoodTexture("#5a3b24", [1, 1.5], 21);
   const glow = useGlowTexture();
   return (
@@ -158,14 +172,14 @@ export function TrophyCabinet() {
       <pointLight position={[0, H - 0.3, 0.15]} intensity={2.5} distance={3} color="#ffe7bd" />
       {/* warm light falling over each shelf */}
       {[-0.44, 0, 0.44].map((x) => (
-        <mesh key={x} position={[x, H - 0.72, 0]}>
+        <mesh key={x} position={[x, H - 0.72, 0]} raycast={noHit}>
           <coneGeometry args={[0.22, 1.2, 24, 1, true]} />
           <meshBasicMaterial map={glow} color="#ffd9a0" transparent opacity={0.05} blending={AdditiveBlending} depthWrite={false} side={DoubleSide} />
         </mesh>
       ))}
       {/* brass plaques under each slot */}
       {SHELVES.map((y) =>
-        [-0.58, 0, 0.58].map((x) => (
+        [-0.44, 0, 0.44].map((x) => (
           <mesh key={`${x}${y}`} position={[x, y - 0.04, D / 2 - 0.04]}>
             <boxGeometry args={[0.13, 0.03, 0.005]} />
             <meshStandardMaterial color={C.gold} metalness={1} roughness={0.35} />
@@ -177,7 +191,7 @@ export function TrophyCabinet() {
       <Door side={1} />
 
       {projects.map((p, i) => (
-        <Trophy key={p.slug} index={i} slug={p.slug} enabled={inCabinet} />
+        <Trophy key={p.slug} index={i} slug={p.slug} />
       ))}
     </Hotspot>
   );

@@ -15,20 +15,32 @@ const marker = Permanent_Marker({ variable: "--nf-marker", subsets: ["latin"], w
 const varsity = Graduate({ variable: "--nf-varsity", subsets: ["latin"], weight: "400" });
 
 const description = `${site.name}: ${site.tagline}`;
+const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 export const metadata: Metadata = {
   // Origin only: Next adds the /personal-website base path to file URLs itself.
   metadataBase: new URL(new URL(site.url).origin),
-  title: { default: `${site.brand} · ${site.name}`, template: `%s · ${site.name}` },
+  title: { default: site.brand, template: `%s · ${site.brand}` },
+  // Declared explicitly with the base path: on GitHub Pages the site lives in
+  // /personal-website/, where browsers won't find a root /favicon.ico on their own.
+  icons: {
+    icon: [
+      { url: `${base}/favicon.ico`, sizes: "32x32 48x48" },
+      { url: `${base}/icon.svg`, type: "image/svg+xml" },
+      { url: `${base}/icon-48.png`, type: "image/png", sizes: "48x48" },
+    ],
+    shortcut: `${base}/favicon.ico`,
+    apple: `${base}/apple-touch-icon.png`,
+  },
   description,
   openGraph: {
     type: "website",
     url: site.url,
     siteName: site.brand,
-    title: `${site.name} · ${site.brand}`,
+    title: site.brand,
     description,
   },
-  twitter: { card: "summary_large_image", title: `${site.name} · ${site.brand}`, description },
+  twitter: { card: "summary_large_image", title: site.brand, description },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

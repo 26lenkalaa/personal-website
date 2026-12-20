@@ -8,6 +8,8 @@ export type Project = {
   summary: string;
   tags: string[];
   links?: { label: string; href: string }[];
+  /** Screenshots in /public/projects. */
+  images?: { src: string; alt: string; caption: string }[];
   body: string[];
 };
 
@@ -18,11 +20,23 @@ export const projects: Project[] = [
     slug: "tabet",
     title: "TaBet",
     summary:
-      "A live Premier League forecasting site. My model gets within 0.008 log loss of the bookmakers' closing odds.",
+      "A live sports forecasting site. My Premier League model, with predicted line-ups, comes within 0.008 log loss of Pinnacle's closing odds on 2024-26.",
     tags: ["Python", "Node.js", "Express", "PostgreSQL", "GitHub Actions", "Vercel"],
     links: [
       { label: "Live site", href: "https://ta-bet-ml-model-edition.vercel.app" },
       { label: "GitHub", href: `${GITHUB}/TaBet` },
+    ],
+    images: [
+      {
+        src: "/projects/tabet-matches.jpg",
+        alt: "TaBet's match explorer showing a Brighton v Ipswich forecast next to the market and predicted line-ups",
+        caption: "The match explorer: every Premier League match, the forecast next to the market, and predicted line-ups.",
+      },
+      {
+        src: "/projects/tabet-research.jpg",
+        alt: "Line chart of TaBet's log-loss gap to the market over the 2022-26 backtest",
+        caption: "The research page: the full model's gap to the market across the 2022-26 backtest (lower is better).",
+      },
     ],
     body: [
       "TaBet forecasts football matches and publishes them live. I built the Express API and the match, research and notebook pages, and kept an eye on how fast they load.",

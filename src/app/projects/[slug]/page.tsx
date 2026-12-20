@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import Image from "next/image";
 import { FocusCard } from "@/components/FocusCard";
+import { withBase } from "@/lib/withBase";
+import { ProjectDiagram, hasDiagram } from "@/components/ProjectDiagram";
 import { projects } from "@/content/projects";
 import { Arrow } from "@/components/Arrow";
 
@@ -42,7 +45,14 @@ async function Project({ params }: { params: PageProps<"/projects/[slug]">["para
       next={n > 1 ? { href: `/projects/${next.slug}`, label: next.title } : undefined}
       more={
         <>
-          <div className="space-y-4">
+          <ProjectDiagram slug={project.slug} />
+          {project.images?.map((img) => (
+            <figure key={img.src} className="mt-4 overflow-hidden rounded-2xl border border-navy/10">
+              <Image src={withBase(img.src)} alt={img.alt} width={1280} height={800} className="h-auto w-full" />
+              <figcaption className="bg-white px-3 py-2 text-xs text-navy/60">{img.caption}</figcaption>
+            </figure>
+          ))}
+          <div className="mt-6 space-y-4">
             {project.body.map((p) => (
               <p key={p}>{p}</p>
             ))}
@@ -51,6 +61,12 @@ async function Project({ params }: { params: PageProps<"/projects/[slug]">["para
       }
     >
       <p>{project.summary}</p>
+      {hasDiagram(project.slug) && (
+        <p className="mt-2 text-sm text-navy/55">
+          {project.images?.length ? "Diagram, screenshots and the full write-up" : "Diagram and the full write-up"} under
+          Read more.
+        </p>
+      )}
       <ul className="mt-4 flex flex-wrap gap-1.5">
         {project.tags.map((t) => (
           <li key={t} className="rounded-full bg-navy/5 px-2.5 py-1 text-xs font-medium text-navy/70">
