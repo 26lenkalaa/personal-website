@@ -1,5 +1,6 @@
 "use client";
 
+import { RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group } from "three";
@@ -7,149 +8,230 @@ import { site } from "@/content/site";
 import { C, display, smooth, text, useCanvasTexture, useEased, useIsAt } from "./helpers";
 import { Hotspot } from "./Hotspot";
 
-const BW = 2.0;
-const BH = 1.25;
-const CENTER_Y = 1.45;
-export const BOARD_POS: [number, number, number] = [5.4, 0, -2.0];
+const BW = 1.9;
+const BH = 1.22;
+const CENTER_Y = 1.42;
+export const BOARD_POS: [number, number, number] = [5.35, 0, -2.0];
 export const BOARD_ROT = -(Math.PI / 2 - 0.35);
 
 // 4-3-3, attacking to the right. [x, y] as fractions of the pitch.
 const FORMATION: [number, number][] = [
   [0.07, 0.5],
-  [0.25, 0.15], [0.22, 0.38], [0.22, 0.62], [0.25, 0.85],
-  [0.48, 0.28], [0.44, 0.5], [0.48, 0.72],
-  [0.74, 0.2], [0.8, 0.5], [0.74, 0.8],
+  [0.24, 0.16], [0.21, 0.39], [0.21, 0.61], [0.24, 0.84],
+  [0.46, 0.27], [0.42, 0.5], [0.46, 0.73],
+  [0.72, 0.18], [0.78, 0.5], [0.72, 0.82],
 ];
+// The pitch print sits inside a white margin on the board.
+const PITCH = { x: 0.04, y: 0.1, w: 0.92, h: 0.84 };
 
-function useBoardTexture() {
-  return useCanvasTexture(1600, 1000, (ctx, w, h) => {
-    ctx.fillStyle = "#fbfcfd";
+function usePitchTexture() {
+  return useCanvasTexture(1600, 1028, (ctx, w, h) => {
+    // white magnetic board
+    ctx.fillStyle = "#f4f6f8";
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = "rgba(19,34,87,0.035)";
-    for (let i = 0; i < 6; i++) {
-      ctx.beginPath();
-      ctx.ellipse(220 + i * 230, 320 + ((i * 97) % 300), 170, 50, 0.3, 0, Math.PI * 2);
-      ctx.fill();
-    }
     ctx.fillStyle = C.navy;
-    ctx.font = display(70);
-    ctx.textBaseline = "top";
-    ctx.fillText("4-3-3", 70, 44);
-    // scribbled notes from the TaBet model, top right
-    ctx.fillStyle = C.marker;
-    ctx.font = text(30, 600);
-    ctx.textAlign = "right";
-    ctx.fillText("P(x, y) = τ(x, y) · Pois(x; λ) · Pois(y; μ)", w - 70, 50);
-    ctx.fillText("λ = α_home · β_away · γ", w - 70, 92);
-    ctx.textAlign = "left";
+    ctx.font = display(48);
+    ctx.textBaseline = "middle";
+    ctx.fillText("4-3-3", w * PITCH.x, h * 0.05);
+    ctx.font = text(30, 500);
+    ctx.fillStyle = "rgba(19,34,87,0.55)";
+    ctx.fillText("Starting XI · the tools I use most", w * PITCH.x + 170, h * 0.05 + 2);
 
-    const px = 70;
-    const py = 150;
-    const pw = w - 140;
-    const ph = h - 210;
-    ctx.strokeStyle = C.marker;
-    ctx.lineWidth = 7;
-    ctx.lineCap = "round";
-    ctx.strokeRect(px, py, pw, ph);
+    const px = w * PITCH.x;
+    const py = h * PITCH.y;
+    const pw = w * PITCH.w;
+    const ph = h * PITCH.h;
+    // mowed pitch
+    for (let i = 0; i < 12; i++) {
+      ctx.fillStyle = i % 2 ? "#2f8f52" : "#348f55";
+      ctx.fillRect(px + (pw * i) / 12, py, pw / 12 + 1, ph);
+    }
+    ctx.fillStyle = "#3a9c5d";
+    for (let i = 0; i < 12; i += 2) ctx.fillRect(px + (pw * i) / 12, py, pw / 12, ph);
+
+    ctx.strokeStyle = "rgba(255,255,255,0.9)";
+    ctx.lineWidth = 5;
+    ctx.strokeRect(px + 10, py + 10, pw - 20, ph - 20);
     ctx.beginPath();
-    ctx.moveTo(px + pw / 2, py);
-    ctx.lineTo(px + pw / 2, py + ph);
+    ctx.moveTo(px + pw / 2, py + 10);
+    ctx.lineTo(px + pw / 2, py + ph - 10);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(px + pw / 2, py + ph / 2, 100, 0, Math.PI * 2);
+    ctx.arc(px + pw / 2, py + ph / 2, 95, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.arc(px + pw / 2, py + ph / 2, 7, 0, Math.PI * 2);
+    ctx.fill();
     for (const side of [0, 1]) {
-      ctx.strokeRect(side ? px + pw - 190 : px, py + ph / 2 - 190, 190, 380);
-      ctx.strokeRect(side ? px + pw - 75 : px, py + ph / 2 - 90, 75, 180);
+      const edge = side ? px + pw - 10 : px + 10;
+      const dir = side ? -1 : 1;
+      ctx.strokeRect(side ? edge - 200 : edge, py + ph / 2 - 200, 200, 400);
+      ctx.strokeRect(side ? edge - 75 : edge, py + ph / 2 - 95, 75, 190);
+      ctx.beginPath();
+      ctx.arc(edge + dir * 140, py + ph / 2, 90, side ? Math.PI / 2 + 0.93 : -0.93, side ? (3 * Math.PI) / 2 - 0.93 : 0.93);
+      ctx.stroke();
     }
 
-    // a dashed run and arrow
-    ctx.setLineDash([20, 18]);
+    // marker run, drawn by hand in white
+    ctx.setLineDash([22, 16]);
     ctx.lineWidth = 6;
+    ctx.strokeStyle = "rgba(255,255,255,0.95)";
     ctx.beginPath();
-    ctx.moveTo(px + pw * 0.48, py + ph * 0.72);
-    ctx.quadraticCurveTo(px + pw * 0.62, py + ph * 0.95, px + pw * 0.8, py + ph * 0.62);
+    ctx.moveTo(px + pw * 0.46, py + ph * 0.73);
+    ctx.bezierCurveTo(px + pw * 0.56, py + ph * 0.95, px + pw * 0.7, py + ph * 0.9, px + pw * 0.76, py + ph * 0.6);
     ctx.stroke();
     ctx.setLineDash([]);
-    const ax = px + pw * 0.8;
-    const ay = py + ph * 0.62;
+    const ax = px + pw * 0.76;
+    const ay = py + ph * 0.6;
     ctx.beginPath();
     ctx.moveTo(ax, ay);
-    ctx.lineTo(ax - 32, ay + 4);
+    ctx.lineTo(ax - 26, ay + 18);
     ctx.moveTo(ax, ay);
-    ctx.lineTo(ax - 8, ay + 32);
+    ctx.lineTo(ax + 6, ay + 30);
     ctx.stroke();
 
+    // skill labels under each magnet
     ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = text(28, 700);
     FORMATION.forEach(([fx, fy], i) => {
+      const label = site.skills[i] ?? "";
       const x = px + pw * fx;
-      const y = py + ph * fy;
-      ctx.fillStyle = C.navy;
+      const y = py + ph * fy + 52;
+      const tw = ctx.measureText(label).width + 22;
+      ctx.fillStyle = "rgba(8,20,48,0.72)";
       ctx.beginPath();
-      ctx.arc(x, y, 28, 0, Math.PI * 2);
+      ctx.roundRect(x - tw / 2, y - 18, tw, 36, 18);
       ctx.fill();
       ctx.fillStyle = "#fff";
-      ctx.font = display(28);
-      ctx.textBaseline = "middle";
-      ctx.fillText(String(i + 1), x, y + 1);
-      ctx.fillStyle = C.navy;
-      ctx.font = text(32, 600);
-      ctx.textBaseline = "top";
-      ctx.fillText(site.skills[i] ?? "", x, y + 38);
+      ctx.fillText(label, x, y + 1);
     });
   });
 }
 
-/** A tactics board on wheels. On the Resume page it rolls a little closer. */
+/** A round player magnet with its shirt number on top. */
+function Magnet({ number, keeper, position }: { number: number; keeper: boolean; position: [number, number, number] }) {
+  const top = useCanvasTexture(128, 128, (ctx, w) => {
+    ctx.fillStyle = keeper ? C.gold : C.navy;
+    ctx.beginPath();
+    ctx.arc(w / 2, w / 2, w / 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.85)";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(w / 2, w / 2, w / 2 - 10, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "#fff";
+    ctx.font = display(58);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(number), w / 2, w / 2 + 3);
+  });
+  return (
+    <group position={position} rotation-x={Math.PI / 2}>
+      <mesh castShadow>
+        <cylinderGeometry args={[0.038, 0.038, 0.014, 32]} />
+        <meshStandardMaterial color={keeper ? C.gold : C.navy} roughness={0.35} />
+      </mesh>
+      <mesh position={[0, 0.0072, 0]} rotation-x={-Math.PI / 2}>
+        <circleGeometry args={[0.038, 32]} />
+        <meshStandardMaterial map={top} roughness={0.35} />
+      </mesh>
+    </group>
+  );
+}
+
+function Frame() {
+  const alu = { color: "#c5cbd5", metalness: 0.85, roughness: 0.35 } as const;
+  const postX = BW / 2 + 0.07;
+  const postH = CENTER_Y + BH / 2 + 0.12;
+  return (
+    <>
+      {/* side posts of a mobile whiteboard frame, with pivot knobs */}
+      {[-1, 1].map((s) => (
+        <group key={s} position={[s * postX, 0, 0]}>
+          <RoundedBox args={[0.045, postH, 0.045]} radius={0.012} position={[0, postH / 2, 0]} castShadow>
+            <meshStandardMaterial {...alu} />
+          </RoundedBox>
+          <mesh position={[-s * 0.035, CENTER_Y, 0]} rotation-z={Math.PI / 2}>
+            <cylinderGeometry args={[0.022, 0.022, 0.03, 20]} />
+            <meshStandardMaterial color="#1a1f2b" roughness={0.5} />
+          </mesh>
+          {/* T-foot with two casters */}
+          <RoundedBox args={[0.05, 0.04, 0.62]} radius={0.012} position={[0, 0.09, 0]} castShadow>
+            <meshStandardMaterial {...alu} />
+          </RoundedBox>
+          {[-0.27, 0.27].map((z) => (
+            <group key={z} position={[0, 0, z]}>
+              <mesh position={[0, 0.055, 0]}>
+                <boxGeometry args={[0.03, 0.03, 0.03]} />
+                <meshStandardMaterial color="#2a2f3a" metalness={0.6} roughness={0.4} />
+              </mesh>
+              <mesh position={[0, 0.03, 0]} rotation-z={Math.PI / 2}>
+                <cylinderGeometry args={[0.03, 0.03, 0.022, 20]} />
+                <meshStandardMaterial color="#14171f" roughness={0.6} />
+              </mesh>
+            </group>
+          ))}
+        </group>
+      ))}
+      {/* low crossbar between the feet */}
+      <mesh position={[0, 0.3, 0]} rotation-z={Math.PI / 2}>
+        <cylinderGeometry args={[0.014, 0.014, postX * 2, 16]} />
+        <meshStandardMaterial {...alu} />
+      </mesh>
+    </>
+  );
+}
+
+/** A coaching board on wheels. On the Resume page it rolls a little closer. */
 export function Whiteboard() {
-  const tex = useBoardTexture();
+  const tex = usePitchTexture();
   const t = useEased(useIsAt("/resume"), 2.6);
   const ref = useRef<Group>(null);
   useFrame(() => {
     if (ref.current) ref.current.position.z = smooth(t.current) * 0.5;
   });
+
   return (
-    <Hotspot href="/resume" label="Tactics board" position={BOARD_POS} rotation={[0, BOARD_ROT, 0]} labelPosition={[0, CENTER_Y + BH / 2 + 0.3, 0.3]}>
+    <Hotspot
+      href="/resume"
+      label="Tactics board"
+      position={BOARD_POS}
+      rotation={[0, BOARD_ROT, 0]}
+      labelPosition={[0, CENTER_Y + BH / 2 + 0.35, 0.3]}
+    >
       <group ref={ref}>
+        <Frame />
         <group position={[0, CENTER_Y, 0]}>
-          <mesh castShadow>
-            <boxGeometry args={[BW + 0.06, BH + 0.06, 0.04]} />
-            <meshStandardMaterial color={C.steel} metalness={0.8} roughness={0.3} />
-          </mesh>
-          <mesh position={[0, 0, 0.021]}>
+          {/* aluminium edge, then the board face */}
+          <RoundedBox args={[BW + 0.05, BH + 0.05, 0.035]} radius={0.014} castShadow>
+            <meshStandardMaterial color="#c5cbd5" metalness={0.85} roughness={0.35} />
+          </RoundedBox>
+          <mesh position={[0, 0, 0.018]}>
             <planeGeometry args={[BW, BH]} />
-            <meshStandardMaterial map={tex} roughness={0.35} />
+            <meshStandardMaterial map={tex} roughness={0.32} metalness={0} />
           </mesh>
-          <mesh position={[0, -BH / 2 - 0.05, 0.05]}>
-            <boxGeometry args={[1.0, 0.03, 0.08]} />
-            <meshStandardMaterial color={C.steel} metalness={0.8} roughness={0.3} />
-          </mesh>
-          {[C.marker, C.navy, "#111"].map((color, i) => (
-            <mesh key={i} position={[-0.25 + i * 0.16, -BH / 2 - 0.025, 0.06]} rotation-z={Math.PI / 2}>
-              <cylinderGeometry args={[0.012, 0.012, 0.13, 12]} />
+          {FORMATION.map(([fx, fy], i) => {
+            const x = (PITCH.x + PITCH.w * fx - 0.5) * BW;
+            const y = (0.5 - (PITCH.y + PITCH.h * fy)) * BH;
+            return <Magnet key={i} number={i + 1} keeper={i === 0} position={[x, y, 0.026]} />;
+          })}
+          {/* marker tray with markers and an eraser */}
+          <RoundedBox args={[0.9, 0.025, 0.07]} radius={0.008} position={[0, -BH / 2 - 0.04, 0.04]}>
+            <meshStandardMaterial color="#c5cbd5" metalness={0.85} roughness={0.35} />
+          </RoundedBox>
+          {[C.navy, "#1d3aa0", "#111"].map((color, i) => (
+            <mesh key={i} position={[-0.3 + i * 0.12, -BH / 2 - 0.018, 0.045]} rotation-z={Math.PI / 2}>
+              <cylinderGeometry args={[0.01, 0.01, 0.12, 12]} />
               <meshStandardMaterial color={color} roughness={0.4} />
             </mesh>
           ))}
+          <RoundedBox args={[0.13, 0.035, 0.05]} radius={0.01} position={[0.22, -BH / 2 - 0.01, 0.045]}>
+            <meshStandardMaterial color="#26304d" roughness={0.8} />
+          </RoundedBox>
         </group>
-        {/* stand: two legs on wheeled feet */}
-        {[-1, 1].map((s) => (
-          <group key={s} position={[s * (BW / 2 - 0.1), 0, -0.06]}>
-            <mesh position={[0, CENTER_Y / 2, 0]} castShadow>
-              <boxGeometry args={[0.04, CENTER_Y, 0.04]} />
-              <meshStandardMaterial color={C.steel} metalness={0.8} roughness={0.3} />
-            </mesh>
-            <mesh position={[0, 0.07, 0]}>
-              <boxGeometry args={[0.05, 0.04, 0.6]} />
-              <meshStandardMaterial color={C.steel} metalness={0.8} roughness={0.3} />
-            </mesh>
-            {[-0.27, 0.27].map((z) => (
-              <mesh key={z} position={[0, 0.03, z]} rotation-z={Math.PI / 2}>
-                <cylinderGeometry args={[0.03, 0.03, 0.03, 16]} />
-                <meshStandardMaterial color="#222" roughness={0.6} />
-              </mesh>
-            ))}
-          </group>
-        ))}
       </group>
     </Hotspot>
   );

@@ -80,7 +80,8 @@ function drawShirt(
   number: number,
   name?: string,
 ) {
-  ctx.fillStyle = C.lily;
+  // a touch off-white, so the fabric doesn't blow out under the lights
+  ctx.fillStyle = "#e6eaf1";
   outline(ctx);
   ctx.fill();
   // subtle side shading

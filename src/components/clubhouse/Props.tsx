@@ -3,7 +3,7 @@
 import { RoundedBox, Sparkles } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { Quaternion, Vector3, type Group } from "three";
+import { DoubleSide, Quaternion, Vector2, Vector3, type Group } from "three";
 import { site } from "@/content/site";
 import { C, display, useCanvasTexture } from "./helpers";
 import { ROOM } from "./Room";
@@ -69,20 +69,57 @@ function BallBag({ position }: { position: [number, number, number] }) {
   );
 }
 
+// Saucer-style marker cone: a low dome with a hole in the top.
+const SAUCER = [
+  [0.105, 0], [0.104, 0.006], [0.092, 0.012], [0.06, 0.034], [0.032, 0.05], [0.026, 0.052], [0.026, 0.046],
+  [0.056, 0.03], [0.088, 0.009], [0.1, 0.003], [0.105, 0],
+].map(([x, y]) => new Vector2(x, y));
+
+// Tall agility cone: a slim body that flares at the bottom.
+const TALL = [
+  [0.0, 0.36], [0.012, 0.36], [0.016, 0.35], [0.06, 0.05], [0.07, 0.02], [0.07, 0.0],
+].map(([x, y]) => new Vector2(x, y));
+
 function Cones({ position }: { position: [number, number, number] }) {
+  const plastic = { roughness: 0.55, metalness: 0, side: DoubleSide };
   return (
     <group position={position}>
-      {[0, 1, 2, 3, 4].map((i) => (
-        <mesh key={i} position={[0, 0.11 + i * 0.035, 0]} castShadow>
-          <coneGeometry args={[0.13, 0.22, 24, 1, true]} />
-          <meshStandardMaterial color={C.sky} roughness={0.5} side={2} />
+      {/* a stack of marker discs */}
+      {Array.from({ length: 9 }, (_, i) => (
+        <mesh key={i} position={[0, i * 0.012, 0]} rotation-y={i * 0.7} castShadow receiveShadow>
+          <latheGeometry args={[SAUCER, 40]} />
+          <meshStandardMaterial color={i % 3 === 0 ? "#e9edf3" : "#3f6fd0"} {...plastic} />
         </mesh>
       ))}
-      {[0.5, 0.85].map((x, i) => (
-        <mesh key={x} position={[x, 0.11, 0.2 * i]} castShadow>
-          <coneGeometry args={[0.13, 0.22, 24, 1, true]} />
-          <meshStandardMaterial color={C.sky} roughness={0.5} side={2} />
+      {/* a couple laid out, as if mid-drill */}
+      {[
+        [0.55, 0.25],
+        [1.05, -0.05],
+      ].map(([x, z]) => (
+        <mesh key={x} position={[x, 0, z]} castShadow receiveShadow>
+          <latheGeometry args={[SAUCER, 40]} />
+          <meshStandardMaterial color="#3f6fd0" {...plastic} />
         </mesh>
+      ))}
+      {/* tall agility cones on square bases */}
+      {[
+        [-0.45, 0.15],
+        [-0.3, -0.35],
+      ].map(([x, z], i) => (
+        <group key={i} position={[x, 0, z]} rotation-y={i * 0.6}>
+          <RoundedBox args={[0.17, 0.018, 0.17]} radius={0.008} position={[0, 0.009, 0]} castShadow receiveShadow>
+            <meshStandardMaterial color="#1c2850" roughness={0.6} />
+          </RoundedBox>
+          <mesh position={[0, 0.018, 0]} castShadow>
+            <latheGeometry args={[TALL, 40]} />
+            <meshStandardMaterial color="#e9edf3" {...plastic} />
+          </mesh>
+          {/* reflective band */}
+          <mesh position={[0, 0.2, 0]}>
+            <cylinderGeometry args={[0.035, 0.044, 0.05, 32, 1, true]} />
+            <meshStandardMaterial color="#3f6fd0" roughness={0.4} side={DoubleSide} />
+          </mesh>
+        </group>
       ))}
     </group>
   );
@@ -263,7 +300,7 @@ function Sign() {
   return (
     <mesh position={[-4.7, 2.9, ROOM.BACK + 0.02]}>
       <planeGeometry args={[0.9, 0.22]} />
-      <meshBasicMaterial map={tex} transparent color={[1.6, 1.7, 1.9]} toneMapped={false} />
+      <meshBasicMaterial map={tex} transparent color={[1.1, 1.15, 1.25]} toneMapped={false} />
     </mesh>
   );
 }

@@ -50,16 +50,16 @@ function Floor() {
       <planeGeometry args={[ROOM.HALF * 2, depth]} />
       <MeshReflectorMaterial
         map={tex}
-        blur={[400, 120]}
+        blur={[600, 200]}
         resolution={1024}
         mixBlur={1}
-        mixStrength={1.6}
+        mixStrength={0.9}
         mixContrast={1}
         depthScale={1}
         minDepthThreshold={0.6}
         maxDepthThreshold={1.2}
-        roughness={0.75}
-        metalness={0.2}
+        roughness={0.88}
+        metalness={0.1}
         mirror={0}
       />
     </mesh>
@@ -181,11 +181,11 @@ function Wall({
       {/* cove light along the top, washing down the wall */}
       <mesh position={[0, H - 0.03, 0.06]}>
         <boxGeometry args={[length, 0.02, 0.02]} />
-        <meshBasicMaterial color={[2.2, 2.15, 2]} toneMapped={false} />
+        <meshBasicMaterial color={[1.3, 1.27, 1.2]} toneMapped={false} />
       </mesh>
       <mesh position={[0, H - 0.6, 0.01]}>
         <planeGeometry args={[length, 1.2]} />
-        <meshBasicMaterial map={glow} color="#fff1dc" transparent opacity={0.22} blending={AdditiveBlending} depthWrite={false} />
+        <meshBasicMaterial map={glow} color="#fff1dc" transparent opacity={0.1} blending={AdditiveBlending} depthWrite={false} />
       </mesh>
     </group>
   );
@@ -203,7 +203,7 @@ function CeilingLights() {
           </mesh>
           <mesh rotation-x={Math.PI / 2} position={[0, -0.004, 0]}>
             <planeGeometry args={[0.1, 6.4]} />
-            <meshBasicMaterial color={[2, 2.05, 2.2]} toneMapped={false} />
+            <meshBasicMaterial color={[1.25, 1.27, 1.32]} toneMapped={false} />
           </mesh>
         </group>
       ))}
@@ -227,6 +227,24 @@ export function Room() {
   const leftW = tl + HALF;
   const rightW = HALF - tr;
   const plaster = usePlasterTexture(C.wall, [0.5, 0.4]);
+  // 60cm acoustic ceiling tiles
+  const ceilingTiles = useCanvasTexture(
+    256,
+    256,
+    (ctx, w, h) => {
+      ctx.fillStyle = "#4a5470";
+      ctx.fillRect(0, 0, w, h);
+      const r = rng(5);
+      for (let i = 0; i < 1500; i++) {
+        ctx.fillStyle = `rgba(0,0,0,${r() * 0.12})`;
+        ctx.fillRect(r() * w, r() * h, 2, 2);
+      }
+      ctx.strokeStyle = "#2a3046";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(0, 0, w, h);
+    },
+    [(HALF * 2) / 0.6, depth / 0.6],
+  );
 
   return (
     <group>
@@ -246,7 +264,7 @@ export function Room() {
       {/* Ceiling */}
       <mesh rotation-x={Math.PI / 2} position={[0, H, midZ]}>
         <planeGeometry args={[HALF * 2, depth]} />
-        <meshStandardMaterial color={C.ceiling} roughness={1} />
+        <meshStandardMaterial map={ceilingTiles} roughness={1} />
       </mesh>
       <CeilingLights />
       <Motto />

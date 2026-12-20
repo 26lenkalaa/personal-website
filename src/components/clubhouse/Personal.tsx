@@ -119,7 +119,7 @@ function TV() {
       </RoundedBox>
       <mesh position={[0, 0, 0.026]}>
         <planeGeometry args={[TV_W, TV_H]} />
-        <meshBasicMaterial map={tex} color={[1.25, 1.25, 1.25]} toneMapped={false} />
+        <meshBasicMaterial map={tex} color={[0.95, 0.95, 0.95]} toneMapped={false} />
       </mesh>
     </Hotspot>
   );
@@ -174,7 +174,7 @@ function Laptop({ position }: { position: [number, number, number] }) {
         </RoundedBox>
         <mesh position={[0, 0.11, 0.0045]}>
           <planeGeometry args={[0.32, 0.2]} />
-          <meshBasicMaterial map={screen} color={[1.3, 1.3, 1.3]} toneMapped={false} />
+          <meshBasicMaterial map={screen} color={[0.95, 0.95, 0.95]} toneMapped={false} />
         </mesh>
       </group>
     </group>
