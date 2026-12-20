@@ -2,23 +2,53 @@
 
 import { Html, useCursor } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
-import { useRef, useState } from "react";
-import { Quaternion, Vector3, type Group } from "three";
+import { useMemo, useRef, useState } from "react";
+import {
+  CanvasTexture,
+  Quaternion,
+  Vector3,
+  type Group,
+  type Mesh,
+  type MeshBasicMaterial,
+} from "three";
 import { MiniBall } from "./Props";
 
 const R = 0.17;
-const BOUNDS = { minX: -4.1, maxX: 4.1, minZ: -3.9, maxZ: 4.5 };
+// The front edge stops well short of the camera: past z≈2.3 the floor drops
+// out of the bottom of the home view, which is how the ball used to vanish.
+const BOUNDS = { minX: -4.1, maxX: 4.1, minZ: -3.9, maxZ: 1.9 };
+// Keep the ball this far inside the screen edges (normalized device coords).
+const EDGE = 0.9;
 const START = new Vector3(1.1, R, -0.3);
 
 const axis = new Vector3();
 const spin = new Quaternion();
 const up = new Vector3(0, 1, 0);
+const ndc = new Vector3();
+
+/** A soft round shadow, drawn once and shared. */
+function useBlobTexture() {
+  return useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const ctx = c.getContext("2d")!;
+    const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, "rgba(0,0,0,0.55)");
+    g.addColorStop(0.5, "rgba(0,0,0,0.3)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    return new CanvasTexture(c);
+  }, []);
+}
 
 /** A ball you can kick around the room. Tiny hand-rolled physics, no library. */
 export function Ball() {
   const ref = useRef<Group>(null);
   const spinRef = useRef<Group>(null);
+  const shadowRef = useRef<Mesh>(null);
   const vel = useRef(new Vector3());
+  const blob = useBlobTexture();
   const [hovered, setHovered] = useState(false);
   const [kicked, setKicked] = useState(false);
   useCursor(hovered);
@@ -30,14 +60,17 @@ export function Ball() {
     const dir = ref.current.position.clone().sub(e.point).setY(0);
     if (dir.lengthSq() < 1e-6) dir.set(Math.random() - 0.5, 0, -1);
     dir.normalize();
-    vel.current.addScaledVector(dir, 5 + Math.random() * 2).setY(2.5 + Math.random() * 1.5);
+    vel.current
+      .addScaledVector(dir, 5 + Math.random() * 2)
+      .setY(2.5 + Math.random() * 1.5);
     setKicked(true);
   };
 
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
     const g = ref.current;
     const s = spinRef.current;
-    if (!g || !s) return;
+    const sh = shadowRef.current;
+    if (!g || !s || !sh) return;
     const dt = Math.min(delta, 1 / 30);
     const p = g.position;
     const v = vel.current;
@@ -60,6 +93,21 @@ export function Ball() {
       v.z *= -0.7;
     }
 
+    // Bounce off the sides and bottom of the screen too, so a hard kick can't
+    // carry the ball out of view. Only while it is on screen to begin with.
+    ndc.copy(p).project(camera);
+    const onScreen = ndc.z < 1 && Math.abs(ndc.x) < 1 && Math.abs(ndc.y) < 1;
+    if (onScreen) {
+      if ((ndc.x > EDGE && v.x > 0) || (ndc.x < -EDGE && v.x < 0)) v.x *= -0.7;
+      if (ndc.y < -EDGE && v.z > 0) v.z *= -0.7;
+    }
+
+    // The shadow stays on the floor under the ball, fading and spreading as it rises.
+    const h = p.y - R;
+    sh.position.set(p.x, 0.012, p.z);
+    sh.scale.setScalar(1 + h * 0.8);
+    (sh.material as MeshBasicMaterial).opacity = Math.max(0, 1 - h * 0.9);
+
     // Roll around the axis perpendicular to travel.
     const speed = Math.hypot(v.x, v.z);
     if (speed > 1e-3) {
@@ -70,27 +118,43 @@ export function Ball() {
   });
 
   return (
-    <group ref={ref} position={START}>
-      <group
-        ref={spinRef}
-        onPointerOver={(e) => {
-          e.stopPropagation();
-          setHovered(true);
-        }}
-        onPointerOut={() => setHovered(false)}
-        onClick={kick}
+    <>
+      <mesh
+        ref={shadowRef}
+        rotation-x={-Math.PI / 2}
+        position={[START.x, 0.012, START.z]}
+        raycast={() => null}
+        renderOrder={1}
       >
-        <MiniBall radius={R} />
-      </group>
-      <Html position={[0, R + 0.25, 0]} center style={{ pointerEvents: "none" }}>
-        <div
-          className={`whitespace-nowrap rounded-full bg-lily px-3 py-1 text-sm font-semibold text-navy shadow-lg transition ${
-            hovered && !kicked ? "opacity-100" : "opacity-0"
-          }`}
+        <planeGeometry args={[R * 2.6, R * 2.6]} />
+        <meshBasicMaterial map={blob} transparent depthWrite={false} />
+      </mesh>
+      <group ref={ref} position={START}>
+        <group
+          ref={spinRef}
+          onPointerOver={(e) => {
+            e.stopPropagation();
+            setHovered(true);
+          }}
+          onPointerOut={() => setHovered(false)}
+          onClick={kick}
         >
-          Kick me
-        </div>
-      </Html>
-    </group>
+          <MiniBall radius={R} castShadow={false} />
+        </group>
+        <Html
+          position={[0, R + 0.25, 0]}
+          center
+          style={{ pointerEvents: "none" }}
+        >
+          <div
+            className={`whitespace-nowrap rounded-full bg-lily px-3 py-1 text-sm font-semibold text-navy shadow-lg transition ${
+              hovered && !kicked ? "opacity-100" : "opacity-0"
+            }`}
+          >
+            Kick me
+          </div>
+        </Html>
+      </group>
+    </>
   );
 }
