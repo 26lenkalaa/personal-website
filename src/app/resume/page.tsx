@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/pageMetadata";
 import { FocusCard } from "@/components/FocusCard";
 import { Arrow } from "@/components/Arrow";
 import { site } from "@/content/site";
 import { withBase } from "@/lib/withBase";
 
-export const metadata: Metadata = { title: "Resume" };
+export const metadata: Metadata = pageMetadata("Resume", "/resume/");
 
 function Entries({ items }: { items: typeof site.experience }) {
   return (

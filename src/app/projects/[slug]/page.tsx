@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/pageMetadata";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import Image from "next/image";
@@ -22,25 +23,7 @@ export async function generateMetadata({
   if (!p) return { title: "Project" };
   // The site's own project shares the brand's name; avoid "Abhi's Clubhouse · Abhi's Clubhouse".
   const title = p.title === site.brand ? "How this site was built" : p.title;
-  const full = `${title} · ${site.brand}`;
-  // Setting openGraph here replaces the root's, so name the shared preview image again.
-  const image = {
-    url: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/opengraph-image.jpg`,
-    width: 1200,
-    height: 630,
-    alt: `${site.brand}: ${site.name}'s portfolio, a 3D soccer locker room`,
-  };
-  return {
-    title,
-    description: p.summary,
-    openGraph: { title: full, description: p.summary, images: [image] },
-    twitter: {
-      card: "summary_large_image",
-      title: full,
-      description: p.summary,
-      images: [image],
-    },
-  };
+  return pageMetadata(title, `/projects/${p.slug}/`, p.summary);
 }
 
 // Reading the URL happens inside Suspense so navigating between trophies stays instant.
