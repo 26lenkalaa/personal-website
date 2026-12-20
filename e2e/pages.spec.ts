@@ -3,34 +3,55 @@ import { projects } from "../src/content/projects";
 import { waitForRoom } from "./helpers";
 
 test.describe("project pages", () => {
-  test("Read more shows the diagram and screenshots", async ({ page }) => {
-    const tabet = projects.find((p) => p.slug === "tabet")!;
-    await page.goto("projects/tabet/");
-    await waitForRoom(page);
-    await expect(page.getByRole("heading", { level: 1, name: tabet.title })).toBeVisible();
+  for (const project of projects.filter((p) => p.images?.length)) {
+    test(`Read more on ${project.title} shows the diagram and screenshots`, async ({
+      page,
+    }) => {
+      await page.goto(`projects/${project.slug}/`);
+      await waitForRoom(page);
+      await expect(
+        page.getByRole("heading", { level: 1, name: project.title }),
+      ).toBeVisible();
 
-    await page.getByRole("button", { name: /read more/i }).click();
-    await expect(page.locator("svg[role=img], figure svg").first()).toBeVisible();
-    for (const img of tabet.images ?? []) {
-      const el = page.getByAltText(img.alt);
-      await expect(el).toBeVisible();
-      // loaded, not a broken link
-      await expect.poll(() => el.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
-    }
-  });
+      await page.getByRole("button", { name: /read more/i }).click();
+      await expect(
+        page.locator("svg[role=img], figure svg").first(),
+      ).toBeVisible();
+      for (const img of project.images ?? []) {
+        const el = page.getByAltText(img.alt);
+        await expect(el).toBeVisible();
+        // loaded, not a broken link
+        await expect
+          .poll(() =>
+            el.evaluate(
+              (i: HTMLImageElement) => i.complete && i.naturalWidth > 0,
+            ),
+          )
+          .toBe(true);
+      }
+    });
+  }
 
   test("arrow keys step between projects", async ({ page }) => {
     await page.goto(`projects/${projects[0].slug}/`);
     await waitForRoom(page);
     await page.keyboard.press("ArrowRight");
-    await expect(page).toHaveURL(new RegExp(`/projects/${projects[1].slug}/?$`));
+    await expect(page).toHaveURL(
+      new RegExp(`/projects/${projects[1].slug}/?$`),
+    );
     await page.keyboard.press("ArrowLeft");
-    await expect(page).toHaveURL(new RegExp(`/projects/${projects[0].slug}/?$`));
+    await expect(page).toHaveURL(
+      new RegExp(`/projects/${projects[0].slug}/?$`),
+    );
   });
 
-  test("the site's own project page has a single brand in its title", async ({ page }) => {
+  test("the site's own project page has a single brand in its title", async ({
+    page,
+  }) => {
     await page.goto("projects/abhis-clubhouse/");
-    await expect(page).toHaveTitle("How this site was built · Abhi's Clubhouse");
+    await expect(page).toHaveTitle(
+      "How this site was built · Abhi's Clubhouse",
+    );
   });
 });
 
@@ -38,7 +59,9 @@ test.describe("simple view", () => {
   test("lists every project and jumps to sections", async ({ page }) => {
     await page.goto("simple/");
     for (const p of projects) {
-      await expect(page.getByRole("heading", { name: p.title }).first()).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: p.title }).first(),
+      ).toBeVisible();
     }
     const nav = page.getByRole("navigation", { name: "Sections" });
     await nav.getByRole("link", { name: "Skills" }).click();
@@ -49,7 +72,9 @@ test.describe("simple view", () => {
 
   test("the resume PDF downloads", async ({ page, request }) => {
     await page.goto("simple/");
-    const href = await page.getByRole("link", { name: /resume pdf/i }).getAttribute("href");
+    const href = await page
+      .getByRole("link", { name: /resume pdf/i })
+      .getAttribute("href");
     expect(href).toBeTruthy();
     const res = await request.get(href!);
     expect(res.status()).toBe(200);
