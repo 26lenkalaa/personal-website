@@ -5,9 +5,9 @@ export const site = {
   initials: "AL",
   number: 19,
   tagline:
-    "I study AI and Business at Northeastern and build data tools, forecasting models and things for the web.",
+    "I study AI and Math at Northeastern and build data tools, forecasting models and things for the web.",
   location: "Boston, MA",
-  studying: "AI & Business",
+  studying: "AI & Math",
   club: "Tottenham Hotspur",
   email: "abhi.lenkala@gmail.com",
   links: [
@@ -17,7 +17,7 @@ export const site = {
   resumeUrl: "", // e.g. "/resume.pdf" once you put a copy in /public
 
   bio: [
-    "I'm a first-year at Northeastern studying Artificial Intelligence and Business Administration through Khoury College. I like projects where data, code and a real question meet, like whether a model can price a Premier League match as well as the bookmakers.",
+    "I'm a first-year at Northeastern studying Artificial Intelligence and Mathematics through Khoury College. I like projects where data, code and a real question meet, like whether a model can price a Premier League match as well as the bookmakers.",
     "Outside class I'm an analyst with AI at Northeastern, researching how AI spending turns into real profit, and an education member at TAMID, where I build web apps and APIs. Before college I spent summers as a research assistant at Central Connecticut State, automating lab analysis in Python.",
   ],
 
@@ -60,7 +60,7 @@ export const site = {
   education: [
     {
       when: "Expected May 2030",
-      role: "B.S. Artificial Intelligence and Business Administration",
+      role: "B.S. Artificial Intelligence and Mathematics",
       org: "Northeastern University, Khoury College",
       note: "GPA 4.0 · Discrete Structures, Program Design & Implementation",
     },
