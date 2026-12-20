@@ -1,8 +1,9 @@
 "use client";
 
+import { usePath } from "@/lib/usePath";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { site } from "@/content/site";
 import { stationIndex, stations } from "@/content/stations";
@@ -13,7 +14,7 @@ import { stationIndex, stations } from "@/content/stations";
  * or next spot, like moving between presents in a game lobby.
  */
 export function HUD() {
-  const pathname = usePathname();
+  const pathname = usePath();
   const router = useRouter();
   const index = stationIndex(pathname);
   const focused = index >= 0;

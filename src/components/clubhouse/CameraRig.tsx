@@ -1,7 +1,7 @@
 "use client";
 
+import { usePath } from "@/lib/usePath";
 import { useFrame } from "@react-three/fiber";
-import { usePathname } from "next/navigation";
 import { useRef } from "react";
 import { MathUtils, Vector3, type PerspectiveCamera } from "three";
 import { homeView, stationFor } from "@/content/stations";
@@ -22,7 +22,7 @@ const CARD_PX = 380 + 32;
 
 /** Glides the camera to whichever object the current page belongs to. */
 export function CameraRig() {
-  const pathname = usePathname();
+  const pathname = usePath();
   const station = stationFor(pathname);
   const currentLook = useRef(new Vector3(...homeView.look));
 

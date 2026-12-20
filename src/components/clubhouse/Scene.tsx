@@ -1,9 +1,10 @@
 "use client";
 
+import { usePath } from "@/lib/usePath";
 import { Environment, Lightformer, SoftShadows } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
 import { Bloom, EffectComposer, N8AO, SMAA, Vignette } from "@react-three/postprocessing";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { AgXToneMapping, type SpotLight } from "three";
 import { homeView, stationIndex } from "@/content/stations";
@@ -79,7 +80,7 @@ function Lights() {
 
 export default function Scene() {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = usePath();
   const focused = stationIndex(pathname) >= 0;
   // Phones get fewer effects so they stay smooth.
   const [lite] = useState(() => window.matchMedia("(max-width: 767px)").matches);

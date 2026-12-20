@@ -1,9 +1,16 @@
 import type { NextConfig } from "next";
 
+// On GitHub Pages the site lives under /personal-website/, so the deploy
+// workflow sets PAGES_BASE_PATH. Locally it's empty and the site is at /.
+const basePath = process.env.PAGES_BASE_PATH ?? "";
+
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Build plain static files (into /out) that GitHub Pages can serve.
+  output: "export",
+  basePath,
+  // /about/ -> about/index.html, which static hosts serve without rewrites.
+  trailingSlash: true,
+  images: { unoptimized: true },
   turbopack: {
     rules: {
       "*.css": {

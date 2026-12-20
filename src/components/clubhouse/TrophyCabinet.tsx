@@ -1,7 +1,7 @@
 "use client";
 
+import { usePath } from "@/lib/usePath";
 import { useFrame } from "@react-three/fiber";
-import { usePathname } from "next/navigation";
 import { useMemo, useRef } from "react";
 import { AdditiveBlending, DoubleSide, MathUtils, Vector2, type Group } from "three";
 import { projects } from "@/content/projects";
@@ -48,7 +48,7 @@ function Cup({ scale = 1 }: { scale?: number }) {
 
 /** One project's trophy. When its project is open it lifts out and turns. */
 function Trophy({ index, slug, enabled }: { index: number; slug: string; enabled: boolean }) {
-  const pathname = usePathname();
+  const pathname = usePath();
   const selected = pathname === `/projects/${slug}`;
   const t = useEased(selected, 3);
   const ref = useRef<Group>(null);
