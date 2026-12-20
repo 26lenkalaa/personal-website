@@ -54,10 +54,22 @@ export default function Simple() {
           <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy/80 transition hover:text-navy">
             <Arrow dir="left" /> Back to the 3D room
           </Link>
-          <h1 className="mt-8 font-display text-4xl font-extrabold tracking-tight md:text-5xl">{site.name}</h1>
-          <p className="mt-2 text-lg text-navy/70">
-            {site.studying} · {site.standing} · {site.location}
-          </p>
+          <div className="mt-8 flex flex-col items-start gap-5 md:flex-row md:items-center">
+            <Image
+              src={withBase(site.photo.src)}
+              alt={site.photo.alt}
+              width={site.photo.width}
+              height={site.photo.height}
+              priority
+              className="h-24 w-24 rounded-2xl object-cover md:h-28 md:w-28"
+            />
+            <div>
+              <h1 className="font-display text-4xl font-extrabold tracking-tight md:text-5xl">{site.name}</h1>
+              <p className="mt-2 text-lg text-navy/70">
+                {site.studying} · {site.standing} · {site.location}
+              </p>
+            </div>
+          </div>
           <p className="mt-4 max-w-2xl text-lg leading-relaxed">{site.tagline}</p>
           <div className="mt-6 flex flex-wrap gap-2">
             <a href={`mailto:${site.email}`} className="rounded-full bg-navy px-4 py-1.5 text-sm font-semibold text-lily">

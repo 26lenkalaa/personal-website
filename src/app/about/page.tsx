@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { FocusCard } from "@/components/FocusCard";
 import { site } from "@/content/site";
+import { withBase } from "@/lib/withBase";
 
 export const metadata: Metadata = { title: "About" };
 
@@ -33,7 +35,16 @@ export default function About() {
         </>
       }
     >
-      <p>{site.tagline}</p>
+      <div className="flex items-start gap-4">
+        <Image
+          src={withBase(site.photo.src)}
+          alt={site.photo.alt}
+          width={site.photo.width}
+          height={site.photo.height}
+          className="h-24 w-24 shrink-0 rounded-2xl object-cover"
+        />
+        <p>{site.tagline}</p>
+      </div>
     </FocusCard>
   );
 }
