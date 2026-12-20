@@ -201,27 +201,24 @@ function ShelfItem({ index }: { index: number }) {
   }
 }
 
-/** My shirt: hangs in the locker, then comes out to meet you on the About page. */
+/** My shirt: hangs in the locker, then lifts out towards you on the About page, back facing out. */
 function MyShirt() {
   const at = useIsAt("/about");
   const t = useEased(at, 2.6);
   const ref = useRef<Group>(null);
-  const spin = useRef(0);
 
-  useFrame((state, dt) => {
+  useFrame((state) => {
     const g = ref.current;
     if (!g) return;
     const k = springOut(t.current);
-    // hanging spot -> floating in front of the locker
-    g.position.set(0, 1.38 + k * 0.12 + Math.sin(state.clock.elapsedTime * 1.6) * 0.015 * k, -LD / 2 + 0.14 + k * 0.8);
-    spin.current = at ? spin.current + dt * 0.6 : spin.current * (1 - Math.min(dt * 3, 1));
-    g.rotation.y = spin.current * k;
+    // hanging spot -> floating just in front of the locker, with a gentle bob; it never turns
+    g.position.set(0, 1.38 + k * 0.12 + Math.sin(state.clock.elapsedTime * 1.6) * 0.012 * k, -LD / 2 + 0.14 + k * 0.8);
     g.scale.setScalar(1 + k * 0.1);
   });
 
   return (
     <group ref={ref}>
-      <Shirt number={site.number} name={site.name.split(" ").slice(-1)[0]} front />
+      <Shirt number={site.number} name={site.name.split(" ").slice(-1)[0]} />
     </group>
   );
 }
@@ -231,7 +228,8 @@ function LightCone({ strength = 1 }: { strength?: number }) {
   const glow = useGlowTexture();
   return (
     <mesh position={[0, LH - 0.95, 0.02]}>
-      <coneGeometry args={[0.42, 1.5, 32, 1, true]} />
+      {/* narrow enough to stay inside the cubicle: wider cones poked through the wall */}
+      <coneGeometry args={[0.22, 1.5, 32, 1, true]} />
       <meshBasicMaterial
         map={glow}
         color="#dfe8ff"

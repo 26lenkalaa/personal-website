@@ -54,7 +54,7 @@ function ShirtDoodle() {
   );
 }
 
-function Row({ num, children, href, note }: { num: string; children: React.ReactNode; href: string; note?: string }) {
+function Row({ num, children, href }: { num: string; children: React.ReactNode; href: string }) {
   return (
     <li>
       <Link
@@ -67,11 +67,6 @@ function Row({ num, children, href, note }: { num: string; children: React.React
           <span className="w-fit bg-[linear-gradient(transparent_60%,rgba(201,165,90,0.45)_60%)] bg-[length:0%_100%] bg-no-repeat transition-[background-size] duration-300 group-hover:bg-[length:100%_100%]">
             {children}
           </span>
-          {note && (
-            <span className="-mt-1 mb-0.5 font-sans text-[11px] normal-case leading-tight tracking-normal text-navy/65">
-              {note}
-            </span>
-          )}
         </span>
       </Link>
     </li>
@@ -146,9 +141,6 @@ export function Clipboard() {
                 <p className="mt-1.5 font-marker text-[11px] uppercase leading-none tracking-wider" style={{ color: INK }}>
                   Season 2026
                 </p>
-                <p className="mt-1 font-sans text-[11px] leading-tight text-navy/70">
-                  Captain: {site.name} · AI &amp; Math, Northeastern
-                </p>
               </div>
               <div className="-mr-2 -mt-2 rotate-6 scale-75">
                 <ShirtDoodle />
@@ -158,7 +150,7 @@ export function Clipboard() {
             <p className="mt-1 font-marker text-[12px] tracking-wider text-navy">STARTING XI</p>
             <ul>
               {projects.map((p, i) => (
-                <Row key={p.slug} num={String(9 + i)} href={`/projects/${p.slug}`} note={p.note}>
+                <Row key={p.slug} num={String(9 + i)} href={`/projects/${p.slug}`}>
                   {p.short ?? p.title}
                 </Row>
               ))}

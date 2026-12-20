@@ -12,7 +12,7 @@ export const stations = [
     href: "/blog",
     label: "Bookshelf",
     section: "Blog",
-    view: { position: [-1.15, 1.55, -1.36], look: [-4.45, 1.2, -2.2] },
+    view: { position: [-1.0, 1.55, -1.36], look: [-4.3, 1.35, -2.2] },
   },
   {
     href: "/contact",
@@ -32,13 +32,13 @@ export const stations = [
     href: "/projects",
     label: "Trophy cabinet",
     section: "Projects",
-    view: { position: [3.75, 1.5, -1.5], look: [3.75, 1.15, -5] },
+    view: { position: [3.35, 1.55, -1.15], look: [3.75, 1.15, -5] },
   },
   {
     href: "/resume",
     label: "Tactics board",
     section: "Resume",
-    view: { position: [1.0, 1.55, -1.36], look: [4.3, 1.3, -2.2] },
+    view: { position: [1.15, 1.55, -0.48], look: [4.35, 1.3, -1.3] },
   },
 ] satisfies { href: string; label: string; section: string; view: View; centered?: boolean }[];
 
