@@ -103,8 +103,9 @@ function TV() {
     const t = texRef.current;
     const canvas = t.image as HTMLCanvasElement;
     const ctx = canvas.getContext("2d")!;
+    ctx.setTransform(canvas.width / 1024, 0, 0, canvas.height / 460, 0, 0);
     ctx.textAlign = "left";
-    drawForecast(ctx, canvas.width, canvas.height, tick);
+    drawForecast(ctx, 1024, 460, tick);
     t.needsUpdate = true;
   });
   return (

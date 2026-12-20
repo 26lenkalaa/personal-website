@@ -135,8 +135,8 @@ export function Shirt({
   name?: string;
   width?: number;
 }) {
-  const back = useCanvasTexture(512, 600, (ctx, w) => drawShirt(ctx, w, "back", number, name));
-  const front = useCanvasTexture(512, 600, (ctx, w) => drawShirt(ctx, w, "front", number));
+  const back = useCanvasTexture(512, 600, (ctx, w) => drawShirt(ctx, w, "back", number, name), undefined, name ? 2 : 1.5);
+  const front = useCanvasTexture(512, 600, (ctx, w) => drawShirt(ctx, w, "front", number), undefined, 1.5);
   const h = width * (600 / 512);
   return (
     <group>

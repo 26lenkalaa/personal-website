@@ -30,23 +30,37 @@ export const display = (size: number, weight = 800) =>
 export const text = (size: number, weight = 500) =>
   `${weight} ${size}px ${cssFont("--font-inter", "Helvetica, sans-serif")}`;
 
-/** Draws once into a 2D canvas and returns it as a texture. */
+// Lettered textures are drawn at a multiple of their nominal size so text stays
+// crisp up close and on high-density screens. Phones get a smaller boost.
+const SHARP =
+  typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches ? 1.25 : 2;
+const MAX_SIDE = 3072;
+
+/**
+ * Draws once into a 2D canvas and returns it as a texture. Draw functions work
+ * in nominal (width x height) units; the canvas itself is `scale` times larger.
+ * Repeating patterns default to scale 1, everything else to the sharp scale.
+ */
 export function useCanvasTexture(
   width: number,
   height: number,
   draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
   repeat?: [number, number],
+  scale?: number,
 ) {
   // Drawn once per mount: draw functions only read static content.
   return useMemo(() => {
+    const wanted = scale ?? (repeat ? 1 : SHARP);
+    const s = Math.min(wanted, MAX_SIDE / Math.max(width, height));
     const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
+    canvas.width = Math.round(width * s);
+    canvas.height = Math.round(height * s);
     const ctx = canvas.getContext("2d")!;
+    ctx.scale(canvas.width / width, canvas.height / height);
     draw(ctx, width, height);
     const tex = new CanvasTexture(canvas);
     tex.colorSpace = SRGBColorSpace;
-    tex.anisotropy = 8;
+    tex.anisotropy = 16;
     if (repeat) {
       tex.wrapS = tex.wrapT = RepeatWrapping;
       tex.repeat.set(...repeat);

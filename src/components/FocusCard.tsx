@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { Arrow } from "@/components/Arrow";
 
 type NavLink = { href: string; label: string };
 
@@ -125,7 +126,7 @@ export function FocusCard({
                       title={link.label}
                       className="grid h-9 w-9 place-items-center rounded-full border border-navy/15 text-navy transition hover:bg-navy hover:text-lily"
                     >
-                      {i === 0 ? "←" : "→"}
+                      <Arrow dir={i === 0 ? "left" : "right"} />
                     </Link>
                   ) : (
                     <span key={i} className="h-9 w-9" />

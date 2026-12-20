@@ -26,7 +26,10 @@ export function Sign({
   const ratio = width / height;
   const H = 128;
   const W = Math.round(H * ratio);
-  const tex = useCanvasTexture(W, H, (ctx, w, h) => {
+  const tex = useCanvasTexture(
+    W,
+    H,
+    (ctx, w, h) => {
     ctx.fillStyle = C.navy;
     ctx.beginPath();
     ctx.roundRect(0, 0, w, h, h * 0.18);
@@ -37,12 +40,15 @@ export function Sign({
     ctx.roundRect(h * 0.08, h * 0.08, w - h * 0.16, h - h * 0.16, h * 0.12);
     ctx.stroke();
     ctx.fillStyle = C.lily;
-    ctx.font = display(h * 0.5);
-    ctx.letterSpacing = `${Math.round(h * 0.12)}px`;
+    ctx.font = display(h * 0.46, 700);
+    ctx.letterSpacing = `${Math.round(h * 0.14)}px`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(text, w / 2 + h * 0.06, h / 2 + h * 0.03);
-  });
+    ctx.fillText(text, w / 2 + h * 0.07, h / 2 + h * 0.03);
+    },
+    undefined,
+    3,
+  );
   return (
     <mesh position={position} rotation={rotation}>
       <boxGeometry args={[width, height, 0.015]} />
