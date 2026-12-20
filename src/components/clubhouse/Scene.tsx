@@ -11,6 +11,7 @@ import { AgXToneMapping, type SpotLight } from "three";
 import { homeView, stationIndex } from "@/content/stations";
 import { Ball } from "./Ball";
 import { Bookshelf } from "./Bookshelf";
+import { ContactShadows } from "./ContactShadows";
 import { CameraRig } from "./CameraRig";
 import { Lockers } from "./Lockers";
 import { Personal } from "./Personal";
@@ -60,6 +61,8 @@ function Spot({
 const LOCKER_TARGET: [number, number, number] = [0, 1.2, -4.6];
 const CABINET_TARGET: [number, number, number] = [3.75, 1.2, -4.6];
 const FLOOR_TARGET: [number, number, number] = [0, 0, 0.5];
+const SHELF_TARGET: [number, number, number] = [-4.3, 1.2, -2.2];
+const BOARD_TARGET: [number, number, number] = [4.35, 1.2, -1.3];
 
 /**
  * Compiles every shader in the background (where the browser supports it)
@@ -104,13 +107,18 @@ function ShadowManager() {
 function Lights() {
   return (
     <>
-      <ambientLight intensity={0.27} color="#9fb3ff" />
-      <hemisphereLight args={["#e8eeff", "#141a2c", 0.75]} />
+      {/* Low, cool fill so corners fall off into shade; the spots do the work.
+          (A strong even fill is what made the room look flat.) */}
+      <ambientLight intensity={0.12} color="#c3ccec" />
+      <hemisphereLight args={["#f1f2f6", "#161a28", 0.42]} />
       {/* main overhead light, the only one that casts shadows */}
-      <Spot position={[0, 3.3, 1.2]} target={FLOOR_TARGET} angle={1.1} intensity={26} color="#f4f6ff" castShadow />
+      <Spot position={[0, 3.3, 1.2]} target={FLOOR_TARGET} angle={1.1} intensity={34} color="#fff7ee" castShadow />
       {/* warm pools on the lockers and the cabinet */}
-      <Spot position={[0, 3.3, -1.2]} target={LOCKER_TARGET} angle={0.75} intensity={18} color="#ffe2b8" />
-      <Spot position={[3.75, 3.3, -1.8]} target={CABINET_TARGET} angle={0.5} intensity={11} color="#ffd9a0" />
+      <Spot position={[0, 3.3, -1.2]} target={LOCKER_TARGET} angle={0.75} intensity={26} color="#ffe2b8" />
+      <Spot position={[3.75, 3.3, -1.8]} target={CABINET_TARGET} angle={0.5} intensity={14} color="#ffd9a0" />
+      {/* soft pools on the bookshelf and the tactics board, so they aren't left in the dark */}
+      <Spot position={[-3.2, 3.3, -0.6]} target={SHELF_TARGET} angle={0.7} intensity={10} color="#ffe6c8" />
+      <Spot position={[3.2, 3.3, 0.4]} target={BOARD_TARGET} angle={0.7} intensity={10} color="#fff7ee" />
       {/* cool fill along the side walls */}
     </>
   );
@@ -163,6 +171,8 @@ export default function Scene() {
         <Warmup onReady={onReady} />
         <ShadowManager />
         <Ball />
+        {/* soft grounding under everything that stands on the floor, baked once */}
+        <ContactShadows width={9.8} depth={7} position={[0, 0.003, -1.5]} />
         {/* Soft reflections for the metal and gold, generated locally */}
         <Environment resolution={128} frames={1} environmentIntensity={0.45}>
           <Lightformer intensity={3} position={[0, 4, 0]} rotation-x={Math.PI / 2} scale={[8, 4, 1]} />

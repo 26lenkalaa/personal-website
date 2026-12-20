@@ -18,7 +18,11 @@ export const ROOM = { H: 3.4, BACK: -5, FRONT: 9, HALF: 4.9 };
 export const TUNNEL = { x: -3.75, width: 1.2, height: 2.5 };
 const WAINSCOT = 1.15;
 
-/** Polished resin floor. */
+/**
+ * Fitted club carpet: a fine pile (thousands of tiny light and dark fibres) over
+ * deep navy, and fully matte. It replaced a shiny resin floor, whose plastic
+ * sheen was a big part of why the room looked like a game.
+ */
 function Floor() {
   const tex = useCanvasTexture(
     1024,
@@ -27,29 +31,25 @@ function Floor() {
       const r = rng(11);
       ctx.fillStyle = C.floor;
       ctx.fillRect(0, 0, w, h);
-      // terrazzo-style flecks
-      for (let i = 0; i < 9000; i++) {
-        const v = r();
-        ctx.fillStyle =
-          v < 0.6 ? `rgba(255,255,255,${0.02 + r() * 0.05})` : v < 0.85 ? "rgba(10,14,30,0.18)" : "rgba(127,178,255,0.06)";
-        const s = 1 + r() * 2.5;
-        ctx.fillRect(r() * w, r() * h, s, s);
+      // pile: short fibres, slightly lighter and darker than the base
+      for (let i = 0; i < 60000; i++) {
+        const light = r() < 0.5;
+        ctx.fillStyle = light ? `rgba(190,205,255,${0.03 + r() * 0.05})` : `rgba(4,8,22,${0.06 + r() * 0.1})`;
+        ctx.fillRect(r() * w, r() * h, 1 + r() * 1.5, 1 + r() * 1.5);
       }
-      // large slab seams
-      ctx.strokeStyle = "rgba(0,0,0,0.28)";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(0, 0, w, h);
+      // the faintest tufted rows, as in a woven carpet
+      for (let y = 0; y < h; y += 4) {
+        ctx.fillStyle = "rgba(4,8,22,0.035)";
+        ctx.fillRect(0, y, w, 1);
+      }
     },
-    [6, 8.5],
+    [9, 12],
   );
   const depth = ROOM.FRONT - ROOM.BACK;
   return (
     <mesh rotation-x={-Math.PI / 2} position={[0, 0, (ROOM.FRONT + ROOM.BACK) / 2]} receiveShadow>
       <planeGeometry args={[ROOM.HALF * 2, depth]} />
-      {/* Satin resin: picks up soft highlights from the environment. A true
-          reflector re-rendered the whole room every frame and was the single
-          biggest cost on the page. */}
-      <meshStandardMaterial map={tex} roughness={0.62} metalness={0.08} envMapIntensity={1.1} />
+      <meshStandardMaterial map={tex} roughness={1} metalness={0} envMapIntensity={0.35} />
     </mesh>
   );
 }
@@ -161,6 +161,16 @@ function Wall({
         <meshStandardMaterial map={plaster} roughness={0.95} />
       </mesh>
       <Slats length={length} />
+      {/* Ambient occlusion where the wall meets the floor: a soft dark band on
+          the floor and up the bottom of the panelling, so the room has corners. */}
+      <mesh position={[0, 0.002, 0.32]} rotation-x={-Math.PI / 2} raycast={() => null}>
+        <planeGeometry args={[length, 0.64]} />
+        <meshBasicMaterial map={glow} color="#000000" transparent opacity={0.45} depthWrite={false} />
+      </mesh>
+      <mesh position={[0, 0.3, 0.056]} rotation-z={Math.PI} raycast={() => null}>
+        <planeGeometry args={[length, 0.6]} />
+        <meshBasicMaterial map={glow} color="#000000" transparent opacity={0.4} depthWrite={false} />
+      </mesh>
       {/* oak rail */}
       <mesh position={[0, WAINSCOT + 0.025, 0.04]} castShadow>
         <boxGeometry args={[length, 0.05, 0.07]} />
@@ -181,6 +191,7 @@ function Wall({
 
 /** Long recessed slot lights in the ceiling. */
 function CeilingLights() {
+  const glow = useGlowTexture();
   return (
     <>
       {[-2.6, 0, 2.6].map((x) => (
@@ -193,6 +204,13 @@ function CeilingLights() {
             <planeGeometry args={[0.1, 5.4]} />
             <meshBasicMaterial color={[1.05, 1.06, 1.1]} toneMapped={false} />
           </mesh>
+          {/* light spilling onto the ceiling tiles either side of the slot */}
+          {[-1, 1].map((side) => (
+            <mesh key={side} rotation-x={Math.PI / 2} rotation-z={side * (Math.PI / 2)} position={[side * 0.42, -0.002, 0]}>
+              <planeGeometry args={[5.6, 0.6]} />
+              <meshBasicMaterial map={glow} color="#dfe6ff" transparent opacity={0.16} blending={AdditiveBlending} depthWrite={false} />
+            </mesh>
+          ))}
         </group>
       ))}
       {/* round speakers */}
@@ -220,7 +238,7 @@ export function Room() {
     256,
     256,
     (ctx, w, h) => {
-      ctx.fillStyle = "#4a5470";
+      ctx.fillStyle = "#5a6482";
       ctx.fillRect(0, 0, w, h);
       const r = rng(5);
       for (let i = 0; i < 1500; i++) {

@@ -60,6 +60,9 @@ test.describe("the 3D room", () => {
 test.describe("the team sheet", () => {
   test("links to every section, shows only in the room, and tucks away", async ({ page, isMobile }) => {
     test.skip(isMobile, "the team sheet is desktop only; phones get the link bar");
+    // A dozen navigations in one test, each waiting on a camera move: on a busy
+    // machine it can pass 90s, so give it the long (3x) timeout.
+    test.slow();
     await page.goto("");
     await waitForRoom(page);
 

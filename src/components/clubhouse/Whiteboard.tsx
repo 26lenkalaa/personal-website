@@ -203,7 +203,8 @@ export function Whiteboard() {
      
       position={BOARD_POS}
       rotation={[0, BOARD_ROT, 0]}
-      labelPosition={[0, CENTER_Y + BH / 2 + 0.35, 0.3]}
+      // in the board's own plane, so its arrow points at the sign and board
+      labelPosition={[0, CENTER_Y + BH / 2 + 0.42, 0.05]}
     >
       <group ref={ref}>
         <Frame />

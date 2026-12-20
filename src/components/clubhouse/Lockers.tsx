@@ -5,11 +5,13 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import { AdditiveBlending, DoubleSide, type Group, type Texture } from "three";
 import { site } from "@/content/site";
-import { springOut, C, useCanvasTexture, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
+import { springOut, C, rng, useCanvasTexture, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
 import { ROOM } from "./Room";
 import { Shirt, drawKitName, drawKitNumber } from "./Shirt";
+import { Boot, type BootStyle } from "./Boot";
+import { Honour } from "./Honours";
 
 const N = 5;
 const LW = 0.92;
@@ -17,31 +19,34 @@ const LH = 2.2;
 const LD = 0.5;
 const GAP = 0.02;
 const MINE = 2;
-const NUMBERS = [1, 7, site.number, 4, 8];
+// Spurs legends either side of me, each in the number they made famous.
+const MY_NAME = site.name.split(" ").slice(-1)[0];
+const PLAYERS: { number: number; name: string }[] = [
+  { number: 10, name: "Kane" },
+  { number: 7, name: "Son" },
+  { number: site.number, name: MY_NAME },
+  { number: 11, name: "Bale" },
+  { number: 26, name: "King" },
+];
 export const LOCKERS_X = 0;
 export const lockerX = (i: number) => (i - (N - 1) / 2) * (LW + GAP);
 
-function Nameplate({ number, mine }: { number: number; mine: boolean }) {
+function Nameplate({ number, name, mine }: { number: number; name: string; mine: boolean }) {
   const tex = useCanvasTexture(512, 128, (ctx, w, h) => {
     ctx.fillStyle = mine ? C.lily : "#dfe4ec";
     ctx.fillRect(0, 0, w, h);
-    if (mine) {
-      drawKitName(ctx, site.name.split(" ").slice(-1)[0], w * 0.6, h / 2 + 2, 260, 46);
-      drawKitNumber(ctx, String(number), w * 0.16, h / 2, 74, 110);
-    } else {
-      drawKitNumber(ctx, String(number), w / 2, h / 2, 74, 130);
-    }
+    drawKitName(ctx, name, w * 0.6, h / 2 + 2, 260, 46);
+    drawKitNumber(ctx, String(number), w * 0.16, h / 2, 74, 110);
   });
   return (
     <mesh position={[0, LH - 0.1, LD / 2 + 0.022]}>
-      <planeGeometry args={[mine ? 0.52 : 0.34, mine ? 0.13 : 0.085]} />
+      <planeGeometry args={[mine ? 0.52 : 0.44, mine ? 0.13 : 0.11]} />
       {/* my plate sits right under the brightest light, so tone it down */}
       <meshStandardMaterial map={tex} roughness={0.5} color={mine ? "#9aa3b3" : "#ffffff"} />
     </mesh>
   );
 }
 
-type BootStyle = { upper: string; accent: string; sole: string; pose: "neat" | "angled" | "tipped" | "apart" };
 
 // Every player's boots are different: colours, and how they were left.
 const BOOTS: BootStyle[] = [
@@ -51,46 +56,6 @@ const BOOTS: BootStyle[] = [
   { upper: "#7fb2ff", accent: "#0c1636", sole: "#0c1636", pose: "tipped" },
   { upper: "#c9d1de", accent: "#132257", sole: "#2a2f3a", pose: "apart" },
 ];
-
-/** One football boot: sole with studs, upper, laces and a heel tab. Toe faces +z. */
-function Boot({ style }: { style: BootStyle }) {
-  return (
-    <group>
-      <RoundedBox args={[0.092, 0.018, 0.27]} radius={0.008} position={[0, 0.009, 0]} castShadow>
-        <meshStandardMaterial color={style.sole} roughness={0.5} />
-      </RoundedBox>
-      {[-0.09, -0.03, 0.04, 0.1].map((z) =>
-        [-0.026, 0.026].map((x) => (
-          <mesh key={`${x}${z}`} position={[x, -0.004, z]}>
-            <cylinderGeometry args={[0.007, 0.006, 0.01, 8]} />
-            <meshStandardMaterial color={style.sole} roughness={0.5} />
-          </mesh>
-        )),
-      )}
-      <RoundedBox args={[0.088, 0.062, 0.24]} radius={0.028} smoothness={4} position={[0, 0.045, -0.01]} castShadow>
-        <meshStandardMaterial color={style.upper} roughness={0.32} />
-      </RoundedBox>
-      {/* laces */}
-      {[0.0, 0.025, 0.05].map((z) => (
-        <mesh key={z} position={[0, 0.077, z - 0.02]}>
-          <boxGeometry args={[0.05, 0.004, 0.008]} />
-          <meshStandardMaterial color={style.accent} roughness={0.6} />
-        </mesh>
-      ))}
-      {/* heel tab and side stripe */}
-      <mesh position={[0, 0.06, -0.127]}>
-        <boxGeometry args={[0.03, 0.05, 0.006]} />
-        <meshStandardMaterial color={style.accent} roughness={0.5} />
-      </mesh>
-      {[-1, 1].map((sd) => (
-        <mesh key={sd} position={[sd * 0.0445, 0.04, 0]} rotation-y={(sd * Math.PI) / 2}>
-          <planeGeometry args={[0.16, 0.012]} />
-          <meshStandardMaterial color={style.accent} roughness={0.5} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
 
 function Boots({ style }: { style: BootStyle }) {
   // [x, rotY, tiltZ] for the left and right boot, by how they were left
@@ -123,13 +88,6 @@ function Boots({ style }: { style: BootStyle }) {
   );
 }
 
-function Towel({ color, position }: { color: string; position: [number, number, number] }) {
-  return (
-    <RoundedBox args={[0.34, 0.09, 0.28]} radius={0.03} position={position}>
-      <meshStandardMaterial color={color} roughness={1} />
-    </RoundedBox>
-  );
-}
 
 function Headphones() {
   return (
@@ -191,13 +149,13 @@ function ShelfItem({ index }: { index: number }) {
     case 1:
       return <Headphones />;
     case 2:
-      return <Towel color={C.navySoft} position={[0.18, 1.92, 0]} />;
+      return null;
     case 3:
       return <Cap />;
     case 4:
       return <ShinPads />;
     default:
-      return <Towel color={C.lily} position={[0.18, 1.92, 0]} />;
+      return null;
   }
 }
 
@@ -218,7 +176,7 @@ function MyShirt() {
 
   return (
     <group ref={ref}>
-      <Shirt number={site.number} name={site.name.split(" ").slice(-1)[0]} />
+      <Shirt number={site.number} name={MY_NAME} />
     </group>
   );
 }
@@ -243,14 +201,59 @@ function LightCone({ strength = 1 }: { strength?: number }) {
   );
 }
 
-function Locker({ index, oak }: { index: number; oak: Texture }) {
+/**
+ * The back of a cubicle: vertical oak slats, with the shading a recessed box
+ * gets baked in (darker under the header, at the sides and behind the seat).
+ * That soft occlusion is most of what makes it read as a real cubicle.
+ */
+function useCubicleBack() {
+  return useCanvasTexture(
+    320,
+    760,
+    (ctx, w, h) => {
+      const r = rng(23);
+      ctx.fillStyle = "#8c6a4b";
+      ctx.fillRect(0, 0, w, h);
+      // fine vertical grain
+      for (let i = 0; i < 260; i++) {
+        const x = r() * w;
+        ctx.fillStyle = r() < 0.6 ? `rgba(40,22,10,${0.03 + r() * 0.05})` : `rgba(255,232,205,${0.02 + r() * 0.03})`;
+        ctx.fillRect(x, 0, 0.6 + r() * 1.4, h);
+      }
+      // slat grooves, each with a lit edge
+      const slats = 6;
+      for (let i = 1; i < slats; i++) {
+        const x = (i * w) / slats;
+        ctx.fillStyle = "rgba(25,14,6,0.55)";
+        ctx.fillRect(x - 1.5, 0, 3, h);
+        ctx.fillStyle = "rgba(255,235,210,0.12)";
+        ctx.fillRect(x + 1.5, 0, 1.2, h);
+      }
+      const shade = (x0: number, y0: number, x1: number, y1: number, a: number) => {
+        const g = ctx.createLinearGradient(x0, y0, x1, y1);
+        g.addColorStop(0, `rgba(6,8,20,${a})`);
+        g.addColorStop(1, "rgba(6,8,20,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      };
+      shade(0, 0, 0, h * 0.2, 0.6); // under the header
+      shade(0, 0, w * 0.16, 0, 0.42); // left side wall
+      shade(w, 0, w * 0.84, 0, 0.42); // right side wall
+      shade(0, h, 0, h * 0.72, 0.35); // behind and below the seat
+    },
+    undefined,
+    1,
+  );
+}
+
+function Locker({ index, oak, back }: { index: number; oak: Texture; back: Texture }) {
   const mine = index === MINE;
   return (
     <group position={[lockerX(index), 0, 0]}>
       {/* oak back panel */}
       <mesh position={[0, LH / 2, -LD / 2 + 0.01]} receiveShadow>
         <boxGeometry args={[LW, LH, 0.02]} />
-        <meshStandardMaterial map={oak} roughness={0.55} />
+        <meshStandardMaterial map={back} roughness={0.6} />
       </mesh>
       {/* navy frame with softened edges */}
       {[-1, 1].map((s) => (
@@ -277,7 +280,7 @@ function Locker({ index, oak }: { index: number; oak: Texture }) {
         <meshBasicMaterial color={mine ? [1.1, 1.1, 1.15] : [1.0, 1.0, 1.05]} toneMapped={false} />
       </mesh>
       <LightCone strength={mine ? 1.8 : 1} />
-      <Nameplate number={NUMBERS[index]} mine={mine} />
+      <Nameplate number={PLAYERS[index].number} name={PLAYERS[index].name} mine={mine} />
       {/* seat cushion inside each cubicle */}
       <RoundedBox args={[LW - 0.06, 0.06, LD - 0.06]} radius={0.025} position={[0, 0.5, 0]} castShadow>
         <meshStandardMaterial color={C.navySoft} roughness={0.6} />
@@ -290,9 +293,12 @@ function Locker({ index, oak }: { index: number; oak: Texture }) {
           <pointLight position={[0, 1.5, 0.45]} intensity={0.6} distance={2} color="#e8efff" />
         </>
       ) : (
-        <group position={[0, 1.38, -LD / 2 + 0.14]}>
-          <Shirt number={NUMBERS[index]} />
-        </group>
+        <>
+          <group position={[0, 1.38, -LD / 2 + 0.14]}>
+            <Shirt number={PLAYERS[index].number} name={PLAYERS[index].name} sharpness={1.5} />
+          </group>
+          <Honour player={PLAYERS[index].name} />
+        </>
       )}
       <Boots style={BOOTS[index]} />
     </group>
@@ -336,7 +342,8 @@ function Bench({ oak }: { oak: Texture }) {
 }
 
 export function Lockers() {
-  const oak = useWoodTexture("#a77d55", [1, 2.4], 9);
+  const oak = useWoodTexture("#8c6a4b", [1, 2.4], 9);
+  const back = useCubicleBack();
   return (
     <Hotspot
       href="/about"
@@ -346,7 +353,7 @@ export function Lockers() {
       labelPosition={[lockerX(MINE), LH + 0.35, 0.4]}
     >
       {Array.from({ length: N }, (_, i) => (
-        <Locker key={i} index={i} oak={oak} />
+        <Locker key={i} index={i} oak={oak} back={back} />
       ))}
       <Bench oak={oak} />
       <Sign text="ABOUT ME" width={1.2} height={0.24} position={[lockerX(MINE), LH + 0.2, LD / 2 - 0.02]} />

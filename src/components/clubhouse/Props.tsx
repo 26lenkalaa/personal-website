@@ -1,6 +1,5 @@
 "use client";
 
-import { RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { Quaternion, Vector3, type Group } from "three";
@@ -42,42 +41,7 @@ export function MiniBall({ radius = 0.11, castShadow = true }: { radius?: number
   );
 }
 
-function Bottles({ position }: { position: [number, number, number] }) {
-  return (
-    <group position={position}>
-      <mesh position={[0, 0.06, 0]} castShadow>
-        <boxGeometry args={[0.42, 0.12, 0.28]} />
-        <meshStandardMaterial color={C.navyDeep} roughness={0.6} />
-      </mesh>
-      {[-0.14, 0, 0.14].map((x) =>
-        [-0.07, 0.07].map((z) => (
-          <group key={`${x}${z}`} position={[x, 0.2, z]}>
-            <mesh>
-              <cylinderGeometry args={[0.035, 0.035, 0.2, 16]} />
-              <meshStandardMaterial color={C.lily} roughness={0.3} transparent opacity={0.85} />
-            </mesh>
-            <mesh position={[0, 0.115, 0]}>
-              <cylinderGeometry args={[0.02, 0.03, 0.04, 12]} />
-              <meshStandardMaterial color={C.navy} />
-            </mesh>
-          </group>
-        )),
-      )}
-    </group>
-  );
-}
 
-function Towels({ position }: { position: [number, number, number] }) {
-  return (
-    <group position={position}>
-      {[0, 1, 2].map((i) => (
-        <RoundedBox key={i} args={[0.36, 0.07, 0.3]} radius={0.03} position={[0, 0.035 + i * 0.07, 0]} rotation-y={i * 0.08}>
-          <meshStandardMaterial color={i === 1 ? C.navySoft : C.lily} roughness={1} />
-        </RoundedBox>
-      ))}
-    </group>
-  );
-}
 
 function Clock({ position }: { position: [number, number, number] }) {
   const face = useCanvasTexture(256, 256, (ctx, w) => {
@@ -131,11 +95,9 @@ function Clock({ position }: { position: [number, number, number] }) {
 
 /** Everything that makes the room feel lived-in. */
 export function Props() {
-  const { BACK, HALF } = ROOM;
+  const { HALF } = ROOM;
   return (
     <>
-      <Bottles position={[1.55, 0.51, BACK + 0.88]} />
-      <Towels position={[-1.75, 0.51, BACK + 0.88]} />
       {/* the TV took the spot above the cabinet, so the clock sits over the bookshelf */}
       <group position={[-HALF + 0.03, 2.8, -2.2]} rotation-y={Math.PI / 2}>
         <Clock position={[0, 0, 0]} />

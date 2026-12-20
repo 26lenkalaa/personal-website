@@ -9,7 +9,7 @@ export const C = {
   navySoft: "#24357a",
   lily: "#f5f7fb",
   wall: "#b4bfd2",
-  floor: "#262e3f",
+  floor: "#2b3245",
   ceiling: "#2a3452",
   wood: "#9a7652",
   woodDark: "#4a3524",
@@ -157,13 +157,14 @@ export function useWoodTexture(base = C.wood, repeat: [number, number] = [1, 1],
       const r = rng(seed);
       ctx.fillStyle = base;
       ctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < 140; i++) {
+      // Fine, low-contrast grain: bold streaks and knots read as cartoon wood.
+      for (let i = 0; i < 220; i++) {
         const y0 = r() * h;
-        const amp = 2 + r() * 6;
-        const freq = 0.004 + r() * 0.01;
+        const amp = 1 + r() * 3;
+        const freq = 0.003 + r() * 0.006;
         const dark = r() < 0.6;
-        ctx.strokeStyle = dark ? `rgba(40,22,10,${0.05 + r() * 0.12})` : `rgba(255,230,200,${0.03 + r() * 0.06})`;
-        ctx.lineWidth = 0.6 + r() * 2.2;
+        ctx.strokeStyle = dark ? `rgba(40,22,10,${0.025 + r() * 0.06})` : `rgba(255,230,200,${0.015 + r() * 0.035})`;
+        ctx.lineWidth = 0.4 + r() * 1.4;
         ctx.beginPath();
         for (let x = 0; x <= w; x += 8) {
           const y = y0 + Math.sin(x * freq + i) * amp + Math.sin(x * freq * 3.1) * amp * 0.3;
@@ -171,17 +172,6 @@ export function useWoodTexture(base = C.wood, repeat: [number, number] = [1, 1],
           else ctx.lineTo(x, y);
         }
         ctx.stroke();
-      }
-      // a couple of knots
-      for (let k = 0; k < 2; k++) {
-        const x = r() * w;
-        const y = r() * h;
-        for (let j = 6; j > 0; j--) {
-          ctx.strokeStyle = `rgba(50,28,12,${0.06 * j})`;
-          ctx.beginPath();
-          ctx.ellipse(x, y, j * 5, j * 2, 0, 0, Math.PI * 2);
-          ctx.stroke();
-        }
       }
     },
     repeat,
@@ -203,7 +193,7 @@ export function usePlasterTexture(base: string, repeat: [number, number]) {
         const rad = 4 + r() * 22;
         const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
         const light = r() < 0.5;
-        g.addColorStop(0, light ? "rgba(255,255,255,0.022)" : "rgba(10,20,50,0.022)");
+        g.addColorStop(0, light ? "rgba(255,255,255,0.01)" : "rgba(10,20,50,0.01)");
         g.addColorStop(1, "rgba(0,0,0,0)");
         ctx.fillStyle = g;
         ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);

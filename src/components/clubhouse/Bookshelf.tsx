@@ -164,8 +164,9 @@ function Scarf() {
 }
 
 export function Bookshelf() {
-  const oak = useWoodTexture("#a77d55", [1, 1], 13);
-  const backing = useWoodTexture("#4a3320", [1, 2], 17);
+  // same walnut family as the trophy cabinet, so the room's furniture matches
+  const oak = useWoodTexture("#6e4c31", [1, 1], 13);
+  const backing = useWoodTexture("#3b2819", [1, 2], 17);
   return (
     <Hotspot href="/blog" label="the bookshelf" position={SHELF_POS} rotation={[0, SHELF_ROT, 0]} labelPosition={[0, H + 0.3, 0.4]}>
       <mesh position={[0, H / 2, -D / 2 + 0.01]} receiveShadow>

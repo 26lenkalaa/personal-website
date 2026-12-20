@@ -4,7 +4,9 @@ type Vec3 = [number, number, number];
 export type View = { position: Vec3; look: Vec3 };
 
 /** The overview. The camera backs up as far as it needs to fit the room's width. */
-export const homeView: View = { position: [0, 2.75, 6.6], look: [0, 0.95, -2.8] };
+// Near eye level and only slightly downward: a high camera looking down made
+// the room read like a toy diorama, and showed a lot of empty floor.
+export const homeView: View = { position: [0, 2.15, 6.6], look: [0, 1.2, -2.8] };
 
 // Ordered left to right, so the arrow keys move around the room in order.
 export const stations = [
