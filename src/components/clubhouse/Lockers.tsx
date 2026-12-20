@@ -1,6 +1,5 @@
 "use client";
 
-import { RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useRef } from "react";
 import { AdditiveBlending, Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, type Group, type Texture } from "three";
@@ -89,6 +88,13 @@ function Boots({ style }: { style: BootStyle }) {
   );
 }
 
+
+/** A walnut hanger with a chrome hook, modelled in Blender to sit inside the shirt. */
+function Hanger() {
+  const object = useModel("hanger.glb");
+  return <primitive object={object} position={[0, 1.38, -LD / 2 + 0.14]} />;
+}
+preloadModel("hanger.glb");
 
 /** A shelf item modelled in Blender; its resting pose is in the model. */
 function ShelfModel({ file, position, rotationY = 0 }: { file: string; position: [number, number, number]; rotationY?: number }) {
@@ -227,45 +233,49 @@ function useCubicleBack() {
   );
 }
 
+function LockerModel({ oak, back, mine }: { oak: Texture; back: Texture; mine: boolean }) {
+  const object = useModel("locker.glb", (mesh, mat) => {
+    mesh.receiveShadow = true;
+    // the rail sits in line with the shirts, so the hanger hooks rest on it
+    if (mesh.name === "Rail" || mesh.name === "RailBrackets") mesh.position.z -= 0.05;
+    if (mat.name === "Back") {
+      const tex = back.clone();
+      tex.flipY = false; // glTF UVs
+      tex.needsUpdate = true;
+      return new MeshStandardMaterial({ map: tex, roughness: 0.6 });
+    }
+    if (mat.name === "Oak") return new MeshStandardMaterial({ map: oak, roughness: 0.5 });
+    if (mat.name === "Downlight") {
+      mesh.castShadow = false;
+      return new MeshBasicMaterial({ color: mine ? new Color(1.1, 1.1, 1.15) : new Color(1, 1, 1.05), toneMapped: false });
+    }
+    // my nameplate is bigger
+    if (mesh.name === "NameplateFrame" && mine) mesh.scale.setScalar(0.52 / 0.44);
+  });
+  return <primitive object={object} />;
+}
+preloadModel("locker.glb");
+
+function LockerEnds() {
+  return <primitive object={useModel("locker-ends.glb")} />;
+}
+preloadModel("locker-ends.glb");
+
 function Locker({ index, oak, back }: { index: number; oak: Texture; back: Texture }) {
   const mine = index === MINE;
   return (
     <group position={[lockerX(index), 0, 0]}>
-      {/* oak back panel */}
-      <mesh position={[0, LH / 2, -LD / 2 + 0.01]} receiveShadow>
-        <boxGeometry args={[LW, LH, 0.02]} />
-        <meshStandardMaterial map={back} roughness={0.6} />
-      </mesh>
-      {/* navy frame with softened edges */}
-      {[-1, 1].map((s) => (
-        <RoundedBox key={s} args={[0.04, LH, LD]} radius={0.012} position={[(s * LW) / 2, LH / 2, 0]} castShadow receiveShadow>
-          <meshStandardMaterial color={C.navy} roughness={0.4} />
-        </RoundedBox>
-      ))}
-      <RoundedBox args={[LW + 0.04, 0.2, LD + 0.02]} radius={0.015} position={[0, LH - 0.1, 0.01]} castShadow>
-        <meshStandardMaterial color={C.navy} roughness={0.4} />
-      </RoundedBox>
-      {/* shelf with a folded towel */}
-      <mesh position={[0, 1.86, 0]}>
-        <boxGeometry args={[LW - 0.03, 0.025, LD - 0.04]} />
-        <meshStandardMaterial map={oak} roughness={0.5} />
-      </mesh>
+      {/* the cubicle: frame, header, slatted back, shelf, rail, quilted seat; modelled in Blender */}
+      <Suspense fallback={null}>
+        <LockerModel oak={oak} back={back} mine={mine} />
+      </Suspense>
       <ShelfItem index={index} />
-      {/* hanger rail, hanger and downlight */}
-      <mesh position={[0, 1.8, -0.06]} rotation-z={Math.PI / 2}>
-        <cylinderGeometry args={[0.008, 0.008, LW - 0.04]} />
-        <meshStandardMaterial color={C.steel} metalness={1} roughness={0.25} />
-      </mesh>
-      <mesh position={[0, LH - 0.205, 0.05]} rotation-x={Math.PI / 2}>
-        <circleGeometry args={[0.04, 24]} />
-        <meshBasicMaterial color={mine ? [1.1, 1.1, 1.15] : [1.0, 1.0, 1.05]} toneMapped={false} />
-      </mesh>
+      {/* the hanger stays on the rail when my shirt lifts out */}
+      <Suspense fallback={null}>
+        <Hanger />
+      </Suspense>
       <LightCone strength={mine ? 1.8 : 1} />
       <Nameplate number={PLAYERS[index].number} name={PLAYERS[index].name} mine={mine} />
-      {/* seat cushion inside each cubicle */}
-      <RoundedBox args={[LW - 0.06, 0.06, LD - 0.06]} radius={0.025} position={[0, 0.5, 0]} castShadow>
-        <meshStandardMaterial color={C.navySoft} roughness={0.6} />
-      </RoundedBox>
 
       {mine ? (
         <>
@@ -330,6 +340,9 @@ export function Lockers() {
         <Locker key={i} index={i} oak={oak} back={back} />
       ))}
       <Bench oak={oak} />
+      <Suspense fallback={null}>
+        <LockerEnds />
+      </Suspense>
       <Sign text="ABOUT ME" width={1.2} height={0.24} position={[lockerX(MINE), LH + 0.2, LD / 2 - 0.02]} />
     </Hotspot>
   );

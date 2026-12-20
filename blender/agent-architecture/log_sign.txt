@@ -1,0 +1,40 @@
+==============================================================================
+Body             tris   428  mats ['SignNavy']  uv 0  parent -  loc (0.0, 0.0, 0.0)
+    blender X -0.5000..+0.5000  Y -0.0060..+0.0045  Z -0.1200..+0.1200
+    three   x -0.5000..+0.5000  y -0.1200..+0.1200  z -0.0045..+0.0060
+Frame            tris  1368  mats ['SignGold']  uv 0  parent -  loc (0.0, 0.0, 0.0)
+    blender X -0.4890..+0.4890  Y -0.0105..-0.0060  Z -0.1090..+0.1090
+    three   x -0.4890..+0.4890  y -0.1090..+0.1090  z +0.0060..+0.0105
+Face             tris     2  mats ['SignFace']  uv 1  parent -  loc (0.0, 0.0, 0.0)
+    blender X -0.4780..+0.4780  Y -0.0065..-0.0065  Z -0.0980..+0.0980
+    three   x -0.4780..+0.4780  y -0.0980..+0.0980  z +0.0065..+0.0065
+Mount            tris   116  mats ['SignMount']  uv 0  parent -  loc (0.0, 0.0, 0.0)
+    blender X -0.4820..+0.4820  Y +0.0040..+0.0125  Z -0.1020..+0.1020
+    three   x -0.4820..+0.4820  y -0.1020..+0.1020  z -0.0125..-0.0040
+TOTAL TRIANGLES 1914
+==============================================================================
+INFO Draco is available, use library at /Users/abhil/Applications/Blender.app/Contents/Resources/lib/libbf_intern_draco_bridge.dylib
+INFO MeshOptimizer is available, use library at /Users/abhil/Applications/Blender.app/Contents/Resources/lib/libbf_intern_meshopt_bridge.dylib
+04:36:17 | INFO: Starting glTF 2.0 export
+04:36:17 | INFO: Extracting primitive: Body
+04:36:17 | INFO: Primitives created: 1
+04:36:17 | INFO: Extracting primitive: Face
+04:36:17 | INFO: Primitives created: 1
+04:36:17 | INFO: Extracting primitive: Frame
+04:36:17 | INFO: Primitives created: 1
+04:36:17 | INFO: Extracting primitive: Mount
+04:36:17 | INFO: Primitives created: 1
+04:36:17 | INFO: Finished glTF 2.0 export in 0.009631156921386719 s
+00:01.774  render           | Saved: '/private/tmp/claude-501/s/511598467265/scratchpad/blender/out/agent-architecture/sign_34.png'
+00:03.106  render           | Saved: '/private/tmp/claude-501/s/511598467265/scratchpad/blender/out/agent-architecture/sign_close.png'
+00:04.285  render           | Saved: '/private/tmp/claude-501/s/511598467265/scratchpad/blender/out/agent-architecture/sign_side.png'
+00:05.595  render           | Saved: '/private/tmp/claude-501/s/511598467265/scratchpad/blender/out/agent-architecture/sign_slice.png'
+
+exported /private/tmp/claude-501/s/511598467265/scratchpad/blender/out/agent-architecture/sign.glb 21316 bytes
+preview /private/tmp/claude-501/s/511598467265/scratchpad/blender/out/agent-architecture/sign_34.png
+preview /private/tmp/claude-501/s/511598467265/scratchpad/blender/out/agent-architecture/sign_close.png
+preview /private/tmp/claude-501/s/511598467265/scratchpad/blender/out/agent-architecture/sign_side.png
+preview /private/tmp/claude-501/s/511598467265/scratchpad/blender/out/agent-architecture/sign_slice.png
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:43:02)
+
+Blender quit

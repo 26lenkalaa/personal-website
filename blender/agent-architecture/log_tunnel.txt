@@ -1,0 +1,140 @@
+!! NEGATIVE VOLUME Lights: -3.306e-02
+!! NEGATIVE VOLUME Lights.001: -3.306e-02
+!! NEGATIVE VOLUME Lights.002: -3.306e-02
+!! NEGATIVE VOLUME Lights.003: -3.306e-02
+!! NEGATIVE VOLUME Lights.004: -3.306e-02
+!! NEGATIVE VOLUME Lights.005: -3.306e-02
+!! NEGATIVE VOLUME Pad: -1.634e-01
+!! NEGATIVE VOLUME Pad.001: -2.549e-01
+!! NEGATIVE VOLUME Pad.002: -2.549e-01
+!! NEGATIVE VOLUME Pad.003: -2.549e-01
+!! NEGATIVE VOLUME Pad.004: -2.549e-01
+!! NEGATIVE VOLUME Pad.005: -2.549e-01
+!! NEGATIVE VOLUME Pad.006: -1.663e-01
+!! NEGATIVE VOLUME Pad.007: -1.634e-01
+!! NEGATIVE VOLUME Pad.008: -2.549e-01
+!! NEGATIVE VOLUME Pad.009: -2.549e-01
+!! NEGATIVE VOLUME Pad.010: -2.549e-01
+!! NEGATIVE VOLUME Pad.011: -2.549e-01
+!! NEGATIVE VOLUME Pad.012: -2.549e-01
+!! NEGATIVE VOLUME Pad.013: -1.663e-01
+!! NEGATIVE VOLUME Button: -5.436e-05
+!! NEGATIVE VOLUME Button.001: -5.436e-05
+!! NEGATIVE VOLUME Button.002: -5.434e-05
+!! NEGATIVE VOLUME Button.003: -5.437e-05
+!! NEGATIVE VOLUME Button.004: -5.434e-05
+!! NEGATIVE VOLUME Button.005: -5.427e-05
+!! NEGATIVE VOLUME Button.006: -5.432e-05
+!! NEGATIVE VOLUME Button.007: -5.427e-05
+!! NEGATIVE VOLUME Button.008: -5.421e-05
+!! NEGATIVE VOLUME Button.009: -5.433e-05
+!! NEGATIVE VOLUME Button.010: -5.426e-05
+!! NEGATIVE VOLUME Button.011: -5.402e-05
+!! NEGATIVE VOLUME Button.012: -5.429e-05
+!! NEGATIVE VOLUME Button.013: -5.443e-05
+!! NEGATIVE VOLUME Button.014: -5.402e-05
+!! NEGATIVE VOLUME Button.015: -5.432e-05
+!! NEGATIVE VOLUME Button.016: -5.425e-05
+!! NEGATIVE VOLUME Button.017: -5.388e-05
+!! NEGATIVE VOLUME Button.018: -5.437e-05
+!! NEGATIVE VOLUME Button.019: -5.430e-05
+!! NEGATIVE VOLUME Button.020: -5.394e-05
+!! NEGATIVE VOLUME Button.021: -5.436e-05
+!! NEGATIVE VOLUME Button.022: -5.436e-05
+!! NEGATIVE VOLUME Button.023: -5.434e-05
+!! NEGATIVE VOLUME Button.024: -5.437e-05
+!! NEGATIVE VOLUME Button.025: -5.434e-05
+!! NEGATIVE VOLUME Button.026: -5.427e-05
+!! NEGATIVE VOLUME Button.027: -5.432e-05
+!! NEGATIVE VOLUME Button.028: -5.427e-05
+!! NEGATIVE VOLUME Button.029: -5.421e-05
+!! NEGATIVE VOLUME Button.030: -5.433e-05
+!! NEGATIVE VOLUME Button.031: -5.426e-05
+!! NEGATIVE VOLUME Button.032: -5.402e-05
+!! NEGATIVE VOLUME Button.033: -5.429e-05
+!! NEGATIVE VOLUME Button.034: -5.443e-05
+!! NEGATIVE VOLUME Button.035: -5.402e-05
+!! NEGATIVE VOLUME Button.036: -5.432e-05
+!! NEGATIVE VOLUME Button.037: -5.425e-05
+!! NEGATIVE VOLUME Button.038: -5.388e-05
+!! NEGATIVE VOLUME Button.039: -5.437e-05
+!! NEGATIVE VOLUME Button.040: -5.430e-05
+!! NEGATIVE VOLUME Button.041: -5.394e-05
+!! NEGATIVE VOLUME Wall: -2.494e+00
+!! NEGATIVE VOLUME Wall.001: -2.494e+00
+!! NEGATIVE VOLUME Ceiling: -4.988e+00
+==============================================================================
+Portal           tris    90  mats ['PortalNavy']  uv 0  parent -  loc (0.0, 0.0, 0.0)
+    blender X -0.7600..+0.7600  Y -0.0900..+0.0100  Z +0.0000..+2.6600
+    three   x -0.7600..+0.7600  y +0.0000..+2.6600  z -0.0100..+0.0900
+Trim             tris   564  mats ['Steel', 'PortalGold']  uv 0  parent -  loc (0.0, 0.0, 0.0)
+    blender X -0.7240..+0.7240  Y -0.0912..+4.5650  Z +0.0000..+2.6240
+    three   x -0.7240..+0.7240  y +0.0000..+2.6240  z -4.5650..+0.0912
+Ribs             tris  2040  mats ['RibNavy', 'Steel']  uv 0  parent -  loc (0.0, 0.0, 0.0)
+    blender X -0.6100..+0.6100  Y +0.4400..+4.5600  Z +0.0000..+2.5100
+    three   x -0.6100..+0.6100  y +0.0000..+2.5100  z -4.5600..-0.4400
+Lights           tris    72  mats ['Lights']  uv 0  parent -  loc (0.0, 0.0, 0.0)
+    blender X -0.3630..+0.3630  Y +0.4720..+4.5280  Z +2.4415..+2.4480
+    three   x -0.3630..+0.3630  y +2.4415..+2.4480  z -4.5280..-0.4720
+Padding          tris  6860  mats ['Padding']  uv 1  parent -  loc (0.0, 0.0, 0.0)
+    blender X -0.5970..+0.5970  Y +0.0100..+4.9980  Z +0.1500..+2.3600
+    three   x -0.5970..+0.5970  y +0.1500..+2.3600  z -4.9980..-0.0100
+Skirting         tris    48  mats ['RubberBase']  uv 0  parent -  loc (0.0, 0.0, 0.0)
+    blender X -0.6000..+0.6000  Y +0.0100..+4.9980  Z +0.0000..+0.1500
+    three   x -0.6000..+0.6000  y +0.0000..+0.1500  z -4.9980..-0.0100
+Fittings         tris   996  mats ['Steel']  uv 0  parent -  loc (0.0, 0.0, 0.0)
+    blender X -0.6000..+0.6000  Y +0.0100..+4.9980  Z +0.0000..+2.3720
+    three   x -0.6000..+0.6000  y +0.0000..+2.3720  z -4.9980..-0.0100
+Walls            tris     4  mats ['WallNavy']  uv 1  parent -  loc (0.0, 0.0, 0.0)
+    blender X -0.6000..+0.6000  Y +0.0100..+4.9980  Z +0.0000..+2.5000
+    three   x -0.6000..+0.6000  y +0.0000..+2.5000  z -4.9980..-0.0100
+Ceiling          tris     2  mats ['Ceiling']  uv 1  parent -  loc (0.0, 0.0, 0.0)
+    blender X -0.6000..+0.6000  Y +0.0100..+4.9980  Z +2.5000..+2.5000
+    three   x -0.6000..+0.6000  y +2.5000..+2.5000  z -4.9980..-0.0100
+Floor            tris   475  mats ['Rubber']  uv 1  parent -  loc (0.0, 0.0, 0.0)
+    blender X -0.6000..+0.6000  Y +0.0100..+4.9980  Z +0.0000..+0.0040
+    three   x -0.6000..+0.6000  y +0.0000..+0.0040  z -4.9980..-0.0100
+FloorLights      tris    72  mats ['FloorLights']  uv 0  parent -  loc (0.0, 0.0, 0.0)
+    blender X -0.5080..+0.5080  Y +0.4720..+4.5280  Z +0.0018..+0.0018
+    three   x -0.5080..+0.5080  y +0.0018..+0.0018  z -4.5280..-0.4720
+TOTAL TRIANGLES 11223
+==============================================================================
+INFO Draco is available, use library at /Users/abhil/Applications/Blender.app/Contents/Resources/lib/libbf_intern_draco_bridge.dylib
+INFO MeshOptimizer is available, use library at /Users/abhil/Applications/Blender.app/Contents/Resources/lib/libbf_intern_meshopt_bridge.dylib
+04:45:08 | INFO: Starting glTF 2.0 export
+04:45:08 | INFO: Extracting primitive: Ceiling
+04:45:08 | INFO: Primitives created: 1
+04:45:08 | INFO: Extracting primitive: Fittings
+04:45:08 | INFO: Primitives created: 1
+04:45:08 | INFO: Extracting primitive: Floor
+04:45:08 | INFO: Primitives created: 1
+04:45:08 | INFO: Extracting primitive: FloorLights
+04:45:08 | INFO: Primitives created: 1
+04:45:08 | INFO: Extracting primitive: Lights
+04:45:08 | INFO: Primitives created: 1
+04:45:08 | INFO: Extracting primitive: Padding
+04:45:08 | INFO: Primitives created: 1
+04:45:08 | INFO: Extracting primitive: Portal
+04:45:08 | INFO: Primitives created: 1
+04:45:08 | INFO: Extracting primitive: Ribs
+04:45:08 | INFO: Primitives created: 2
+04:45:08 | INFO: Extracting primitive: Skirting
+04:45:08 | INFO: Primitives created: 1
+04:45:08 | INFO: Extracting primitive: Trim
+04:45:08 | INFO: Primitives created: 2
+04:45:08 | INFO: Extracting primitive: Walls
+04:45:08 | INFO: Primitives created: 1
+04:45:08 | INFO: Finished glTF 2.0 export in 0.023009061813354492 s
+00:02.476  render           | Saved: '/private/tmp/claude-501/s/511598467265/scratchpad/blender/out/agent-architecture/tunnel_inside.png'
+00:04.854  render           | Saved: '/private/tmp/claude-501/s/511598467265/scratchpad/blender/out/agent-architecture/tunnel_wall.png'
+00:06.830  render           | Saved: '/private/tmp/claude-501/s/511598467265/scratchpad/blender/out/agent-architecture/tunnel_ceiling.png'
+00:08.439  render           | Saved: '/private/tmp/claude-501/s/511598467265/scratchpad/blender/out/agent-architecture/tunnel_portal.png'
+
+exported /private/tmp/claude-501/s/511598467265/scratchpad/blender/out/agent-architecture/tunnel.glb 136316 bytes
+preview /private/tmp/claude-501/s/511598467265/scratchpad/blender/out/agent-architecture/tunnel_inside.png
+preview /private/tmp/claude-501/s/511598467265/scratchpad/blender/out/agent-architecture/tunnel_wall.png
+preview /private/tmp/claude-501/s/511598467265/scratchpad/blender/out/agent-architecture/tunnel_ceiling.png
+preview /private/tmp/claude-501/s/511598467265/scratchpad/blender/out/agent-architecture/tunnel_portal.png
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:43:02)
+
+Blender quit

@@ -2,7 +2,7 @@
 
 import { RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useRef } from "react";
+import { Suspense, useMemo, useRef } from "react";
 import { MeshStandardMaterial, type Group, type Texture } from "three";
 import { site } from "@/content/site";
 import { C, display, springOut, text, useCanvasTexture, useEased, useIsAt } from "./helpers";
@@ -133,17 +133,34 @@ function Magnet({ number, keeper, position }: { number: number; keeper: boolean;
   }, undefined, 1.25);
   return (
     <group position={position} rotation-x={Math.PI / 2}>
-      <mesh castShadow>
-        <cylinderGeometry args={[0.032, 0.032, 0.012, 32]} />
-        <meshStandardMaterial color={keeper ? C.gold : C.navy} roughness={0.35} />
-      </mesh>
-      <mesh position={[0, 0.0072, 0]} rotation-x={-Math.PI / 2}>
-        <circleGeometry args={[0.032, 32]} />
-        <meshStandardMaterial map={top} roughness={0.35} />
-      </mesh>
+      <Suspense fallback={null}>
+        <MagnetModel top={top} keeper={keeper} />
+      </Suspense>
     </group>
   );
 }
+
+/**
+ * The magnet, modelled in Blender (the `Magnet` node in board-props.glb): a
+ * domed body on a dark base, with the number printed on top. Its top's UVs
+ * match the number canvas as drawn, so no flip.
+ */
+function MagnetModel({ top, keeper }: { top: Texture; keeper: boolean }) {
+  const object = useModel("board-props.glb", (mesh) => {
+    if (mesh.name === "MagnetTop") return new MeshStandardMaterial({ map: top, roughness: 0.35 });
+    if (mesh.name === "MagnetBody") return new MeshStandardMaterial({ color: keeper ? C.gold : C.navy, roughness: 0.35 });
+  });
+  const magnet = useMemo(() => object.getObjectByName("Magnet")!.clone(), [object]);
+  return <primitive object={magnet} />;
+}
+
+/** Marker pens and a felt eraser on the board's tray, modelled in Blender. */
+function TrayProps() {
+  // the magnet template sits at the origin here; each Magnet uses its own copy
+  const object = useModel("board-props.glb", (mesh) => (mesh.name.startsWith("Magnet") ? null : undefined));
+  return <primitive object={object} />;
+}
+preloadModel("board-props.glb");
 
 function BoardModel({ tex }: { tex: Texture }) {
   const object = useModel("whiteboard.glb", (mesh, mat) => {
@@ -230,15 +247,9 @@ export function Whiteboard() {
             return <Magnet key={i} number={i + 1} keeper={i === 0} position={[x, y, 0.03]} />;
           })}
           {/* markers and an eraser on the model's tray */}
-          {[C.navy, "#1d3aa0", "#111"].map((color, i) => (
-            <mesh key={i} position={[-0.3 + i * 0.12, -BH / 2 - 0.018, 0.045]} rotation-z={Math.PI / 2}>
-              <cylinderGeometry args={[0.01, 0.01, 0.12, 12]} />
-              <meshStandardMaterial color={color} roughness={0.4} />
-            </mesh>
-          ))}
-          <RoundedBox args={[0.13, 0.035, 0.042]} radius={0.01} position={[0.22, -BH / 2 - 0.01, 0.0495]}>
-            <meshStandardMaterial color="#26304d" roughness={0.8} />
-          </RoundedBox>
+          <Suspense fallback={null}>
+            <TrayProps />
+          </Suspense>
         </group>
       </group>
     </Hotspot>

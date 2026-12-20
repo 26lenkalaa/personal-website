@@ -3,14 +3,14 @@
 // by π on unlit materials, so undo both, then each surface gets its own
 // exposure: the dark carpet needs more than the pale ceiling tiles, which
 // should read darker than the floor, as in a real room lit from above.
-const SCALE = 0.2858; // from the bake
+const SCALE = 0.1492; // from the bake
 const EXPOSURE = {
-  "shell-floor": 1.0,
-  "shell-ceiling": 0.26,
-  "shell-wall-left": 0.5,
-  "shell-wall-right": 0.5,
-  "shell-wall-back-left": 0.5,
-  "shell-wall-back-right": 0.5,
+  "shell-floor": 2.0,
+  "shell-ceiling": 1.2,
+  "shell-wall-left": 3.3,
+  "shell-wall-right": 2.67,
+  "shell-wall-back-left": 3.2,
+  "shell-wall-back-right": 1.57,
 } as const;
 export type LightmapName = keyof typeof EXPOSURE;
 export const LIGHTMAPS = Object.keys(EXPOSURE) as LightmapName[];
