@@ -23,9 +23,10 @@ export const stations = [
     label: "Trophy cabinet",
     section: "Projects",
     // Far enough back to show the whole TaBet TV above the cabinet as well as
-    // the cabinet's base: from closer in, the TV's bottom edge (the "0.008
-    // behind" line) was cut off by the top of the screen.
-    view: { position: [3.35, 1.55, -0.4], look: [3.75, 1.45, -5] },
+    // the cabinet's base (from closer in, the TV's bottom edge was cut off by
+    // the top of the screen), and high enough that the PROJECTS sign doesn't
+    // hide the TV's bottom line.
+    view: { position: [3.35, 1.75, -0.2], look: [3.75, 1.5, -5] },
     // Phones keep the closer view: their card covers the lower half, and from
     // here the TV sits wholly above the screen instead of half on it.
     phoneView: { position: [3.35, 1.55, -1.15], look: [3.75, 1.15, -5] },
