@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/pageMetadata";
 import Image from "next/image";
 import { FocusCard } from "@/components/FocusCard";
 import { site } from "@/content/site";
 import { withBase } from "@/lib/withBase";
 
-export const metadata: Metadata = { title: "About" };
+export const metadata: Metadata = pageMetadata("About", "/about/");
 
 export default function About() {
   const facts = [

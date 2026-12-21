@@ -41,8 +41,9 @@ export function CameraRig() {
     const tanHalf = Math.tan(MathUtils.degToRad(camera.fov / 2));
 
     if (station) {
-      pos.set(...station.view.position);
-      look.set(...station.view.look);
+      const view = (size.width < 768 && "phoneView" in station && station.phoneView) || station.view;
+      pos.set(...view.position);
+      look.set(...view.look);
       // Turn the view a little so the object sits beside the card, not under it.
       // Only the look target moves: sliding the camera could push it into nearby objects.
       if (size.width >= 768 && !("centered" in station && station.centered)) {

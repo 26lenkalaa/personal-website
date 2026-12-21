@@ -5,6 +5,7 @@ import { ClubhouseCanvas } from "@/components/clubhouse/ClubhouseCanvas";
 import { HUD } from "@/components/HUD";
 import { Providers } from "@/components/Providers";
 import { site } from "@/content/site";
+import { siteDescription } from "@/lib/pageMetadata";
 
 // Only Inter (body text) and Graduate (the logotype) are on the first screen, so
 // only they are preloaded; the 3D room loads Archivo and the marker itself
@@ -17,7 +18,7 @@ const marker = Permanent_Marker({ variable: "--nf-marker", subsets: ["latin"], w
 // Collegiate athletic lettering, like a varsity jersey or a club badge.
 const varsity = Graduate({ variable: "--nf-varsity", subsets: ["latin"], weight: "400" });
 
-const description = `${site.name}: ${site.tagline}`;
+const description = siteDescription;
 const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const ICON_VERSION = 3;
 

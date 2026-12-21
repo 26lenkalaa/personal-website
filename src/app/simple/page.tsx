@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/pageMetadata";
 import Image from "next/image";
 import Link from "next/link";
 import { ProjectDiagram, diagramTitle } from "@/components/ProjectDiagram";
@@ -9,7 +10,7 @@ import { site } from "@/content/site";
 import { withBase } from "@/lib/withBase";
 import { Arrow } from "@/components/Arrow";
 
-export const metadata: Metadata = { title: "Simple view" };
+export const metadata: Metadata = pageMetadata("Simple view", "/simple/");
 
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
@@ -184,6 +185,13 @@ export default function Simple() {
                 {site.email}
               </a>
             </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {site.links.map((l) => (
+                <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className={pill}>
+                  {l.label} <Arrow dir="out" />
+                </a>
+              ))}
+            </div>
           </Section>
         </div>
       </div>

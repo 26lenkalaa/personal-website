@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/pageMetadata";
 import { FocusCard } from "@/components/FocusCard";
 import { site } from "@/content/site";
 import { Arrow } from "@/components/Arrow";
 
-export const metadata: Metadata = { title: "Contact" };
+export const metadata: Metadata = pageMetadata("Contact", "/contact/");
 
 export default function Contact() {
   return (
