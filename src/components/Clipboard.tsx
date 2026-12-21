@@ -152,7 +152,8 @@ export function Clipboard() {
             <div className="mt-1 flex items-baseline justify-between gap-2">
               <p className="font-marker text-[12px] tracking-wider text-navy">STARTING XI</p>
               {/* the cabinet's overview of every project */}
-              <Link href="/projects" className="group inline-flex items-center gap-1 font-marker text-[11px] uppercase tracking-wider" style={{ color: INK }}>
+              {/* At least 24px tall, the minimum size for something to click or tap. */}
+              <Link href="/projects" className="group inline-flex min-h-6 items-center gap-1 font-marker text-[11px] uppercase tracking-wider" style={{ color: INK }}>
                 <span className="bg-[linear-gradient(transparent_60%,rgba(201,165,90,0.45)_60%)] bg-[length:0%_100%] bg-no-repeat transition-[background-size] duration-300 group-hover:bg-[length:100%_100%]">
                   all projects
                 </span>
