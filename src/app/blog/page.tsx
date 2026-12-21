@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/pageMetadata";
 import { FocusCard } from "@/components/FocusCard";
 import { posts } from "@/content/posts";
 
-export const metadata: Metadata = { title: "Blog" };
+export const metadata: Metadata = pageMetadata("Blog", "/blog/");
 
 export default function Blog() {
   if (posts.length === 0) {
