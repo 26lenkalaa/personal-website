@@ -163,7 +163,15 @@ export default function Simple() {
               <div className="space-y-10">
                 {posts.map((post) => (
                   <article key={post.slug}>
-                    <h3 className="text-xl font-bold">{post.title}</h3>
+                    <h3 className="text-xl font-bold">
+                      {/* each post's own page, from its slug */}
+                      <Link
+                        href={`/blog/${post.slug}`}
+                        className="underline decoration-navy/25 underline-offset-[6px] transition hover:decoration-navy"
+                      >
+                        {post.title}
+                      </Link>
+                    </h3>
                     <p className="mt-1 text-sm text-navy/55">
                       <time dateTime={post.date}>{postDate(post.date)}</time>
                     </p>
@@ -183,6 +191,11 @@ export default function Simple() {
                     </div>
                   </article>
                 ))}
+              </div>
+              <div className="mt-6">
+                <Link href="/blog" className={pill}>
+                  All posts on the blog <Arrow />
+                </Link>
               </div>
             </Section>
           )}

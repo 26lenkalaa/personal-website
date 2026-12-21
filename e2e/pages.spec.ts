@@ -137,7 +137,12 @@ test.describe("the blog", () => {
     for (const post of posts) {
       await expect(page.locator("#writing").getByRole("heading", { name: post.title })).toBeVisible();
       await expect(page.locator("#writing").getByText(post.body[0], { exact: true })).toBeVisible();
+      // the title links to the post's own page
+      await expect(page.locator("#writing").getByRole("link", { name: post.title, exact: true })).toHaveAttribute("href", new RegExp(`/blog/${post.slug}/?$`));
     }
+    // and the section links to the blog
+    await page.locator("#writing").getByRole("link", { name: /All posts on the blog/ }).click();
+    await expect(page).toHaveURL(/\/blog\/?$/);
   });
 });
 
