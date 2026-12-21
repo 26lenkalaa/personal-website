@@ -6,7 +6,8 @@ This script rewrites two lines of the typeset PDF:
 - the contact line under my name: everything on it is removed for real
   (phone number included, not just covered), then a phone-free line with
   clickable links is written back, centred;
-- the degree line, so it reads the same as the site.
+- the degree line, so it reads the same as the site;
+- a few words at the end of a line where the site is more precise (ADDITIONS).
 
 Both lines are set in an embedded Times New Roman, the resume's own typeface,
 and the contact line is one run of text. An earlier version placed each piece
@@ -38,6 +39,13 @@ CONTACT = [
 ]
 SEPARATOR = " | "
 DEGREE = "Bachelor of Science in Artificial Intelligence and Mathematics"
+# Words added to the end of a line, so the resume says what the site says:
+# (how the line ends now, what to add).
+ADDITIONS = [
+    # TaBet's 0.008 comes from a historical backtest, not the live forecasts
+    ("log loss of closing odds", " in a backtest"),
+]
+RIGHT_EDGE = 572  # where the resume's right-aligned dates end
 PHONE = re.compile(r"\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4}")
 
 
@@ -115,12 +123,16 @@ def main(source, out):
 
     # Write the contact line back as one run, centred, then lay the links and
     # underlines over its pieces using the same font's measurements.
-    page.insert_font(fontname="TNR", fontfile=REGULAR)
-    page.insert_font(fontname="TNRI", fontfile=ITALIC)
+    # Fresh resource names: words added on an earlier run keep that run's font.
+    taken = {f[4] for f in page.get_fonts(full=True)}
+    fresh = lambda base: next(f"{base}{i}" for i in range(1, 100) if f"{base}{i}" not in taken)
+    reg_name, ital_name = fresh("TNR"), fresh("TNRI")
+    page.insert_font(fontname=reg_name, fontfile=REGULAR)
+    page.insert_font(fontname=ital_name, fontfile=ITALIC)
     regular = pymupdf.Font(fontfile=REGULAR)
     line = SEPARATOR.join(text for text, _ in CONTACT)
     x = (width - regular.text_length(line, contact_size)) / 2
-    page.insert_text((x, contact_baseline), line, fontname="TNR", fontsize=contact_size)
+    page.insert_text((x, contact_baseline), line, fontname=reg_name, fontsize=contact_size)
     ascent, descent = regular.ascender * contact_size, regular.descender * contact_size
     for i, (text, uri) in enumerate(CONTACT):
         if i:
@@ -131,11 +143,26 @@ def main(source, out):
             page.draw_line((x, contact_baseline + 1.3), (end, contact_baseline + 1.3), color=(0, 0, 0), width=0.5)
         x = end
 
-    page.insert_text(degree_origin, DEGREE, fontname="TNRI", fontsize=degree_size)
+    page.insert_text(degree_origin, DEGREE, fontname=ital_name, fontsize=degree_size)
+
+    added = ""
+    for anchor, extra in ADDITIONS:
+        target = next((l for l in lines(page) if text_of(l).endswith(anchor)), None)
+        if target is None:
+            continue  # the wording changed, or the words are already there
+        last = target["spans"][-1]
+        x, y, size = last["bbox"][2], last["origin"][1], last["size"]
+        # already added on an earlier run? (it can read as a line of its own)
+        if any(abs(l["bbox"][0] - x) < 1.5 and abs(l["spans"][0]["origin"][1] - y) < 1 for l in lines(page)):
+            continue
+        if x + regular.text_length(extra, size) > RIGHT_EDGE:
+            sys.exit(f"{extra!r} doesn't fit after {anchor!r}")
+        page.insert_text((x, y), extra, fontname=reg_name, fontsize=size)
+        added += extra
 
     doc.subset_fonts()
-    fix_text_map(doc, page, "TNR", line, regular)
-    fix_text_map(doc, page, "TNRI", DEGREE, pymupdf.Font(fontfile=ITALIC))
+    fix_text_map(doc, page, reg_name, line + added, regular)
+    fix_text_map(doc, page, ital_name, DEGREE, pymupdf.Font(fontfile=ITALIC))
 
     # Check what a copy-paste or an applicant tracking system would read.
     text = page.get_text()

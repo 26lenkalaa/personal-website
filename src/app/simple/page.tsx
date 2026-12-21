@@ -5,7 +5,9 @@ import Link from "next/link";
 import { ProjectDiagram, diagramTitle } from "@/components/ProjectDiagram";
 import { Zoomable } from "@/components/Zoomable";
 import type { ReactNode } from "react";
+import { posts } from "@/content/posts";
 import { projects } from "@/content/projects";
+import { postDate } from "@/lib/postFormat";
 import { site } from "@/content/site";
 import { withBase } from "@/lib/withBase";
 import { Arrow } from "@/components/Arrow";
@@ -89,12 +91,13 @@ export default function Simple() {
           </div>
         </header>
 
-        {/* Jump links: the page is long, so let people skip to what they came for. */}
+        {/* Jump links: the page is long, so let people skip to what they came for.
+            Opaque, so the text scrolling under it doesn't show through. */}
         <nav
           aria-label="Sections"
-          className="sticky top-0 z-10 -mx-5 mt-10 flex gap-5 overflow-x-auto border-b border-navy/10 bg-lily/95 px-5 py-3 text-sm font-semibold backdrop-blur md:-mx-8 md:px-8"
+          className="sticky top-0 z-10 -mx-5 mt-10 flex gap-5 overflow-x-auto border-b border-navy/10 bg-lily px-5 py-3 text-sm font-semibold shadow-[0_6px_12px_-10px_rgba(19,34,87,0.35)] md:-mx-8 md:px-8"
         >
-          {["Projects", "Experience", "Education", "Skills", "Contact"].map((s) => (
+          {["Projects", ...(posts.length ? ["Writing"] : []), "Experience", "Education", "Skills", "Contact"].map((s) => (
             <a key={s} href={`#${slugify(s)}`} className="whitespace-nowrap text-navy/65 transition hover:text-navy">
               {s}
             </a>
@@ -154,6 +157,35 @@ export default function Simple() {
               ))}
             </div>
           </Section>
+
+          {posts.length > 0 && (
+            <Section title="Writing">
+              <div className="space-y-10">
+                {posts.map((post) => (
+                  <article key={post.slug}>
+                    <h3 className="text-xl font-bold">{post.title}</h3>
+                    <p className="mt-1 text-sm text-navy/55">
+                      <time dateTime={post.date}>{postDate(post.date)}</time>
+                    </p>
+                    <div className="mt-3 space-y-4 leading-relaxed text-navy/85">
+                      {post.body.map((paragraph, i) => (
+                        <p key={i}>{paragraph}</p>
+                      ))}
+                      {post.signoff && (
+                        <p>
+                          {post.signoff.map((line, i) => (
+                            <span key={i} className="block">
+                              {line}
+                            </span>
+                          ))}
+                        </p>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </Section>
+          )}
 
           <Section title="Experience">
             <Entries items={site.experience} />

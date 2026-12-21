@@ -40,7 +40,7 @@ export const projects: Project[] = [
         width: 942,
         height: 588,
         alt: "Line chart of TaBet's log-loss gap to the market over the 2022-26 backtest",
-        caption: "The research page: the full model's gap to the market across the 2022-26 backtest (lower is better).",
+        caption: "The research page: the full model's cumulative gap to the market over the whole 2022-26 backtest (lower is better). The 0.008 above is a separate figure, for 760 matches in 2024-26.",
       },
     ],
     body: [

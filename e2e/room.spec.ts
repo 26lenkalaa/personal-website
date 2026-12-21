@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { posts } from "../src/content/posts";
 import { projects } from "../src/content/projects";
 import { clickObject, trackErrors, waitForRoom } from "./helpers";
 
@@ -25,6 +26,33 @@ test.describe("the 3D room", () => {
       await expect(page.getByRole("heading", { level: 1, name: p.title })).toBeVisible();
     });
   }
+
+  // Each post is a book on the shelf; its label is the post's title.
+  for (const post of posts) {
+    test(`clicking the ${post.title} book opens the post`, async ({ page, isMobile }) => {
+      test.skip(isMobile, "desktop only");
+      await page.goto("");
+      await waitForRoom(page);
+      await clickObject(page, post.title);
+      await expect(page).toHaveURL(new RegExp(`/blog/${post.slug}/?$`));
+      await expect(page.getByRole("heading", { level: 1, name: post.title })).toBeVisible();
+    });
+  }
+
+  test("the ball can be kicked from the keyboard", async ({ page, isMobile }) => {
+    test.skip(isMobile, "phones have no keyboard");
+    await page.goto("");
+    await waitForRoom(page);
+    // The button is last in the room's tab order and hidden until it has
+    // focus. (Tabbing all the way to it is slow on GPU-less test machines.)
+    const kick = page.getByRole("button", { name: "Kick the ball" });
+    const width = async () => (await kick.boundingBox())?.width ?? 0;
+    expect(await width()).toBeLessThan(2); // visually hidden
+    await kick.focus();
+    await expect.poll(width).toBeGreaterThan(60); // a real button now
+    await expect(kick).toBeInViewport();
+    await page.keyboard.press("Enter");
+  });
 
   const objects = [
     { label: "my locker", path: "about", heading: /about/i },
@@ -92,6 +120,8 @@ test.describe("the team sheet", () => {
 
   test("remembers whether it was tucked away, across reloads", async ({ page, isMobile }) => {
     test.skip(isMobile, "the team sheet is desktop only");
+    // Loads the room three times; give it the long timeout.
+    test.slow();
     await page.goto("");
     await waitForRoom(page);
     // a first visit starts with it out

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { posts } from "../src/content/posts";
 import { projects } from "../src/content/projects";
 import { waitForRoom } from "./helpers";
 
@@ -113,3 +114,30 @@ test("an unknown address says so, with ways back", async ({ page }) => {
   await page.getByRole("link", { name: "Back to the room" }).last().click();
   await expect(page).toHaveURL(/\/personal-website\/?$/);
 });
+
+test.describe("the blog", () => {
+  for (const post of posts) {
+    test(`${post.title} is listed, reads in full, and Escape goes back to the shelf`, async ({ page }) => {
+      await page.goto("blog/");
+      await page.getByRole("link", { name: new RegExp(post.title) }).first().click();
+      await expect(page).toHaveURL(new RegExp(`/blog/${post.slug}/?$`));
+      await expect(page.getByRole("heading", { level: 1, name: post.title })).toBeVisible();
+      // every paragraph, word for word, and the sign-off
+      for (const paragraph of post.body) await expect(page.getByText(paragraph, { exact: true })).toBeVisible();
+      for (const line of post.signoff ?? []) await expect(page.getByText(line, { exact: true }).last()).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page).toHaveURL(/\/blog\/?$/);
+    });
+  }
+
+  test("the simple view has the posts in full under Writing", async ({ page }) => {
+    await page.goto("simple/");
+    await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Writing" }).click();
+    await expect(page).toHaveURL(/#writing$/);
+    for (const post of posts) {
+      await expect(page.locator("#writing").getByRole("heading", { name: post.title })).toBeVisible();
+      await expect(page.locator("#writing").getByText(post.body[0], { exact: true })).toBeVisible();
+    }
+  });
+});
+

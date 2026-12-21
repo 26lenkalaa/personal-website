@@ -10,6 +10,7 @@ import { Clipboard } from "@/components/Clipboard";
 import { site } from "@/content/site";
 import { stationIndex, stations } from "@/content/stations";
 import { Arrow } from "@/components/Arrow";
+import { KICK_BALL } from "@/lib/events";
 
 /**
  * Name in the corner, and a bar at the bottom for moving around the room.
@@ -44,7 +45,8 @@ export function HUD() {
     return () => window.removeEventListener("keydown", onKey);
   }, [router, focused, prev, next, pathname]);
 
-  if (pathname.startsWith("/simple")) return null;
+  // The simple view and a blog post are pages of their own, with their own way back.
+  if (pathname.startsWith("/simple") || /^\/blog\/[^/]+$/.test(pathname)) return null;
 
   return (
     <>
@@ -88,7 +90,8 @@ export function HUD() {
             {/* Overview: a logotype in the corner, like a sign over the door, then
                 who I am and the shortcuts a recruiter wants. */}
             <div className="[text-shadow:0_2px_14px_rgba(7,11,26,0.9)]">
-              <Link href="/" className="block w-fit">
+              {/* a white focus ring here: gold would blend into the logo's gold */}
+              <Link href="/" className="block w-fit [--focus-ring:var(--lily)]">
                 <span className="block font-varsity text-[40px] uppercase leading-[0.9] tracking-[0.02em]">{brandLead}</span>
                 <span className="mt-2 flex w-fit items-center gap-2.5 font-varsity text-[15px] uppercase leading-none tracking-[0.32em] text-gold">
                   <span aria-hidden className="h-[2px] w-5 bg-gold" />
@@ -203,6 +206,17 @@ export function HUD() {
       </div>
       {/* the team sheet waits until the room is on screen */}
       <AnimatePresence>{!focused && roomReady && <Clipboard key="clipboard" />}</AnimatePresence>
+      {/* The ball is kicked by clicking it; this is the keyboard's way, last in
+          the room's tab order and only visible while it has focus. */}
+      {!focused && roomReady && (
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event(KICK_BALL))}
+          className="sr-only rounded-full bg-lily text-sm font-semibold text-navy shadow-[0_10px_30px_-10px_rgba(0,0,0,0.6)] focus:not-sr-only focus:fixed focus:bottom-6 focus:left-1/2 focus:z-30 focus:-translate-x-1/2 focus:px-4 focus:py-2"
+        >
+          Kick the ball
+        </button>
+      )}
     </>
   );
 }
