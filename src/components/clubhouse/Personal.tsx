@@ -99,7 +99,8 @@ function TV() {
     <Hotspot
       href="/projects/tabet"
       label="TaBet forecasts"
-      position={[CABINET_X, 2.78, ROOM.BACK + 0.06]}
+      // High enough that the PROJECTS sign in front of it no longer covers its bottom line.
+      position={[CABINET_X, 2.88, ROOM.BACK + 0.06]}
       labelPosition={[0, TV_H / 2 + 0.2, 0.2]}
     >
       {/* the TV itself is modelled in Blender; the forecast is painted on its screen */}

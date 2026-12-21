@@ -119,9 +119,10 @@ export function Clipboard() {
             onClick={toggle}
             aria-expanded={!tucked}
             aria-label={tucked ? "Show the team sheet" : "Hide the team sheet"}
-            // Focus: a gold ring with a dark inner edge, so it stands out against the
-            // light metal, the wooden board and the dark room alike.
-            className="absolute -top-3 left-1/2 h-9 w-28 -translate-x-1/2 rounded-lg bg-[linear-gradient(180deg,#eef1f5,#a9b0ba)] shadow-[0_3px_6px_rgba(0,0,0,0.35)] outline-none transition hover:-translate-y-0.5 focus-visible:shadow-[0_0_0_2px_#0c1636,0_0_0_5px_#c9a55a]"
+            // Focus: a thick gold ring with a dark inner edge and a soft gold glow,
+            // so it stands out against the light metal, the wooden board and the
+            // dark room alike, even on a big screen.
+            className="absolute -top-3 left-1/2 h-9 w-28 -translate-x-1/2 rounded-lg bg-[linear-gradient(180deg,#eef1f5,#a9b0ba)] shadow-[0_3px_6px_rgba(0,0,0,0.35)] outline-none transition hover:-translate-y-0.5 focus-visible:-translate-y-0.5 focus-visible:shadow-[0_0_0_3px_#0c1636,0_0_0_7px_#c9a55a,0_0_24px_8px_rgba(201,165,90,0.55)]"
           >
             <span className="absolute inset-x-4 top-2 h-2 rounded-full bg-[#7d8590]/60" />
             <span className="absolute bottom-1.5 left-3 h-2.5 w-2.5 rounded-full bg-[#8d949e]" />
