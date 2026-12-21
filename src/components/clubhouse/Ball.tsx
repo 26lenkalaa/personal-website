@@ -2,7 +2,7 @@
 
 import { Html, useCursor } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CanvasTexture,
   Quaternion,
@@ -12,6 +12,7 @@ import {
   type MeshBasicMaterial,
 } from "three";
 import { MiniBall } from "./Props";
+import { KICK_BALL } from "@/lib/events";
 
 const R = 0.17;
 // The front edge stops well short of the camera: past z≈2.3 the floor drops
@@ -53,18 +54,27 @@ export function Ball() {
   const [kicked, setKicked] = useState(false);
   useCursor(hovered);
 
-  const kick = (e: ThreeEvent<MouseEvent>) => {
-    e.stopPropagation();
-    if (!ref.current) return;
-    // Push away from where you clicked, plus a bit of lift.
-    const dir = ref.current.position.clone().sub(e.point).setY(0);
+  // Push the ball along `dir` (on the floor), plus a bit of lift.
+  const launch = (dir: Vector3) => {
     if (dir.lengthSq() < 1e-6) dir.set(Math.random() - 0.5, 0, -1);
-    dir.normalize();
+    dir.setY(0).normalize();
     vel.current
       .addScaledVector(dir, 5 + Math.random() * 2)
       .setY(2.5 + Math.random() * 1.5);
     setKicked(true);
   };
+  const kick = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation();
+    if (!ref.current) return;
+    // away from where you clicked
+    launch(ref.current.position.clone().sub(e.point));
+  };
+  // From the keyboard ("Kick the ball"): away from you, into the room, a little to one side.
+  useEffect(() => {
+    const onKick = () => launch(new Vector3(Math.random() - 0.5, 0, -1));
+    window.addEventListener(KICK_BALL, onKick);
+    return () => window.removeEventListener(KICK_BALL, onKick);
+  }, []);
 
   useFrame(({ camera }, delta) => {
     const g = ref.current;

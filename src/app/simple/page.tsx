@@ -91,10 +91,11 @@ export default function Simple() {
           </div>
         </header>
 
-        {/* Jump links: the page is long, so let people skip to what they came for. */}
+        {/* Jump links: the page is long, so let people skip to what they came for.
+            Opaque, so the text scrolling under it doesn't show through. */}
         <nav
           aria-label="Sections"
-          className="sticky top-0 z-10 -mx-5 mt-10 flex gap-5 overflow-x-auto border-b border-navy/10 bg-lily/95 px-5 py-3 text-sm font-semibold backdrop-blur md:-mx-8 md:px-8"
+          className="sticky top-0 z-10 -mx-5 mt-10 flex gap-5 overflow-x-auto border-b border-navy/10 bg-lily px-5 py-3 text-sm font-semibold shadow-[0_6px_12px_-10px_rgba(19,34,87,0.35)] md:-mx-8 md:px-8"
         >
           {["Projects", ...(posts.length ? ["Writing"] : []), "Experience", "Education", "Skills", "Contact"].map((s) => (
             <a key={s} href={`#${slugify(s)}`} className="whitespace-nowrap text-navy/65 transition hover:text-navy">

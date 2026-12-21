@@ -39,6 +39,21 @@ test.describe("the 3D room", () => {
     });
   }
 
+  test("the ball can be kicked from the keyboard", async ({ page, isMobile }) => {
+    test.skip(isMobile, "phones have no keyboard");
+    await page.goto("");
+    await waitForRoom(page);
+    // The button is last in the room's tab order and hidden until it has
+    // focus. (Tabbing all the way to it is slow on GPU-less test machines.)
+    const kick = page.getByRole("button", { name: "Kick the ball" });
+    const width = async () => (await kick.boundingBox())?.width ?? 0;
+    expect(await width()).toBeLessThan(2); // visually hidden
+    await kick.focus();
+    await expect.poll(width).toBeGreaterThan(60); // a real button now
+    await expect(kick).toBeInViewport();
+    await page.keyboard.press("Enter");
+  });
+
   const objects = [
     { label: "my locker", path: "about", heading: /about/i },
     { label: "tactics board", path: "resume", heading: /resume/i },

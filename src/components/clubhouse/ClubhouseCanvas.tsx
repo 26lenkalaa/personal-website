@@ -109,9 +109,13 @@ class RoomErrorBoundary extends Component<{ children: ReactNode }, { failed: boo
   }
 }
 
+// Every section, so nothing waits on the room.
 const quickLinks = [
+  { href: "/about", label: "About" },
   { href: "/projects", label: "Projects" },
   { href: "/resume", label: "Resume" },
+  { href: "/blog", label: "Blog" },
+  { href: "/contact", label: "Contact" },
   { href: "/simple", label: "Simple view" },
 ];
 
@@ -169,7 +173,7 @@ export function ClubhouseCanvas() {
         >
           <BallLoader label={slow ? "This is taking longer than usual…" : "Loading the room…"}>
             {/* navigation never waits on the 3D room */}
-            <nav className="mt-4 flex gap-4 text-sm">
+            <nav className="mt-4 flex max-w-xs flex-wrap justify-center gap-x-4 gap-y-2 px-4 text-sm">
               {quickLinks.map((l) => (
                 <Link key={l.href} href={l.href} className="text-lily/70 underline decoration-lily/25 underline-offset-4 transition hover:text-lily">
                   {l.label}
