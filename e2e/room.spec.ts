@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { posts } from "../src/content/posts";
 import { projects } from "../src/content/projects";
 import { clickObject, trackErrors, waitForRoom } from "./helpers";
 
@@ -23,6 +24,18 @@ test.describe("the 3D room", () => {
       await clickObject(page, p.title);
       await expect(page).toHaveURL(new RegExp(`/projects/${p.slug}/?$`));
       await expect(page.getByRole("heading", { level: 1, name: p.title })).toBeVisible();
+    });
+  }
+
+  // Each post is a book on the shelf; its label is the post's title.
+  for (const post of posts) {
+    test(`clicking the ${post.title} book opens the post`, async ({ page, isMobile }) => {
+      test.skip(isMobile, "desktop only");
+      await page.goto("");
+      await waitForRoom(page);
+      await clickObject(page, post.title);
+      await expect(page).toHaveURL(new RegExp(`/blog/${post.slug}/?$`));
+      await expect(page.getByRole("heading", { level: 1, name: post.title })).toBeVisible();
     });
   }
 
@@ -92,6 +105,8 @@ test.describe("the team sheet", () => {
 
   test("remembers whether it was tucked away, across reloads", async ({ page, isMobile }) => {
     test.skip(isMobile, "the team sheet is desktop only");
+    // Loads the room three times; give it the long timeout.
+    test.slow();
     await page.goto("");
     await waitForRoom(page);
     // a first visit starts with it out

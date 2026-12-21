@@ -44,7 +44,8 @@ export function HUD() {
     return () => window.removeEventListener("keydown", onKey);
   }, [router, focused, prev, next, pathname]);
 
-  if (pathname.startsWith("/simple")) return null;
+  // The simple view and a blog post are pages of their own, with their own way back.
+  if (pathname.startsWith("/simple") || /^\/blog\/[^/]+$/.test(pathname)) return null;
 
   return (
     <>

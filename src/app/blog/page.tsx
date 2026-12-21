@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/pageMetadata";
 import { FocusCard } from "@/components/FocusCard";
+import Link from "next/link";
 import { posts } from "@/content/posts";
+import { postDate } from "@/lib/postFormat";
 
 export const metadata: Metadata = pageMetadata("Blog", "/blog/");
 
@@ -18,11 +20,17 @@ export default function Blog() {
   }
   return (
     <FocusCard eyebrow="Blog" title="Writing">
-      <ul className="divide-y divide-navy/10 border-y border-navy/10">
+      <p>Each post is a book on the shelf. Pick one to read it.</p>
+      <ul className="mt-4 divide-y divide-navy/10 border-y border-navy/10">
         {posts.map((post) => (
-          <li key={post.slug} className="py-3">
-            <p className="font-semibold text-navy">{post.title}</p>
-            <p className="text-sm text-navy/50">{post.date}</p>
+          <li key={post.slug}>
+            <Link href={`/blog/${post.slug}`} className="group block py-3">
+              <span className="flex items-baseline justify-between gap-4">
+                <span className="font-semibold text-navy transition group-hover:translate-x-0.5">{post.title}</span>
+                <span className="shrink-0 text-sm text-navy/50">{postDate(post.date)}</span>
+              </span>
+              <span className="mt-1 block text-sm text-navy/65">{post.summary}</span>
+            </Link>
           </li>
         ))}
       </ul>
