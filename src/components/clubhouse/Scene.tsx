@@ -4,7 +4,7 @@ import { markRoomReady, resetRoomReady } from "@/lib/roomReady";
 import { usePath } from "@/lib/usePath";
 import { Environment, Lightformer } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { EffectComposer, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { BrightnessContrast, EffectComposer, HueSaturation, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
 import { useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
@@ -243,6 +243,12 @@ export default function Scene({ software = false }: { software?: boolean }) {
             pale walls washed out. Neutral rolls highlights off gently while keeping
             the club navy, white and gold true to colour. */}
         <ToneMapping mode={ToneMappingMode.NEUTRAL} />
+        {/* A gentle film-style grade: pure, saturated navy and blue read as
+            animation, so colour is eased back a little and contrast nudged up.
+            Club colours and lettering stay true (filmic AgX was tried and
+            turned the navy grey). */}
+        <HueSaturation saturation={-0.18} />
+        <BrightnessContrast contrast={0.05} />
         <Vignette offset={0.32} darkness={0.6} />
         {/* SMAA softens small lettering, so only phones (no MSAA) use it */}
         {lite && !software ? <SMAA /> : null}
