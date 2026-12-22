@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { posts } from "../src/content/posts";
 import { projects } from "../src/content/projects";
-import { waitForRoom } from "./helpers";
+import { setPost } from "../src/app/blog/smartQuotes";
+import { trackErrors, waitForRoom } from "./helpers";
 
 test.describe("project pages", () => {
   for (const project of projects.filter((p) => p.images?.length)) {
@@ -71,6 +72,16 @@ test.describe("project pages", () => {
     );
   });
 
+  // The hint says what Read more opens; once it's open, the hint is stale.
+  test("the Read more hint goes once Read more is open", async ({ page }) => {
+    await page.goto(`projects/${projects[0].slug}/`);
+    const hint = page.getByText(/under Read more\.$/);
+    await expect(hint).toBeVisible();
+    await page.getByRole("button", { name: /read more/i }).click();
+    await expect(page.getByRole("button", { name: "Show less" })).toBeVisible();
+    await expect(hint).toBeHidden();
+  });
+
   test("the site's own project page has a single brand in its title", async ({
     page,
   }) => {
@@ -112,6 +123,30 @@ test.describe("simple view", () => {
   });
 });
 
+// GitHub Pages answers every unknown address with the same 404.html, built
+// for a made-up path. Under a section (an old project link, say) the page used
+// to throw React's hydration error #418, and under /blog/ the HUD took the
+// address for a post and hid its Back button and bottom bar.
+test.describe("an unknown address under a section", () => {
+  for (const path of ["projects/no-such-project/", "about/nope/", "blog/no-such-post/", "about/index.html"]) {
+    test(`${path} loads without errors`, async ({ page }) => {
+      const errors = trackErrors(page);
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await page.waitForTimeout(1500); // hydration, and React's recovery if it had failed
+      expect(errors.filter((e) => /#418|#423|#425|hydrat/i.test(e))).toEqual([]);
+    });
+  }
+
+  test("under the blog it's a 404, with the way back and the bottom bar", async ({ page }) => {
+    await page.goto("blog/no-such-post/");
+    await expect(page.getByRole("heading", { level: 1, name: "This page isn't here" })).toBeVisible();
+    // the corner's way back, and the bar's link to the section's main view
+    await expect(page.locator('a[aria-label="Back to the room"]').first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "All blog" })).toBeVisible();
+  });
+});
+
 test("an unknown address says so, with ways back", async ({ page }) => {
   const res = await page.goto("no-such-page/");
   expect(res?.status()).toBe(404);
@@ -128,13 +163,46 @@ test.describe("the blog", () => {
       await page.getByRole("link", { name: new RegExp(post.title) }).first().click();
       await expect(page).toHaveURL(new RegExp(`/blog/${post.slug}/?$`));
       await expect(page.getByRole("heading", { level: 1, name: post.title })).toBeVisible();
-      // every paragraph, word for word, and the sign-off
-      for (const paragraph of post.body) await expect(page.getByText(paragraph, { exact: true })).toBeVisible();
-      for (const line of post.signoff ?? []) await expect(page.getByText(line, { exact: true }).last()).toBeVisible();
+      // every paragraph, word for word (with typographic apostrophes), and the sign-off
+      const set = setPost(post);
+      for (const paragraph of set.body) await expect(page.getByText(paragraph, { exact: true })).toBeVisible();
+      for (const line of set.signoff ?? []) await expect(page.getByText(line, { exact: true }).last()).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(page).toHaveURL(/\/blog\/?$/);
     });
   }
+
+  // The post mixed curly apostrophes with the odd straight one in one paragraph.
+  test("the post's apostrophes all match", async ({ page }) => {
+    await page.goto(`blog/${posts[0].slug}/`);
+    const text = (await page.locator("article").innerText()).replace(/“[^”]*”/g, "");
+    expect(text).not.toMatch(/\w'\w/);
+  });
+
+  // A click on the dimmed room around the page closes it, like Escape (and like
+  // the enlarged pictures, which close on a click beside them).
+  test("a click beside the post goes back to the board", async ({ page, isMobile }) => {
+    test.skip(isMobile, "on a phone the page fills the screen");
+    await page.goto(`blog/${posts[0].slug}/`);
+    await expect(page.getByRole("heading", { level: 1, name: posts[0].title })).toBeVisible();
+    await page.mouse.click(40, 400);
+    await expect(page).toHaveURL(/\/blog\/?$/);
+  });
+
+  // The simple view is the quick way through (and the only practical one
+  // without a GPU): a post opened from it leads back to it, not into the room.
+  test("a post opened from the simple view leads back to it", async ({ page }) => {
+    const post = posts[0];
+    await page.goto("simple/");
+    const box = page.locator("#writing details").first();
+    await box.locator("summary").click();
+    await box.getByRole("link", { name: /Read it on its own page/ }).click();
+    await expect(page.getByRole("heading", { level: 1, name: post.title })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Back to the simple view" }).first()).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/\/simple\/(#writing)?$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Abhinav Lenkala" })).toBeVisible();
+  });
 
   test("the simple view has each post in a box under Writing that opens to the full text", async ({ page }) => {
     await page.goto("simple/");
@@ -144,14 +212,15 @@ test.describe("the blog", () => {
       const box = page.locator("#writing details").filter({ has: page.getByRole("heading", { name: post.title }) });
       await expect(box.getByRole("heading", { name: post.title })).toBeVisible();
       // closed: the opening line shows as a preview, and the full text is folded away
-      await expect(box.locator("summary").getByText(post.body[0], { exact: true })).toBeVisible();
+      const opening = setPost(post).body[0];
+      await expect(box.locator("summary").getByText(opening, { exact: true })).toBeVisible();
       const own = box.getByRole("link", { name: /Read it on its own page/ });
       await expect(own).toBeHidden();
       // open: the full text, and a link to the post's own page
       await box.locator("summary").click();
-      await expect(box.locator("summary").getByText(post.body[0], { exact: true })).toBeHidden();
-      await expect(box.locator("summary ~ div").getByText(post.body[0], { exact: true })).toBeVisible();
-      await expect(own).toHaveAttribute("href", new RegExp(`/blog/${post.slug}/?$`));
+      await expect(box.locator("summary").getByText(opening, { exact: true })).toBeHidden();
+      await expect(box.locator("summary ~ div").getByText(opening, { exact: true })).toBeVisible();
+      await expect(own).toHaveAttribute("href", new RegExp(`/blog/${post.slug}/?(\\?from=simple)?$`));
     }
     // and the section links to the blog
     await page.locator("#writing").getByRole("link", { name: /All posts on the blog/ }).click();
@@ -159,3 +228,27 @@ test.describe("the blog", () => {
   });
 });
 
+// Search engines: a sitemap with every page at its full address, a pointer to
+// it, and one canonical address per page (the same page answers at /about/,
+// /about/index.html, /about/?utm_source=…). Phones paint their toolbar navy.
+test.describe("site plumbing", () => {
+  test("robots.txt points at a sitemap listing every page", async ({ request }) => {
+    const robots = await request.get("robots.txt");
+    expect(robots.status()).toBe(200);
+    expect(await robots.text()).toMatch(/Sitemap: https:\/\/\S+\/personal-website\/sitemap\.xml/);
+    const sitemap = await request.get("sitemap.xml");
+    expect(sitemap.status()).toBe(200);
+    const xml = await sitemap.text();
+    const paths = ["", "about/", "projects/", "resume/", "blog/", "contact/", "simple/", ...projects.map((p) => `projects/${p.slug}/`), ...posts.map((p) => `blog/${p.slug}/`)];
+    for (const path of paths) expect(xml).toContain(`/personal-website/${path}</loc>`);
+    expect(xml.match(/<loc>/g)?.length).toBe(paths.length);
+  });
+
+  for (const path of ["", "about/", `projects/${projects[0].slug}/`, `blog/${posts[0].slug}/`, "simple/"]) {
+    test(`/${path} names its canonical address and a navy theme colour`, async ({ page }) => {
+      await page.goto(`${path}?utm_source=test`);
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", new RegExp(`/personal-website/${path}$`));
+      await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#0c1636");
+    });
+  }
+});

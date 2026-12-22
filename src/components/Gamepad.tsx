@@ -146,7 +146,12 @@ export function Gamepad() {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed bottom-24 right-4 z-30 hidden rounded-[3px] border border-lily/15 bg-navy-deep/95 px-3 py-2 font-label text-[15px] tracking-[0.04em] text-lily md:block"
+      // In the room, low on the right, where nothing else is. Zoomed in, the
+      // card stands on the right with its footer (the previous/next arrows)
+      // low down, so the hints go to the top corner, clear of it.
+      className={`pointer-events-none fixed z-30 hidden rounded-[3px] border border-lily/15 bg-navy-deep/95 px-3 py-2 font-label text-[15px] tracking-[0.04em] text-lily md:block ${
+        inRoom ? "bottom-24 right-4" : "right-4 top-4 md:right-6 md:top-6"
+      }`}
     >
       {inRoom ? (
         <span>

@@ -13,7 +13,12 @@ const STORE_KEY = "clipboard-tucked";
 
 // Tucked away or pulled out is remembered between visits, in localStorage; a
 // first-time visitor gets it pulled out. These let React read the choice.
+// Where storage is blocked (Safari's "Block all cookies", some in-app
+// browsers) the choice is kept here instead, for the rest of the visit: read
+// back from storage alone, a failed write left the sheet stuck where it was.
+let unsaved: boolean | null = null;
 function readTucked() {
+  if (unsaved !== null) return unsaved;
   try {
     return localStorage.getItem(STORE_KEY) === "1";
   } catch {
@@ -23,8 +28,9 @@ function readTucked() {
 function writeTucked(value: boolean) {
   try {
     localStorage.setItem(STORE_KEY, value ? "1" : "0");
+    unsaved = null;
   } catch {
-    /* storage unavailable: the change still applies until reload */
+    unsaved = value;
   }
   window.dispatchEvent(new Event(STORE_KEY));
 }
@@ -78,21 +84,25 @@ function Row({ num, children, href }: { num: string; children: React.ReactNode; 
 
 /**
  * A coach's clipboard leaning in the corner: the team sheet doubles as the
- * site's menu, the way a café menu would.
+ * site's menu, the way a café menu would. Laid out like a matchday sheet, the
+ * starting XI and the club side by side: wide and low, it stays on the floor
+ * in front of the boot room instead of standing over it (as a tall sheet it
+ * covered the cubbies and half the cork board on a laptop screen).
  */
 export function Clipboard() {
   // Tucked away: the clip and the sheet's "TEAM SHEET" heading peek out of the corner.
   // Remembered between visits.
   const tucked = useSyncExternalStore(subscribeTucked, readTucked, () => false);
   const toggle = () => writeTucked(!tucked);
+  const heading = "flex min-h-6 items-center font-marker text-[12px] tracking-wider text-navy";
 
   return (
     <m.div
-      initial={{ opacity: 0, y: 60, rotate: -9 }}
-      animate={{ opacity: 1, y: tucked ? "calc(100% - 104px)" : 0, rotate: tucked ? -2 : -4 }}
-      exit={{ opacity: 0, y: 60, rotate: -9 }}
+      initial={{ opacity: 0, y: 60, rotate: -7 }}
+      animate={{ opacity: 1, y: tucked ? "calc(100% - 88px)" : 0, rotate: tucked ? -1.5 : -3 }}
+      exit={{ opacity: 0, y: 60, rotate: -7 }}
       transition={{ type: "spring", stiffness: 140, damping: 16, delay: tucked ? 0 : 0.3 }}
-      className="pointer-events-auto fixed bottom-[-12px] left-[2vw] z-10 hidden w-[250px] md:block"
+      className="pointer-events-auto fixed bottom-[-12px] left-[2vw] z-10 hidden w-[352px] md:block"
     >
       {/* Click the board (anywhere but a link) to tuck it away or pull it back
           out; the metal clip is the keyboard and screen-reader control. */}
@@ -102,12 +112,12 @@ export function Clipboard() {
           toggle();
         }}
         className={`cursor-pointer origin-bottom transition-transform duration-500 [transition-timing-function:cubic-bezier(.34,1.56,.64,1)] ${
-          tucked ? "hover:-translate-y-4" : "hover:-translate-y-2 hover:rotate-2"
+          tucked ? "hover:-translate-y-4" : "hover:-translate-y-2 hover:rotate-1"
         }`}
       >
         {/* hardboard */}
         <div
-          className="relative rounded-[18px] px-3 pb-9 pt-8 shadow-[0_30px_50px_-20px_rgba(0,0,0,0.75),0_4px_10px_rgba(0,0,0,0.35)]"
+          className="relative rounded-[18px] px-3 pb-5 pt-7 shadow-[0_30px_50px_-20px_rgba(0,0,0,0.75),0_4px_10px_rgba(0,0,0,0.35)]"
           style={{
             background:
               "repeating-linear-gradient(100deg, rgba(255,255,255,0.03) 0 3px, rgba(0,0,0,0.04) 3px 7px), linear-gradient(140deg, #9a6a43, #6f4628)",
@@ -132,52 +142,55 @@ export function Clipboard() {
           {/* the sheet (out of the tab order while tucked away) */}
           <div
             inert={tucked}
-            className="relative rounded-[3px] px-3.5 pb-4 pt-3 text-navy shadow-[0_1px_3px_rgba(0,0,0,0.25)] [--focus-ring:var(--navy)]"
+            className="relative rounded-[3px] px-3.5 pb-3 pt-2.5 text-navy shadow-[0_1px_3px_rgba(0,0,0,0.25)] [--focus-ring:var(--navy)]"
             style={{
               background:
                 "repeating-linear-gradient(180deg, transparent 0 24px, rgba(19,34,87,0.09) 24px 25px), #f7f3ea",
             }}
           >
-            <div className="flex items-start justify-between">
+            <div className="flex items-baseline gap-2.5 pr-12">
+              <p className="font-marker text-[22px] leading-none tracking-wide text-navy">TEAM SHEET</p>
+              <p className="font-marker text-[11px] uppercase leading-none tracking-wider" style={{ color: INK }}>
+                Season 2026
+              </p>
+            </div>
+            <div className="absolute -top-2 right-0 rotate-6 scale-[0.6]">
+              <ShirtDoodle />
+            </div>
+
+            <div className="mt-1.5 grid grid-cols-[1fr_auto] gap-x-4">
               <div>
-                <p className="font-marker text-[22px] leading-none tracking-wide text-navy">TEAM SHEET</p>
-                <p className="mt-1.5 font-marker text-[11px] uppercase leading-none tracking-wider" style={{ color: INK }}>
-                  Season 2026
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className={heading}>STARTING XI</p>
+                  {/* the cabinet's overview of every project */}
+                  {/* At least 24px tall, the minimum size for something to click or tap. */}
+                  <Link href="/projects" className="group inline-flex min-h-6 items-center gap-1 font-marker text-[11px] uppercase tracking-wider" style={{ color: INK }}>
+                    <span className="bg-[linear-gradient(transparent_60%,rgba(201,165,90,0.45)_60%)] bg-[length:0%_100%] bg-no-repeat transition-[background-size] duration-300 group-hover:bg-[length:100%_100%]">
+                      all projects
+                    </span>
+                    <Arrow className="h-3 w-3" />
+                  </Link>
+                </div>
+                <ul>
+                  {projects.map((p, i) => (
+                    <Row key={p.slug} num={String(9 + i)} href={`/projects/${p.slug}`}>
+                      {p.short ?? p.title}
+                    </Row>
+                  ))}
+                </ul>
               </div>
-              <div className="-mr-2 -mt-2 rotate-6 scale-75">
-                <ShirtDoodle />
+              {/* a pencil rule between the two lists, as on a printed team sheet */}
+              <div className="border-l border-navy/20 pl-4">
+                <p className={heading}>THE CLUB</p>
+                <ul>
+                  {club.map((c) => (
+                    <Row key={c.href} num={c.pos} href={c.href}>
+                      {c.label}
+                    </Row>
+                  ))}
+                </ul>
               </div>
             </div>
-
-            <div className="mt-1 flex items-baseline justify-between gap-2">
-              <p className="font-marker text-[12px] tracking-wider text-navy">STARTING XI</p>
-              {/* the cabinet's overview of every project */}
-              {/* At least 24px tall, the minimum size for something to click or tap. */}
-              <Link href="/projects" className="group inline-flex min-h-6 items-center gap-1 font-marker text-[11px] uppercase tracking-wider" style={{ color: INK }}>
-                <span className="bg-[linear-gradient(transparent_60%,rgba(201,165,90,0.45)_60%)] bg-[length:0%_100%] bg-no-repeat transition-[background-size] duration-300 group-hover:bg-[length:100%_100%]">
-                  all projects
-                </span>
-                <Arrow className="h-3 w-3" />
-              </Link>
-            </div>
-            <ul>
-              {projects.map((p, i) => (
-                <Row key={p.slug} num={String(9 + i)} href={`/projects/${p.slug}`}>
-                  {p.short ?? p.title}
-                </Row>
-              ))}
-            </ul>
-
-            <p className="mt-1.5 font-marker text-[12px] tracking-wider text-navy">THE CLUB</p>
-            <ul className="grid grid-cols-2">
-              {club.map((c) => (
-                <Row key={c.href} num={c.pos} href={c.href}>
-                  {c.label}
-                </Row>
-              ))}
-            </ul>
-
           </div>
         </div>
       </div>

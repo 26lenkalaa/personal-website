@@ -5,7 +5,7 @@ import { usePath } from "@/lib/usePath";
 import { AnimatePresence, m } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Clipboard } from "@/components/Clipboard";
 import { site } from "@/content/site";
 import { stationIndex, stations } from "@/content/stations";
@@ -13,21 +13,86 @@ import { Arrow } from "@/components/Arrow";
 import { Gamepad } from "@/components/Gamepad";
 import { KICK_BALL } from "@/lib/events";
 
+const never = () => () => {};
+
+/** False while the page hydrates (and on the server), true from then on. */
+function useHydrated() {
+  return useSyncExternalStore(never, () => true, () => false);
+}
+
+let webglMissing: boolean | null = null;
 /**
- * Name in the corner, and a bar at the bottom for moving around the room.
- * In the overview it lists every spot; zoomed in, it flips to the previous
- * or next spot, like moving between presents in a game lobby.
+ * True if this browser can't draw WebGL at all, so the room never comes. The
+ * site then still has to work as plain pages: the cards stand on their own and
+ * the overview lists every section. Checked once, after hydration.
  */
-export function HUD() {
-  const pathname = usePath();
+export function useNoWebGL() {
+  return useSyncExternalStore(
+    never,
+    () => {
+      if (webglMissing === null) {
+        try {
+          const canvas = document.createElement("canvas");
+          const gl = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
+          webglMissing = !gl;
+          gl?.getExtension("WEBGL_lose_context")?.loseContext(); // free the probe's context
+        } catch {
+          webglMissing = true;
+        }
+      }
+      return webglMissing;
+    },
+    () => false,
+  );
+}
+
+/**
+ * Where the visitor is, as the HUD sees it. `paths` lists every real page
+ * (from the layout), so an address that isn't one is a "not found" page.
+ *
+ * GitHub Pages answers every unknown address with the one 404.html, rendered
+ * at build time for a made-up path. So on a not-found page the HUD draws
+ * nothing that depends on the address until the page has hydrated (the
+ * server's version and the browser's first one then agree), and only then
+ * the HUD for the section the address is under. Drawn straight away, it
+ * differed from the server's HTML (React error #418).
+ */
+function useRoute(paths: string[]) {
+  // "/about/index.html" is /about/ too: the HUD looks the same at either
+  const path = usePath().replace(/\/index\.html$/, "") || "/";
+  const hydrated = useHydrated();
+  const known = paths.includes(path);
+  const index = stationIndex(path);
+  return {
+    path,
+    /** false only while a not-found page hydrates: draw nothing address-specific yet */
+    settled: known || hydrated,
+    index,
+    focused: index >= 0,
+    /** the simple view and a blog post are pages of their own, with their own way back */
+    ownPage: known && (path === "/simple" || /^\/blog\/[^/]+$/.test(path)),
+  };
+}
+
+type Props = {
+  /** Every real page's path, without the trailing slash ("/", "/about", "/blog/thinking-reed"). */
+  paths: string[];
+};
+
+/**
+ * The corner of the screen: my name and the shortcuts in the overview; zoomed
+ * in, the way back out. The keys and the controller are handled here too.
+ * The bottom bar and the team sheet are HUDDock, drawn after the page so the
+ * keyboard reaches a card before the bar under it.
+ */
+export function HUD({ paths }: Props) {
+  const { path: pathname, settled, index, focused, ownPage } = useRoute(paths);
   const router = useRouter();
-  const roomReady = useRoomReady();
+  const noWebGL = useNoWebGL();
   // "Abhi's Clubhouse" -> ABHI'S large and CLUBHOUSE small, in the league face
   const words = site.brand.split(" ");
   const brandLead = words.slice(0, -1).join(" ");
   const brandTail = words[words.length - 1].toLowerCase();
-  const index = stationIndex(pathname);
-  const focused = index >= 0;
   // One cycle through every spot, in the order stations.ts lists them.
   const n = stations.length;
   const prev = stations[(index - 1 + n) % n];
@@ -47,7 +112,7 @@ export function HUD() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && e.target.closest("input, textarea")) return;
-      if (pathname.startsWith("/simple")) return;
+      if (pathname === "/simple") return;
       if (document.querySelector("dialog[open]")) return; // an enlarged view is open
       // From the room, right goes to the first spot and left to the last, as
       // a controller's bumpers do.
@@ -68,9 +133,9 @@ export function HUD() {
     return () => window.removeEventListener("keydown", onKey);
   }, [router, focused, prev, next, pathname, n]);
 
-  // The simple view and a blog post are pages of their own, with their own way
-  // back. A controller still works there (its back button is their way back).
-  if (pathname.startsWith("/simple") || /^\/blog\/[^/]+$/.test(pathname)) return <Gamepad />;
+  // The simple view and a blog post have their own way back. A controller
+  // still works there (its back button is their way back).
+  if (ownPage || !settled) return <Gamepad />;
 
   return (
     <>
@@ -87,7 +152,7 @@ export function HUD() {
           >
             <Link
               href="/"
-              aria-label="Back to the room"
+              aria-label={noWebGL ? "Back to the start" : "Back to the room"}
               className="group flex items-center gap-2 rounded-[3px] bg-lily py-2 pl-2 pr-3.5 font-label text-[16px] font-semibold tracking-[0.03em] text-navy transition hover:bg-white md:py-2.5 md:pl-3 md:pr-5"
             >
               <span className="grid h-6 w-6 place-items-center rounded-[3px] bg-navy text-lily transition group-hover:-translate-x-0.5">
@@ -95,12 +160,13 @@ export function HUD() {
               </span>
               {/* short on phones, where the full label covered the station signs */}
               <span className="md:hidden">Back</span>
-              <span className="hidden md:inline">Back to the room</span>
+              {/* without WebGL there's no room to go back to, only the list of sections */}
+              <span className="hidden md:inline">{noWebGL ? "Back to the start" : "Back to the room"}</span>
               {/* Esc goes straight to the room only from a spot's own page; from
                   a sub-page (one project) it goes back to the spot first, and
                   that card's close button carries the hint instead. */}
               {pathname === stations[index].href && (
-                <kbd className="ml-1 hidden rounded border border-navy/15 px-1.5 text-[10px] font-medium text-navy/50 md:inline">
+                <kbd className="ml-1 hidden rounded border border-navy/25 px-1.5 text-[11px] font-semibold text-navy/75 md:inline">
                   Esc
                 </kbd>
               )}
@@ -177,12 +243,35 @@ export function HUD() {
           </m.div>
         )}
       </AnimatePresence>
+    </>
+  );
+}
 
+/**
+ * The bottom of the screen: a bar for moving around the room and, in the
+ * overview, the team sheet. In the overview it lists every spot; zoomed in, it
+ * flips to the previous or next spot, like moving between presents in a game
+ * lobby. Drawn after the page, so Tab goes corner, card, then this bar.
+ */
+export function HUDDock({ paths }: Props) {
+  const { path: pathname, settled, index, focused, ownPage } = useRoute(paths);
+  const roomReady = useRoomReady();
+  const noWebGL = useNoWebGL();
+  const n = stations.length;
+  const prev = stations[(index - 1 + n) % n];
+  const next = stations[(index + 1) % n];
+  if (ownPage || !settled) return null;
+
+  return (
+    <>
       <div className="pointer-events-none fixed inset-x-0 bottom-6 z-10 flex justify-center px-4">
-        <AnimatePresence mode="wait">
+        {/* initial={false}: drawn at once on the first page, so it's there
+            without JavaScript too (it used to wait at opacity 0 for a slide-in) */}
+        <AnimatePresence mode="wait" initial={false}>
           {focused ? (
             <m.nav
               key="flip"
+              aria-label="Sections"
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 12 }}
@@ -216,8 +305,9 @@ export function HUD() {
               animate={{ opacity: 1, y: 0, transition: { delay: 0.4 } }}
               exit={{ opacity: 0, y: 12 }}
               // Phones, and windows too short for the team sheet (a phone on
-              // its side), get the link bar instead.
-              className="hidden flex-col items-center gap-3 max-md:flex [@media(max-height:639px)]:flex"
+              // its side), get the link bar instead. So does a browser without
+              // WebGL, where the team sheet (which waits for the room) never comes.
+              className={`flex-col items-center gap-3 ${noWebGL ? "flex" : "hidden max-md:flex [@media(max-height:639px)]:flex"}`}
             >
               {/* Only over the room itself, once it's on screen: not on a "not found"
                   page (its card sits here) or where the room couldn't load. */}
@@ -225,7 +315,7 @@ export function HUD() {
                   <span className="pointer-coarse:hidden">Click</span>
                   <span className="hidden pointer-coarse:inline">Tap</span> anything in the room
                 </p>}
-              <nav className="pointer-events-auto flex flex-wrap justify-center rounded-[3px] border border-lily/10 bg-navy-deep font-label text-[15px] tracking-[0.03em]">
+              <nav aria-label="Sections" className="pointer-events-auto flex flex-wrap justify-center rounded-[3px] border border-lily/10 bg-navy-deep font-label text-[15px] tracking-[0.03em]">
                 {stations.map((s) => (
                   <Link
                     key={s.href}
@@ -245,14 +335,14 @@ export function HUD() {
           this anchor, a point at the bottom-left corner (a transformed box is
           what fixed elements inside it are placed against): lifted a little so
           the whole board, tilted corner included, sits in the frame instead of
-          running off the bottom edge, and drawn smaller on short windows so it
-          stays clear of the intro panel. Too short even for that (a phone on
-          its side), the link bar takes its place. */}
+          running off the bottom edge, and drawn a little smaller on short
+          windows, where the room's objects come further down the screen. Too
+          short even for that (a phone on its side), the link bar takes its place. */}
       <AnimatePresence>
         {!focused && roomReady && (
           <div
             key="clipboard"
-            className="fixed bottom-0 left-0 z-10 h-0 w-0 origin-bottom-left -translate-y-8 [@media(max-height:780px)]:scale-90 [@media(max-height:700px)]:scale-75 [@media(max-height:639px)]:hidden"
+            className="fixed bottom-0 left-0 z-10 h-0 w-0 origin-bottom-left -translate-y-6 [@media(max-height:780px)]:scale-90 [@media(max-height:639px)]:hidden"
           >
             <Clipboard />
           </div>

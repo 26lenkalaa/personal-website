@@ -27,7 +27,9 @@ async function hoverUntilLabelled(page: Page, name: string) {
         }
         return shownLabels(page).allTextContents();
       },
-      { timeout: 30_000 },
+      // generous: in a full parallel run on a busy machine the room draws
+      // slowly, and 30 s once ran out before the label showed
+      { timeout: 60_000 },
     )
     .toEqual([name]);
 }
@@ -210,6 +212,22 @@ test.describe("layout", () => {
     });
   }
 
+  // As a tall sheet it stood over the boot room (the Blog spot) on a laptop
+  // screen, hiding the cubbies and half the cork board. Wide and low, it stays
+  // on the floor in the bottom part of the frame, with every row still on it.
+  for (const [width, height] of [[1280, 800], [1366, 768], [1440, 900]]) {
+    test(`the team sheet stays low at ${width}x${height}, clear of the spots above it`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("");
+      await waitForRoom(page);
+      const board = page.getByRole("button", { name: "Hide the team sheet" }).locator("..");
+      await expect.poll(async () => (await board.boundingBox())?.y ?? 0).toBeGreaterThan(height * 0.62);
+      for (const name of [`9 ${projects[0].short ?? projects[0].title}`, "FWD contact", "all projects"]) {
+        await expect(page.getByRole("link", { name, exact: true })).toBeInViewport({ ratio: 1 });
+      }
+    });
+  }
+
   // A phone on its side, or a short desktop window: no room for the team sheet
   // beside the intro (it was drawn over the name and links), so the link bar
   // stands in for it.
@@ -256,6 +274,28 @@ test.describe("layout", () => {
       return 0;
     });
     expect(alpha).toBeGreaterThanOrEqual(0.85);
+  });
+
+  // With a controller connected, its hint strip sat over an opened card's
+  // footer, hiding the previous/next arrows.
+  test("a controller's hints stay clear of an opened card", async ({ page }) => {
+    await page.addInitScript(() => {
+      const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
+      const pad = { id: "Xbox Wireless Controller (STANDARD GAMEPAD)", index: 0, connected: true, mapping: "standard", axes: [0, 0, 0, 0], buttons, timestamp: 0 };
+      navigator.getGamepads = () => [pad as unknown as Gamepad];
+    });
+    for (const [width, height] of [[1440, 900], [1280, 800], [1366, 768]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(`projects/${projects[0].slug}/`);
+      await page.getByRole("button", { name: /read more/i }).click();
+      const hint = page.getByText(/sections · ◀ ▶ items/).locator("..");
+      await expect(hint).toBeVisible();
+      await page.waitForTimeout(900); // the card opening out
+      const h = (await hint.boundingBox())!;
+      const card = (await page.locator("[data-focus-card]").boundingBox())!;
+      const apart = h.x + h.width <= card.x || card.x + card.width <= h.x || h.y + h.height <= card.y || card.y + card.height <= h.y;
+      expect(apart, `hint and card overlap at ${width}x${height}`).toBe(true);
+    }
   });
 
   test("on a portrait tablet the card sits below the object; on a landscape screen, beside it", async ({ page }) => {

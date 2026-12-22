@@ -3,7 +3,7 @@
 import { m } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Arrow } from "@/components/Arrow";
 import type { Post } from "@/content/posts";
 import { postDate, readingMinutes } from "@/lib/postFormat";
@@ -22,14 +22,45 @@ function ReedRule() {
   );
 }
 
+const DROP_CAP = "font-display text-[66px] font-extrabold leading-[0.78] text-navy";
+
+/**
+ * The opening paragraph, with a drop cap. A first word of two letters is
+ * dropped whole: "Ao Ashi" with only its A dropped read as "A / o Ashi".
+ */
+function Opening({ text }: { text: string }) {
+  const word = text.split(" ", 1)[0];
+  if (word.length <= 2) {
+    return (
+      <p>
+        <span className={`float-left mr-3 mt-1.5 ${DROP_CAP}`}>{word}</span>
+        {text.slice(word.length)}
+      </p>
+    );
+  }
+  return (
+    <p className="first-letter:float-left first-letter:mr-3 first-letter:mt-1.5 first-letter:font-display first-letter:text-[66px] first-letter:font-extrabold first-letter:leading-[0.78] first-letter:text-navy">
+      {text}
+    </p>
+  );
+}
+
+const never = () => () => {};
+
 /**
  * A blog post, opened like a book: a page over the dimmed room, sized for
- * reading. Escape goes back to the board, and the arrow keys don't flip around
- * the room while you read.
+ * reading. Escape, or a click on the dimmed room beside the page, goes back
+ * to the board (or to the simple view, when the post was opened from there),
+ * and the arrow keys don't flip around the room while you read.
  */
 export function PostView({ post, number }: { post: Post; number: number }) {
   const router = useRouter();
   const scroller = useRef<HTMLDivElement>(null);
+  // Opened from the simple view (its link says so with ?from=simple): the way
+  // back is to the simple view, not into the 3D room, which the visitor chose
+  // to skip (and which takes a while to load without a GPU).
+  const fromSimple = useSyncExternalStore(never, () => new URLSearchParams(window.location.search).get("from") === "simple", () => false);
+  const back = fromSimple ? { href: "/simple#writing", label: "Back to the simple view" } : { href: "/blog", label: "Back to the board" };
   // Set once Escape has sent the post back to the board: pressed again before
   // the board has come up, Escape carries on to the room (as on the cards).
   const leaving = useRef(false);
@@ -41,7 +72,7 @@ export function PostView({ post, number }: { post: Post; number: number }) {
       if (document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
         e.stopImmediatePropagation();
-        router.push(leaving.current ? "/" : "/blog");
+        router.push(leaving.current && !fromSimple ? "/" : back.href);
         leaving.current = true;
       } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
         e.stopImmediatePropagation();
@@ -49,14 +80,25 @@ export function PostView({ post, number }: { post: Post; number: number }) {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [router]);
+  }, [router, fromSimple, back.href]);
 
   const signoff = post.signoff ?? [];
   const link = "inline-flex items-center gap-1.5 rounded-[3px] text-sm font-semibold text-navy/70 transition hover:text-navy";
 
   return (
-    <div ref={scroller} tabIndex={-1} className="fixed inset-0 z-40 overflow-y-auto bg-night/75 outline-none">
+    <div
+      ref={scroller}
+      tabIndex={-1}
+      // A click on the dimmed room around the page closes it, like Escape (and
+      // like the enlarged pictures, which close on a click beside them).
+      onClick={(e) => {
+        if (e.target === e.currentTarget) router.push(back.href);
+      }}
+      className="fixed inset-0 z-40 overflow-y-auto bg-night/75 outline-none"
+    >
       <m.article
+        // shown as is without JavaScript (see the layout's noscript style)
+        data-enter=""
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
         // a beat for the camera to reach the shelf, then the page opens
@@ -73,41 +115,30 @@ export function PostView({ post, number }: { post: Post; number: number }) {
 
         <div className="relative">
           <div className="flex items-center justify-between gap-4">
-            <Link href="/blog" className={link}>
-              <Arrow dir="left" /> Back to the board
+            <Link href={back.href} className={link}>
+              <Arrow dir="left" /> {back.label}
             </Link>
             <Link
               href="/"
               aria-label="Back to the room"
               title="Back to the room"
-              className="-mr-2 grid h-9 w-9 place-items-center rounded-[3px] text-navy/50 transition hover:bg-navy/5 hover:text-navy"
+              className="-mr-2 grid h-9 w-9 place-items-center rounded-[3px] text-navy/70 transition hover:bg-navy/5 hover:text-navy"
             >
               <Arrow dir="close" className="h-3.5 w-3.5" />
             </Link>
           </div>
 
           <header className="mt-10 md:mt-14">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-navy/50">Blog · No. {number}</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-navy/70">Blog · No. {number}</p>
             <h1 className="mt-3 font-display text-[44px] font-extrabold leading-[1.02] tracking-tight md:text-[60px]">{post.title}</h1>
-            <p className="mt-4 text-sm text-navy/55">
+            <p className="mt-4 text-sm text-navy/70">
               <time dateTime={post.date}>{postDate(post.date)}</time> · {readingMinutes(post)} min read
             </p>
             <ReedRule />
           </header>
 
           <div className="mt-8 space-y-6 text-[17px] leading-[1.8] text-navy/85 md:text-[18px]">
-            {post.body.map((paragraph, i) => (
-              <p
-                key={i}
-                className={
-                  i === 0
-                    ? "first-letter:float-left first-letter:mr-3 first-letter:mt-1.5 first-letter:font-display first-letter:text-[66px] first-letter:font-extrabold first-letter:leading-[0.78] first-letter:text-navy"
-                    : undefined
-                }
-              >
-                {paragraph}
-              </p>
-            ))}
+            {post.body.map((paragraph, i) => (i === 0 ? <Opening key={i} text={paragraph} /> : <p key={i}>{paragraph}</p>))}
           </div>
 
           {signoff.length > 0 && (
@@ -126,8 +157,11 @@ export function PostView({ post, number }: { post: Post; number: number }) {
             <Link href="/blog" className={link}>
               <Arrow dir="left" /> All posts
             </Link>
-            <Link href="/" className="inline-flex items-center gap-1.5 rounded-[3px] bg-navy px-4 py-2 text-sm font-semibold text-lily transition hover:bg-navy-deep">
-              Back to the room <Arrow />
+            <Link
+              href={fromSimple ? back.href : "/"}
+              className="inline-flex items-center gap-1.5 rounded-[3px] bg-navy px-4 py-2 text-sm font-semibold text-lily transition hover:bg-navy-deep"
+            >
+              {fromSimple ? back.label : "Back to the room"} <Arrow />
             </Link>
           </nav>
         </div>
