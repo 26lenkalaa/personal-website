@@ -66,10 +66,19 @@ export const stations = [
     href: "/contact",
     label: "Tunnel",
     section: "Contact",
-    view: { position: [-3.75, 1.45, -5.55], look: [-3.75, 1.3, -10] },
-    // Never turned for the card: the corridor is too narrow, and turning it
-    // aims the camera at the side wall. (The card sits over that wall.)
-    cardShift: 0,
+    // The walk-out: down the tunnel to about 2 m short of the pitch, where the
+    // stadium's big screen (StadiumScreen, 1.74 m up at z = -10) reads clearly
+    // over the exit, with the exit's crest above it.
+    view: { position: [-3.75, 1.45, -7.8], look: [-3.75, 1.56, -10] },
+    // Turned only a quarter as far as the other spots: enough to keep the exit
+    // clear of the card on a 1280 px screen. Further aimed the camera at the
+    // corridor's side wall.
+    cardShift: 0.25,
+    // With the card below, the screen is the target (CameraRig lifts it into
+    // the space above the card). Phones stand a little further back, so the
+    // whole screen fits their narrow frame.
+    phoneView: { position: [-3.75, 1.45, -7.4], look: [-3.75, 1.74, -10] },
+    tallView: { position: [-3.75, 1.45, -7.8], look: [-3.75, 1.74, -10] },
   },
 ] satisfies {
   href: string;
