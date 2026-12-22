@@ -1,6 +1,6 @@
 """Four project trophies for the cabinet, one per project, each with its own silhouette:
   trophy-tabet        tall slender two-handled cup on a stepped black plinth
-  trophy-watertracker silver droplet with gold tip, band and calyx on a fluted column
+  trophy-watertracker gold ring holding a silver water drop, on a fluted column
   trophy-cvc          silver shield with an engraved spectrum, leaning on a gold stand
   trophy-clubhouse    faceted gold star on a knopped stem
 Each has a separate `Plaque` mesh (material `Plaque`, UV 0-1 across its face) on the front
@@ -191,43 +191,35 @@ def build_watertracker():
         (0.0325, 0.0262), (0.0150, 0.0268), (0.0125, 0.0290), (0.0115, 0.0330), (0.0, 0.0330)],
         64, "Capital", M["gold"], z0=z, sharp=45)
     z += 0.030
-    # teardrop: x = sin t * sin(t/2)^m, y = cos t; tip up
-    H, m = 0.150, 1.35
+    # a gold ring standing on the capital, a small silver water drop held in it
+    # (a drop alone on a column read as the wrong kind of object)
+    RR, rr = 0.062, 0.0065          # ring radius, tube radius
+    zc = z + RR + rr - 0.002        # ring centre: its bottom sits in the capital
+    bpy.ops.mesh.primitive_torus_add(major_radius=RR, minor_radius=rr, major_segments=96, minor_segments=20,
+                                     location=(0, 0, zc), rotation=(math.pi / 2, 0, 0))
+    ring = bpy.context.active_object
+    ring.name = "Ring"
+    ring.data.materials.append(M["gold"])
+    for poly in ring.data.polygons:
+        poly.use_smooth = True
+    # a fine inner bead, so the ring reads as a made medal, not a hoop
+    bpy.ops.mesh.primitive_torus_add(major_radius=RR - rr - 0.0022, minor_radius=0.0016, major_segments=96, minor_segments=10,
+                                     location=(0, -0.0, zc), rotation=(math.pi / 2, 0, 0))
+    bead = bpy.context.active_object
+    bead.name = "Bead"
+    bead.data.materials.append(M["gold"])
+    for poly in bead.data.polygons:
+        poly.use_smooth = True
+    # the drop: a plump teardrop, tip up, centred in the ring and held by a short gold stem from its bottom
+    H, m = 0.074, 1.6
     raw = [(math.sin(t) * math.sin(t / 2) ** m, math.cos(t)) for t in [math.pi * (1 - i / 40) for i in range(41)]]
     rmax = max(p[0] for p in raw)
-    R = 0.052
-    drop = [(x / rmax * R, (y + 1) / 2 * H) for x, y in raw]   # bottom (0,0) -> tip (0,H)
-    zd = z - 0.001
+    R = 0.03
+    drop = [(x / rmax * R, (y + 1) / 2 * H) for x, y in raw]
+    zd = zc - H * 0.46
     revolve(drop, 48, "Drop", M["silver"], z0=zd, sharp=80)
-    # outward normals along the drop outline for offset shells
-    def offset(pts, d):
-        out = []
-        for i, p in enumerate(pts):
-            a, b = pts[max(i - 1, 0)], pts[min(i + 1, len(pts) - 1)]
-            t = (b[0] - a[0], b[1] - a[1])
-            n = math.hypot(*t)
-            out.append((max(p[0] + t[1] / n * d, 0.0), p[1] - t[0] / n * d))
-        return out
-    lo = [p for p in drop if p[1] < 0.028]
-    calyx_out = offset(lo, 0.0022)
-    calyx_out[0] = (0.0, calyx_out[0][1])
-    rim = calyx_out[-1]
-    calyx = calyx_out + arc(rim[0] - 0.0011, rim[1], 0.0011, 0, 180, 6)[1:] + [(p[0] - 0.0003, p[1] + 0.0004) for p in reversed(lo)][1:]
-    revolve(calyx, 48, "Calyx", M["gold"], z0=zd, sharp=60)
-    # gold tip cap
-    hi = [p for p in drop if p[1] > H - 0.016]
-    tip_out = offset(hi, 0.0015)
-    tip_out[-1] = (0.0, tip_out[-1][1])
-    b0 = tip_out[0]
-    tip = [(hi[0][0] - 0.0004, hi[0][1] + 0.0004)] + arc(b0[0] - 0.00075, b0[1] + 0.0, 0.00075, -180, 0, 6)[1:] + tip_out[1:]
-    if os.environ.get("TIP") == "1":
-        revolve(tip, 48, "Tip", M["gold"], z0=zd, sharp=60)
-    # gold band at the widest point
-    iw = max(range(len(drop)), key=lambda i: drop[i][0])
-    bz = drop[iw][1]
-    band = [(R - 0.0010, bz - 0.0040)] + arc(R + 0.0005, bz - 0.0026, 0.0014, -90, 0, 4)[1:] + \
-        arc(R + 0.0005, bz + 0.0026, 0.0014, 0, 90, 4) + [(R - 0.0010, bz + 0.0040), (R - 0.0010, bz - 0.0040)]
-    revolve(band, 48, "Band", M["gold"], z0=zd, sharp=60)
+    ring_in = zc - (RR - rr)
+    revolve([(0.0, 0.0), (0.0042, 0.0), (0.0042, zd - ring_in + 0.003), (0.0, zd - ring_in + 0.003)], 24, "Stem", M["gold"], z0=ring_in - 0.001, sharp=30)
     objs = [o for o in new_meshes(start) if o.name not in ("Plinth", "Plaque") and not o.name.startswith(("Plinth", "Plaque"))]
     gold = [o for o in objs if o.data.materials[0] == M["gold"]]
     silv = [o for o in objs if o.data.materials[0] == M["silver"]]
