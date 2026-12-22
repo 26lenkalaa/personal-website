@@ -200,7 +200,7 @@ function MyShirt() {
 
   return (
     <group ref={ref}>
-      <Shirt number={site.number} name={MY_NAME} />
+      <Shirt number={site.number} name={MY_NAME} crest />
     </group>
   );
 }

@@ -175,7 +175,7 @@ def build_watertracker():
     foot = revolve([
         (0.0, 0.0), (0.040, 0.0), (0.0415, 0.0015), (0.0415, 0.0065), (0.0395, 0.0085), (0.0345, 0.0105),
         (0.0310, 0.0135), (0.0300, 0.0170), (0.0285, 0.0195), (0.0250, 0.0210), (0.0235, 0.0240),
-        (0.0225, 0.0270), (0.0, 0.0270)], 64, "Foot", M["gold"], z0=z, sharp=45)
+        (0.0225, 0.0270), (0.0, 0.0270)], 48, "Foot", M["gold"], z0=z, sharp=45)
     z += 0.026
     colh = 0.128
     flutes = 14
@@ -183,7 +183,7 @@ def build_watertracker():
     def flute(r, zz, th):
         return 1.0 - 0.085 * (0.5 + 0.5 * math.cos(flutes * th)) ** 2
     col = revolve([(0.0, 0.0), (0.0205, 0.0), (0.0204, colh * 0.33), (0.0196, colh * 0.66), (0.0185, colh),
-                   (0.0, colh)], flutes * 8, "Column", M["silver"], z0=z, sharp=80, disp=flute)
+                   (0.0, colh)], flutes * 6, "Column", M["silver"], z0=z, sharp=80, disp=flute)
     z += colh
     cap = revolve([
         (0.0, -0.002), (0.0190, -0.002), (0.0215, 0.0010), (0.0215, 0.0045), (0.0192, 0.0065), (0.0190, 0.0090),
@@ -192,13 +192,13 @@ def build_watertracker():
         64, "Capital", M["gold"], z0=z, sharp=45)
     z += 0.030
     # teardrop: x = sin t * sin(t/2)^m, y = cos t; tip up
-    H, m = 0.150, 1.25
-    raw = [(math.sin(t) * math.sin(t / 2) ** m, math.cos(t)) for t in [math.pi * (1 - i / 56) for i in range(57)]]
+    H, m = 0.150, 1.05
+    raw = [(math.sin(t) * math.sin(t / 2) ** m, math.cos(t)) for t in [math.pi * (1 - i / 40) for i in range(41)]]
     rmax = max(p[0] for p in raw)
     R = 0.052
     drop = [(x / rmax * R, (y + 1) / 2 * H) for x, y in raw]   # bottom (0,0) -> tip (0,H)
     zd = z - 0.001
-    revolve(drop, 64, "Drop", M["silver"], z0=zd, sharp=80)
+    revolve(drop, 48, "Drop", M["silver"], z0=zd, sharp=80)
     # outward normals along the drop outline for offset shells
     def offset(pts, d):
         out = []
@@ -213,20 +213,20 @@ def build_watertracker():
     calyx_out[0] = (0.0, calyx_out[0][1])
     rim = calyx_out[-1]
     calyx = calyx_out + arc(rim[0] - 0.0011, rim[1], 0.0011, 0, 180, 6)[1:] + [(p[0] - 0.0003, p[1] + 0.0004) for p in reversed(lo)][1:]
-    revolve(calyx, 64, "Calyx", M["gold"], z0=zd, sharp=60)
+    revolve(calyx, 48, "Calyx", M["gold"], z0=zd, sharp=60)
     # gold tip cap
-    hi = [p for p in drop if p[1] > H - 0.030]
+    hi = [p for p in drop if p[1] > H - 0.016]
     tip_out = offset(hi, 0.0015)
     tip_out[-1] = (0.0, tip_out[-1][1])
     b0 = tip_out[0]
     tip = [(hi[0][0] - 0.0004, hi[0][1] + 0.0004)] + arc(b0[0] - 0.00075, b0[1] + 0.0, 0.00075, -180, 0, 6)[1:] + tip_out[1:]
-    revolve(tip, 64, "Tip", M["gold"], z0=zd, sharp=60)
+    revolve(tip, 48, "Tip", M["gold"], z0=zd, sharp=60)
     # gold band at the widest point
     iw = max(range(len(drop)), key=lambda i: drop[i][0])
     bz = drop[iw][1]
     band = [(R - 0.0010, bz - 0.0040)] + arc(R + 0.0005, bz - 0.0026, 0.0014, -90, 0, 4)[1:] + \
         arc(R + 0.0005, bz + 0.0026, 0.0014, 0, 90, 4) + [(R - 0.0010, bz + 0.0040), (R - 0.0010, bz - 0.0040)]
-    revolve(band, 64, "Band", M["gold"], z0=zd, sharp=60)
+    revolve(band, 48, "Band", M["gold"], z0=zd, sharp=60)
     objs = [o for o in new_meshes(start) if o.name not in ("Plinth", "Plaque") and not o.name.startswith(("Plinth", "Plaque"))]
     gold = [o for o in objs if o.data.materials[0] == M["gold"]]
     silv = [o for o in objs if o.data.materials[0] == M["silver"]]
@@ -239,14 +239,15 @@ def build_watertracker():
 def shield_outline(W, H, n=24):
     """Heater-style shield, bottom point at (0, 0), x across, s up. Counter-clockwise."""
     hw = W / 2
-    s_side = H * 0.42            # where the straight side turns into the curve
+    s_side = H * 0.58            # where the straight side turns into the curve
     pts = []
-    # right lower curve: bottom point -> side
-    for i in range(n + 1):
-        u = i / n
-        x = hw * math.sin(u * math.pi / 2) ** 0.85
-        s = s_side * (1 - math.cos(u * math.pi / 2)) ** 0.9
-        pts.append((x, s))
+    # right lower curve: a circular arc from the bottom point up to the side (heater shape)
+    c = (s_side ** 2 - hw ** 2) / (2 * hw)
+    Rr = hw + c
+    a0 = math.atan2(-s_side, c)
+    low = [(-c + Rr * math.cos(a0 * (1 - i / n)), s_side + Rr * math.sin(a0 * (1 - i / n))) for i in range(n + 1)]
+    low[0] = (0.0, 0.0)
+    pts += low
     # right side up to the shoulder, rounded corner, gently arched top
     top = H * 0.94
     rc = 0.010
@@ -261,14 +262,15 @@ def shield_outline(W, H, n=24):
         a = math.radians(90 + 90 * i / 5)
         pts.append((-hw + rc + rc * math.cos(a), top - rc + rc * math.sin(a)))
     pts.append((-hw, top - rc))
-    for i in range(n, 0, -1):
-        u = i / n
-        x = -hw * math.sin(u * math.pi / 2) ** 0.85
-        s = s_side * (1 - math.cos(u * math.pi / 2)) ** 0.9
-        pts.append((x, s))
-    # soften the bottom point
-    pts[0] = (0.0, 0.0015)
+    pts += [(-x, z) for x, z in reversed(low[1:])]
     return pts
+
+
+def flatten_planar(ob, axis=1):
+    """Flat-shade the big planar faces so the triangulated n-gons do not streak."""
+    for p in ob.data.polygons:
+        if abs(p.normal[axis]) > 0.9995:
+            p.use_smooth = False
 
 
 def slab(outline, y0, y1, name, mat, bevel):
@@ -294,6 +296,7 @@ def slab(outline, y0, y1, name, mat, bevel):
     tri = ob.modifiers.new("Tri", "TRIANGULATE")
     apply_modifiers(ob)
     sharp_by_angle(ob, 40)
+    flatten_planar(ob)
     return ob
 
 
@@ -333,6 +336,8 @@ def build_cvc():
     md.operation = "DIFFERENCE"
     md.solver = "EXACT"
     md.object = cutter
+    md.use_self = True
+    md.use_hole_tolerant = True
     try:
         md.material_mode = "TRANSFER"
     except Exception as e:
@@ -340,6 +345,7 @@ def build_cvc():
     apply_modifiers(face)
     bpy.data.objects.remove(cutter)
     sharp_by_angle(face, 35)
+    flatten_planar(face)
     shield = join([back, face], "Shield")
     tilt = math.radians(13)
     y_mount, z_mount = -0.012, ztop + 0.006
@@ -432,6 +438,9 @@ for key, fn in BUILDS:
     plo = [min((pl.matrix_world @ Vector(c))[i] for c in pl.bound_box) for i in range(3)]
     phi_ = [max((pl.matrix_world @ Vector(c))[i] for c in pl.bound_box) for i in range(3)]
     path = os.path.join(OUTDIR, f"trophy-{key}.glb")
+    for o in bpy.context.scene.objects:
+        if o.type == "MESH" and o.data.validate(verbose=False):
+            print("VALIDATE fixed", key, o.name)
     tris = tri_count()
     export_glb(path, texcoords=True)
     three = lambda v: (v[0], v[2], -v[1])
@@ -441,7 +450,8 @@ for key, fn in BUILDS:
                   [round(abs(b - a), 4) for a, b in zip(three(plo), three(phi_))]))
     for o in bpy.context.scene.objects:
         if o.type == "MESH":
-            print("  MESH", key, o.name, [m.name for m in o.data.materials], "uv" if o.data.uv_layers else "")
+            print("  MESH", key, o.name, [m.name for m in o.data.materials], "uv" if o.data.uv_layers else "",
+                  [sum(1 for p in o.data.polygons if p.material_index == k) for k in range(len(o.data.materials))])
 
 for s in stats:
     print("STAT", s[0], "tris", s[1], "bytes", s[2], "three-min", s[3], "three-max(z flipped)", s[4], "plaque centre", s[5], "plaque size", s[6])
@@ -458,4 +468,4 @@ if os.environ.get("RENDER", "1") == "1":
             o.location.x += (i - (len(keys) - 1) / 2) * 0.27
     bpy.context.view_layer.update()
     bpy.context.scene.cycles.samples = 16
-    preview(os.path.join(OUTDIR, "preview.png"), size=int(os.environ.get("SIZE", 900)), elev=8, azim=0, dist_scale=1.15)
+    preview(os.path.join(OUTDIR, "preview.png"), size=int(os.environ.get("SIZE", 1000)), elev=float(os.environ.get("ELEV", 8)), azim=float(os.environ.get("AZIM", 0)), dist_scale=float(os.environ.get("DIST", 1.75)))

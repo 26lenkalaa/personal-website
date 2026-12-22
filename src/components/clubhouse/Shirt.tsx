@@ -3,6 +3,9 @@
 import { site } from "@/content/site";
 import { MeshStandardMaterial, type Texture } from "three";
 import { C, display, face, useCanvasTexture } from "./helpers";
+import { drawCrestBadge } from "@/lib/crest";
+
+const barlowFamily = () => getComputedStyle(document.documentElement).getPropertyValue("--font-barlow").trim() || "sans-serif";
 import { crispMaps, preloadModel, useModel } from "./useModel";
 import { Optional } from "./Optional";
 
@@ -228,6 +231,7 @@ function drawShirt(
   side: "back" | "front",
   number: number,
   name?: string,
+  crest = false,
 ) {
   // Base fabric: a touch off-white so it doesn't blow out under the lights.
   // Fill the whole canvas, not just the shirt, so nothing dark bleeds in at
@@ -356,6 +360,9 @@ function drawShirt(
   }
   ctx.stroke();
 
+  // the club crest as a sleeve badge on the upper arm (my shirt only)
+  if (crest && side === "back") drawCrestBadge(ctx, 74, 112, 46, { font: barlowFamily() });
+
   if (side === "back") {
     if (name) drawKitName(ctx, name, w / 2, NAME_Y, 290, { capHeight: NUMBER_H * 0.29 });
     // Sized like a real kit: about a third of the back's height and at most ~70%
@@ -384,13 +391,16 @@ export function Shirt({
   number,
   name,
   sharpness,
+  crest = false,
 }: {
+  /** the club crest as a sleeve badge (mine only) */
+  crest?: boolean;
   number: number;
   name?: string;
   /** Texture scale; named shirts default to 2x so the lettering stays crisp. */
   sharpness?: number;
 }) {
-  const back = useCanvasTexture(512, 600, (ctx, w) => drawShirt(ctx, w, "back", number, name), undefined, sharpness ?? (name ? 2 : 1));
+  const back = useCanvasTexture(512, 600, (ctx, w) => drawShirt(ctx, w, "back", number, name, crest), undefined, sharpness ?? (name ? 2 : 1));
   return (
     <Optional>
       <ShirtModel back={back} />

@@ -573,13 +573,13 @@ def build_studs(B, mat):
             if kind == "blade":
                 l = st[4] if len(st) > 4 else 0.011
                 poly = [(-l / 2, 0.0), (l / 2, 0.0)]
-                hw = 0.0021
+                hw = 0.0025
             else:  # chevron, apex pointing +y local
-                w = st[4] if len(st) > 4 else 0.0048
-                poly = [(-w, -0.0036), (0.0, 0.0), (w, -0.0036)]
-                hw = 0.0019
+                w = st[4] if len(st) > 4 else 0.0056
+                poly = [(-w, -0.0038), (0.0, 0.0), (w, -0.0038)]
+                hw = 0.0024
             rings = [(None, 1.38 * hw, 1.0, 0.0008), (None, 1.16 * hw, 1.0, 0.0), (None, hw, 1.0, -0.0013),
-                     (None, 0.5 * hw, 0.9, -(L - 0.0008)), (None, 0.36 * hw, 0.86, -L)]
+                     (None, 0.62 * hw, 0.92, -(L - 0.0008)), (None, 0.46 * hw, 0.88, -L)]
         cen = (sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly))
         secs = []
         for _, hw_i, ls, dz in rings:
@@ -683,7 +683,7 @@ def build_sock(B, mat, front_bridge):
         lv = []
         for e, tp in zip(edge, tops):
             dz = tp.z - e.z
-            p0, p1, p2, p3 = e, e + up * (0.45 * dz), tp - up * (0.25 * dz), tp
+            p0, p1, p2, p3 = e, e + up * (0.38 * dz), tp - up * (0.38 * dz), tp
             b = (1 - u) ** 3 * p0 + 3 * (1 - u) ** 2 * u * p1 + 3 * (1 - u) * u * u * p2 + u ** 3 * p3
             lv.append(b)
         levels.append(lv)
@@ -885,7 +885,7 @@ def build_tongue(B, mat, fold):
     t0s, t_th, gm = P["slot"]
     tce = B.collar_end()
     secs = []
-    ts = [t_th - 0.03 + (tce - 0.006 - (t_th - 0.03)) * k / 9 for k in range(10)]
+    ts = [t_th + 0.012 + (tce - 0.006 - (t_th + 0.012)) * k / 9 for k in range(10)]
     for t in ts:
         hw = (gm + 0.011) / B.halfper(t)
         secs.append(tongue_section(B, t, B.fqc(t), hw, -0.0013))
@@ -969,8 +969,8 @@ SPEED = dict(
     zedge=[(0, 0.062), (0.05, 0.060), (0.13, 0.049), (0.22, 0.047), (0.29, 0.055), (0.34, 0.068), (0.37, 0.10)], tcf=0.37,
     extra_s=[0.31, 0.33, 0.35, 0.36, 0.375],
     rim=[(0, 0.0085), (0.12, 0.007), (0.25, 0.0036), (0.5, 0.003), (0.8, 0.0034), (0.95, 0.005), (1, 0.0065)],
-    hc=[(0, 0.052), (0.08, 0.046), (0.17, 0.028), (0.25, 0.0085)], hc_end=0.255, hc_off=0.0014,
-    sock=dict(ztop=0.112, ax=0.034, ay=0.040, dy=0.004, tilt=0.004),
+    hc=[(0, 0.042), (0.07, 0.038), (0.15, 0.022), (0.22, 0.008)], hc_end=0.225, hc_off=0.0014,
+    sock=dict(ztop=0.112, ax=0.028, ay=0.032, dy=0.008, tilt=0.006),
     grooves=[dict(kind="col", f=0.86, tr=(0.37, 0.665), depth=0.00055),
              dict(kind="ring", s=0.665, fr=(0.86, 1.0), depth=0.00055),
              dict(kind="col", f=0.56, tr=(0.30, 0.86), depth=0.00035)],
@@ -989,7 +989,7 @@ CONTROL = dict(
     extra_s=[0.27, 0.29, 0.3, 0.31, 0.57, 0.585, 0.6],
     rim=[(0, 0.0095), (0.12, 0.008), (0.25, 0.0048), (0.5, 0.0045), (0.8, 0.0048), (0.95, 0.0065), (1, 0.0075)],
     hc=[(0, 0.054), (0.1, 0.047), (0.2, 0.027), (0.27, 0.009)], hc_end=0.275, hc_off=0.0013,
-    sock=dict(ztop=0.098, ax=0.036, ay=0.043, dy=0.002, tilt=0.003, rows=8),
+    sock=dict(ztop=0.098, ax=0.029, ay=0.034, dy=0.006, tilt=0.004, rows=8),
     grooves=[dict(kind="col", f=0.94, tr=(0.28, 0.62), depth=0.0004)],
     edge_th=0.0016, nf=42, ns=38,
     cone_r=0.0058,
@@ -1123,7 +1123,9 @@ def hexc(h):
 
 def colourway(kind, mats):
     def setp(m, col, rough=None, metal=0.0, coat=0.0, trans=0.0):
-        b = m.node_tree.nodes.get("Principled BSDF")
+        b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        for l in list(b.inputs["Base Color"].links):
+            m.node_tree.links.remove(l)
         b.inputs["Base Color"].default_value = hexc(col)
         if rough is not None: b.inputs["Roughness"].default_value = rough
         b.inputs["Metallic"].default_value = metal
@@ -1131,7 +1133,7 @@ def colourway(kind, mats):
         b.inputs["Transmission Weight"].default_value = trans
         return b
     for m in mats:
-        nm = m.name.split(".")[0]
+        nm = m.name.split(".")[0].rsplit("_", 1)[0]
         if kind == "speed":
             c = dict(Upper="#d8ff1e", Collar="#ff2f8e", Laces="#d8ff1e", Soleplate="#ff3d96", Studs="#ff5aa6",
                      Heel="#e8237c", Accent="#d8ff1e").get(nm, "#888888")
@@ -1177,9 +1179,9 @@ def colourway(kind, mats):
 def render_preview():
     reset()
     s = bpy.context.scene
-    kinds = ["speed", "control", "classic"]
+    kinds = [k for k in ["speed", "control", "classic"] if os.path.exists(os.path.join(OUT_DIR, f"boot-{k}.glb"))]
+    if os.environ.get("ONLY"): kinds = [os.environ["ONLY"]]
     for i, kind in enumerate(kinds):
-        if not os.path.exists(os.path.join(OUT_DIR, f"boot-{kind}.glb")): continue
         before = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=os.path.join(OUT_DIR, f"boot-{kind}.glb"))
         new = [o for o in bpy.data.objects if o not in before]
@@ -1196,7 +1198,7 @@ def render_preview():
             m.name = f"{m.name}_{kind}"
         colourway(kind, mats)
         root.rotation_euler = (0, 0, -math.pi / 2)
-        root.location = ((i - 1) * 0.33, 0, 0)
+        root.location = ((i - (len(kinds) - 1) / 2) * 0.33, 0, 0)
     # floor
     bpy.ops.mesh.primitive_plane_add(size=4, location=(0, 0, FLOOR))
     fl = bpy.context.active_object
@@ -1214,23 +1216,24 @@ def render_preview():
         pass
     world = bpy.data.worlds.new("W"); world.use_nodes = True
     world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.6, 0.62, 0.66, 1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.35
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.12
     s.world = world
     def light(name, loc, energy, size, target=(0, 0, 0.04)):
         L = bpy.data.lights.new(name, "AREA"); L.energy = energy; L.size = size
         ob = bpy.data.objects.new(name, L); s.collection.objects.link(ob); ob.location = loc
         ob.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
-    light("Key", (0.5, -1.0, 1.1), 260, 0.9)
-    light("Fill", (-0.9, -0.6, 0.4), 70, 1.2)
-    light("Rim", (0.0, 1.2, 0.7), 160, 1.0)
-    cam = bpy.data.cameras.new("Cam"); cam.lens = 85
+    light("Key", (0.5, -1.0, 1.1), 60, 0.9)
+    light("Fill", (-0.9, -0.6, 0.4), 15, 1.2)
+    light("Rim", (0.0, 1.2, 0.7), 40, 1.0)
+    s.view_settings.view_transform = "AgX"
+    cam = bpy.data.cameras.new("Cam"); cam.lens = 60
     cob = bpy.data.objects.new("Cam", cam); s.collection.objects.link(cob); s.camera = cob
     s.render.film_transparent = False
-    views = [("preview", (0.20, -1.55, 0.50), (0, 0, 0.035), 1800, 560)]
+    views = [("preview", (0.22, -1.75, 0.62), (0, 0, 0.045), 1800, 600)]
     if os.environ.get("DEBUG"):
-        views += [("dbg_top", (0.0, -0.25, 1.6), (0, 0, 0.03), 1500, 600),
-                  ("dbg_medial", (-0.25, 1.5, 0.45), (0, 0, 0.035), 1500, 520),
-                  ("dbg_sole", (0.1, -0.9, -0.9), (0, 0, 0.0), 1500, 600),
+        views += [("dbg_top", (0.0, -0.05, 1.9), (0, 0, 0.03), 1500, 600),
+                  ("dbg_medial", (-0.25, 1.8, 0.55), (0, 0, 0.035), 1500, 520),
+                  ("dbg_sole", (0.1, -1.2, -1.2), (0, 0, 0.0), 1500, 600),
                   ("dbg_back", (-1.5, -0.35, 0.55), (0, 0, 0.04), 1000, 700)]
     if os.environ.get("CLOSE"):
         views = [("close", (0.33 + 0.06, -0.48, 0.20), (0.33, 0, 0.045), 1100, 700),
