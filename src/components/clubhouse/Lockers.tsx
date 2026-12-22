@@ -5,6 +5,7 @@ import { useMemo, useRef } from "react";
 import { AdditiveBlending, CanvasTexture, Color, DoubleSide, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, SRGBColorSpace, Vector2, type Group, type Texture } from "three";
 import { LOOK } from "./looks";
 import { site } from "@/content/site";
+import { isSoftwareRenderer } from "@/lib/renderTier";
 import { springOut, rng, useCanvasTexture, useEased, useGlowTexture, useIsAt } from "./helpers";
 import { grained, lacquer, surfaceMaterial, useMetalEnvironment, useSurface, type Surface } from "./surfaces";
 
@@ -410,7 +411,8 @@ function leather(mat: MeshStandardMaterial, vinyl: Surface) {
     map: g.map,
     color: g.color,
     roughness: 0.5,
-    normalMap: vinyl.normalMap ?? null,
+    // (not without a GPU: there the seats draw plainer, and the relief would only cost time)
+    normalMap: isSoftwareRenderer() ? null : (vinyl.normalMap ?? null),
     // y flipped: the model's UVs are glTF's, as GLTFLoader does for its own normal maps
     normalScale: new Vector2(0.3, -0.3),
     clearcoat: 0.16,
