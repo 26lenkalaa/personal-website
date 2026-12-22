@@ -11,7 +11,7 @@
 import { chromium } from "playwright";
 import sharp from "sharp";
 import { createHash } from "node:crypto";
-import { mkdirSync, writeFileSync, statSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const BASE = process.argv[2] ?? "http://localhost:4173/personal-website/";

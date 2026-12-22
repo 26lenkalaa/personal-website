@@ -54,3 +54,23 @@ export function remember3DRoom() {
     // storage blocked: this visit still gets it
   }
 }
+
+/** "none" if the browser can't draw 3D; "software" if it draws it without a GPU. */
+function probeWebGL(): "none" | "software" | "gpu" {
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2") ?? document.createElement("canvas").getContext("webgl");
+    if (!gl) return "none";
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    const renderer = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    gl.getExtension("WEBGL_lose_context")?.loseContext(); // free the probe's context
+    return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(renderer) ? "software" : "gpu";
+  } catch {
+    return "none";
+  }
+}
+
+let support: "none" | "software" | "gpu" | null = null;
+/** The browser's WebGL support, probed once and cached (browser only). */
+export function getWebGLSupport() {
+  return (support ??= probeWebGL());
+}

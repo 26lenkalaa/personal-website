@@ -52,10 +52,11 @@ export function StillRoom({ onLoad3D }: { onLoad3D?: () => void }) {
   const scale = size.w && size.h ? Math.max(size.w / set.w, size.h / set.h) : 0;
   const offX = (size.w - set.w * scale) / 2;
   const offY = (size.h - set.h * scale) / 2;
-  const place = (s: Spot) => {
-    const clamp = (v: number, max: number) => Math.min(Math.max(v, 56), Math.max(56, max - 56));
-    return { left: clamp(offX + s.x * set.w * scale, size.w), top: clamp(offY + s.y * set.h * scale, size.h) };
-  };
+  const place = (s: Spot) => ({ left: offX + s.x * set.w * scale, top: offY + s.y * set.h * scale });
+  // A station can be out of frame (a phone's overview shows only part of the
+  // room). Its link then stays in the page for screen readers, and the bottom
+  // bar's links reach it by touch.
+  const inFrame = (p: { left: number; top: number }) => p.left > 50 && p.left < size.w - 50 && p.top > 40 && p.top < size.h - 40;
 
   // The picture counts as "the room is ready" for everything waiting on it.
   const img = useRef<HTMLImageElement>(null);
@@ -78,17 +79,20 @@ export function StillRoom({ onLoad3D }: { onLoad3D?: () => void }) {
           {stations.map((s) => {
             const spot = set.spots[s.href.slice(1)];
             if (!spot) return null;
+            const at = place(spot);
+            const seen = inFrame(at);
             return (
-              <li key={s.href} className="absolute" style={{ ...place(spot), transform: "translate(-50%, -50%)" }}>
+              <li key={s.href} className={seen ? "absolute" : "sr-only"} style={seen ? { ...at, transform: "translate(-50%, -50%)" } : undefined}>
                 <Link
                   href={s.href}
                   aria-label={SPOT_NAMES[s.href]}
-                  className="group flex flex-col items-center gap-1.5 [text-shadow:0_2px_10px_rgba(7,11,26,0.95)]"
+                  className="group relative flex h-24 w-24 items-center justify-center rounded-full"
                 >
-                  <span className="rounded-md bg-navy-deep/80 px-3 py-1.5 font-sans text-lg font-bold uppercase leading-none tracking-wider text-lily transition group-hover:bg-gold group-hover:text-navy-deep group-focus-visible:bg-gold group-focus-visible:text-navy-deep">
+                  {/* a gold ring on the object; the signs in the picture already name it */}
+                  <span className="h-5 w-5 rounded-full border-2 border-gold bg-gold/25 shadow-[0_0_0_4px_rgba(7,11,26,0.35)] transition group-hover:scale-125 group-hover:bg-gold/60 group-focus-visible:scale-125 group-focus-visible:bg-gold/60" />
+                  <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-navy-deep/85 px-3 py-1.5 font-label text-lg font-bold uppercase leading-none tracking-wider text-lily opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">
                     {s.section}
                   </span>
-                  <span className="h-4 w-4 rounded-full border-2 border-gold bg-gold/30 transition group-hover:scale-125" />
                 </Link>
               </li>
             );
@@ -99,7 +103,7 @@ export function StillRoom({ onLoad3D }: { onLoad3D?: () => void }) {
         <button
           type="button"
           onClick={onLoad3D}
-          className="absolute left-4 top-16 z-10 rounded-[3px] border border-lily/40 bg-navy-deep/80 px-3.5 py-2 text-base font-semibold text-lily backdrop-blur-sm hover:border-gold hover:text-gold"
+          className="absolute right-4 top-4 z-10 rounded-[3px] border border-lily/40 bg-navy-deep/80 px-3.5 py-2 font-label text-base tracking-wide font-semibold text-lily backdrop-blur-sm hover:border-gold hover:text-gold"
         >
           Load the 3D room anyway
         </button>
