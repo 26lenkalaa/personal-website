@@ -193,14 +193,16 @@ function MyShirt() {
     const g = ref.current;
     if (!g) return;
     const k = springOut(t.current);
-    // hanging spot -> floating just in front of the locker, with a gentle bob; it never turns
+    // hanging spot -> floating just in front of the locker, with a gentle bob,
+    // turning round on the way to show the front: the club crest and the sponsor
     g.position.set(0, 1.38 + k * 0.12 + Math.sin(state.clock.elapsedTime * 1.6) * 0.012 * k, -LD / 2 + 0.14 + k * 0.8);
+    g.rotation.y = k * Math.PI;
     g.scale.setScalar(1 + k * 0.1);
   });
 
   return (
     <group ref={ref}>
-      <Shirt number={site.number} name={MY_NAME} crest />
+      <Shirt number={site.number} name={MY_NAME} front />
     </group>
   );
 }

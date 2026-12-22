@@ -192,7 +192,7 @@ def build_watertracker():
         64, "Capital", M["gold"], z0=z, sharp=45)
     z += 0.030
     # teardrop: x = sin t * sin(t/2)^m, y = cos t; tip up
-    H, m = 0.150, 1.05
+    H, m = 0.150, 1.35
     raw = [(math.sin(t) * math.sin(t / 2) ** m, math.cos(t)) for t in [math.pi * (1 - i / 40) for i in range(41)]]
     rmax = max(p[0] for p in raw)
     R = 0.052
@@ -220,7 +220,8 @@ def build_watertracker():
     tip_out[-1] = (0.0, tip_out[-1][1])
     b0 = tip_out[0]
     tip = [(hi[0][0] - 0.0004, hi[0][1] + 0.0004)] + arc(b0[0] - 0.00075, b0[1] + 0.0, 0.00075, -180, 0, 6)[1:] + tip_out[1:]
-    revolve(tip, 48, "Tip", M["gold"], z0=zd, sharp=60)
+    if os.environ.get("TIP") == "1":
+        revolve(tip, 48, "Tip", M["gold"], z0=zd, sharp=60)
     # gold band at the widest point
     iw = max(range(len(drop)), key=lambda i: drop[i][0])
     bz = drop[iw][1]

@@ -199,13 +199,10 @@ function LightSpill() {
 function TunnelModel({ floorLight }: { floorLight: Texture }) {
   const object = useModel("tunnel.glb", (mesh, mat) => {
     mesh.receiveShadow = true;
-    if (mat.name === "Lights") {
+    // the recessed LED lines in the ceiling glow flat and warm
+    if (mat.name === "LED") {
       mesh.castShadow = false;
-      return new MeshBasicMaterial({ color: new Color(0.92, 0.94, 1.0), toneMapped: false });
-    }
-    if (mat.name === "FloorLights") {
-      mesh.castShadow = false;
-      return new MeshBasicMaterial({ color: new Color(0.6, 0.66, 0.8), toneMapped: false });
+      return new MeshBasicMaterial({ color: new Color(1.0, 0.95, 0.86), toneMapped: false });
     }
     // same UVs as the old floor plane, so the canvas keeps its default flip
     if (mesh.name === "Floor") return new MeshBasicMaterial({ map: floorLight });

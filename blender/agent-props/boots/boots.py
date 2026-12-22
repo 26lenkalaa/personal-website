@@ -352,7 +352,7 @@ def orient_out(bm, probe_fn):
 def thick_poly(pts, hw, ncap=3):
     """Outline of a thick polyline with round end caps (2D)."""
     if len(pts) == 1:
-        n = 16
+        n = 12
         c = pts[0]
         return [(c[0] + hw * math.cos(math.tau * i / n), c[1] + hw * math.sin(math.tau * i / n)) for i in range(n)]
     k = len(pts)
@@ -389,7 +389,7 @@ def thick_poly(pts, hw, ncap=3):
 def build_upper(B, mat):
     P = B.P
     G = P.get("grooves", [])
-    ds, df = 0.0034, 0.011
+    ds, df = 0.0034, 0.0085
     base_s = []
     N = P.get("ns", 40)
     for k in range(N + 1):
@@ -462,6 +462,7 @@ def build_upper(B, mat):
         return Vector((c.x - 0.0, 0, c.z - 0.045))
     orient_out(bm, probe)
     dl = bm.verts.layers.float["d"]
+    print("grooved verts", sum(1 for v in bm.verts if v[dl] > 0), "max", max(v[dl] for v in bm.verts))
     for v in bm.verts:
         if v[dl] > 0:
             v.co -= v.normal * v[dl]
@@ -481,7 +482,7 @@ def build_upper(B, mat):
 
 
 def plate_outline(B):
-    T = [0.0] + [0.5 - 0.5 * math.cos(math.pi * k / 44) for k in range(1, 44)] + [1.0]
+    T = [0.0] + [0.5 - 0.5 * math.cos(math.pi * k / 34) for k in range(1, 34)] + [1.0]
     def base(t, side):
         xc, Wm, Wl, zlo, zhi, _ = B.params(t)
         x = xc + Wl if side > 0 else xc - Wm
@@ -659,7 +660,7 @@ def build_sock(B, mat, front_bridge):
     P = B.P
     sk = P["sock"]
     loop, tce = opening_loop(B, front_bridge)
-    M = 72
+    M = 64
     pts = resample(loop, M)
     C0 = sum(pts, Vector()) / M
     zt0 = B.zpt(0.15) + sk["ztop"]
@@ -683,14 +684,15 @@ def build_sock(B, mat, front_bridge):
         lv = []
         for e, tp in zip(edge, tops):
             dz = tp.z - e.z
-            p0, p1, p2, p3 = e, e + up * (0.38 * dz), tp - up * (0.38 * dz), tp
+            hz = Vector((tp.x - e.x, tp.y - e.y, 0))
+            p0, p1, p2, p3 = e, e + up * (0.3 * dz) + hz * 0.55, tp - up * (0.35 * dz), tp
             b = (1 - u) ** 3 * p0 + 3 * (1 - u) ** 2 * u * p1 + 3 * (1 - u) * u * u * p2 + u ** 3 * p3
             lv.append(b)
         levels.append(lv)
-    levels.append([tp + r * 0.0011 + up * 0.0018 for tp, r in zip(tops, rad)])
-    levels.append([tp - r * 0.0014 + up * 0.0024 for tp, r in zip(tops, rad)])
-    levels.append([tp - r * 0.0036 + up * 0.0004 for tp, r in zip(tops, rad)])
-    levels.append([tp - r * 0.0040 - up * 0.020 for tp, r in zip(tops, rad)])
+    levels.append([tp + r * 0.0006 + up * 0.0012 for tp, r in zip(tops, rad)])
+    levels.append([tp - r * 0.0010 + up * 0.0016 for tp, r in zip(tops, rad)])
+    levels.append([tp - r * 0.0024 + up * 0.0002 for tp, r in zip(tops, rad)])
+    levels.append([tp - r * 0.0028 - up * 0.020 for tp, r in zip(tops, rad)])
     rib = sk.get("rib", 0.00035)
     for li, lv in enumerate(levels):
         if 2 <= li <= K + 2:
@@ -773,10 +775,10 @@ def build_eyelets(B, mat, rows):
             Y = n.cross(X)
             R, r = 0.0021, 0.00062
             secs = []
-            for i in range(10):
-                u = math.tau * i / 10
+            for i in range(8):
+                u = math.tau * i / 8
                 d = X * math.cos(u) + Y * math.sin(u)
-                secs.append([p + d * (R + r * math.cos(math.tau * j / 5)) + n * (0.0002 + r * math.sin(math.tau * j / 5)) for j in range(5)])
+                secs.append([p + d * (R + r * math.cos(math.tau * j / 4)) + n * (0.0002 + r * math.sin(math.tau * j / 4)) for j in range(4)])
             secs.append(secs[0])
             bm = bmesh.new()
             vs = loft(bm, secs, True)
@@ -785,7 +787,7 @@ def build_eyelets(B, mat, rows):
             objs.append(obj_from_bmesh(bm, "Eyelet", mat))
     return objs
 
-def lace_path(B, t0, q0, t1, q1, h, lift, ns=8):
+def lace_path(B, t0, q0, t1, q1, h, lift, ns=7):
     path, ups = [], []
     for k in range(ns + 1):
         w = k / ns
@@ -830,7 +832,7 @@ def build_flat_bars(B, mat, ts, qspan):
         objs.append(obj_from_bmesh(bm, "Laces", mat))
     return objs
 
-def build_fin(B, t0, q0, t1, q1, mat, w=0.00085, h=0.0011, ns=6):
+def build_fin(B, t0, q0, t1, q1, mat, w=0.0010, h=0.0014, ns=4):
     path, ups, sc = [], [], []
     for k in range(ns + 1):
         u = k / ns
@@ -841,9 +843,9 @@ def build_fin(B, t0, q0, t1, q1, mat, w=0.00085, h=0.0011, ns=6):
         path.append(B.surf(t, a) - n * 0.0001)
         ups.append(n)
         e = min(k, ns - k)
-        hs = [0.25, 0.8][e] if e < 2 else 1.0
+        hs = 0.3 if e == 0 else 1.0
         sc.append((0.5 + 0.5 * hs, hs))
-    prof = [(w, -0.0003), (w * 0.85, h * 0.6), (w * 0.35, h), (-w * 0.35, h), (-w * 0.85, h * 0.6), (-w, -0.0003)]
+    prof = [(w, -0.0003), (w * 0.75, h * 0.8), (0, h), (-w * 0.75, h * 0.8), (-w, -0.0003)]
     bm = sweep(path, prof, ups, sc, closed=True, caps=True)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     return obj_from_bmesh(bm, "Grip", mat)
@@ -851,24 +853,19 @@ def build_fin(B, t0, q0, t1, q1, mat, w=0.00085, h=0.0011, ns=6):
 def build_grip(B, mat):
     objs = []
     # instep: rows of short fins angled across the vamp in front of the laces
-    t = 0.645
-    k = 0
+    t = 0.64
     while t < 0.875:
-        span = 0.2 - 0.25 * max(0, t - 0.78)
-        sh = 0.010 if k % 2 == 0 else -0.010
-        objs.append(build_fin(B, t - 0.006, -span + 0.02, t + 0.006, span - 0.02 + 0.03, mat))
-        t += 0.0125
-        k += 1
+        span = 0.21 - 0.5 * max(0, t - 0.8)
+        qc = 0.03
+        objs.append(build_fin(B, t, qc - span, t + 0.014, qc - 0.012, mat))
+        objs.append(build_fin(B, t + 0.014, qc + 0.012, t, qc + span, mat))
+        t += 0.0155
     # medial strike zone: slanted fins running down the inside of the forefoot
-    t = 0.44
-    while t < 0.80:
-        objs.append(build_fin(B, t, -0.30, t + 0.045, -0.60, mat))
-        t += 0.0135
-    # lateral: a smaller set along the outside of the forefoot
-    t = 0.56
-    while t < 0.78:
-        objs.append(build_fin(B, t, 0.32, t + 0.035, 0.52, mat, h=0.0009))
-        t += 0.016
+    t = 0.43
+    while t < 0.79:
+        ln = 0.26 + 0.06 * math.sin((t - 0.43) / 0.36 * math.pi)
+        objs.append(build_fin(B, t, -0.31, t + 0.05, -0.31 - ln, mat))
+        t += 0.0155
     return objs
 
 
@@ -893,7 +890,7 @@ def build_tongue(B, mat, fold):
         last = secs[-1]
         C0 = sum(last, Vector()) / len(last)
         X0 = (last[-1] - last[0]).normalized()
-        D = Vector((0, -0.28, 1)).normalized()
+        D = Vector((0, -0.55, 1)).normalized()
         Nr = D.cross(X0).normalized()
         if Nr.y < 0: Nr = -Nr
         local = [((p - C0).dot(X0), (p - C0).dot(Nr)) for p in last]
@@ -924,7 +921,7 @@ def build_tongue(B, mat, fold):
             secs.append(sec_at(ftop - D * (Lr * k / 4), X0, Nr, 1.05 + 0.08 * k / 4, flip=True))
         for k in range(0, 7):
             t = tce + fold["len"] * k / 6
-            hw = (gm + 0.011) * 1.22 / B.halfper(t)
+            hw = (gm + 0.011) * (1.12 + 0.25 * min(k / 2, 1)) / B.halfper(t)
             s = tongue_section(B, t, B.fqc(t), hw, 0.0058 + 0.001 * (1 - k / 6))
             if k == 6:
                 c = sum(s, Vector()) / len(s)
@@ -968,12 +965,12 @@ SPEED = dict(
     H=[(t, h * (0.95 if t > 0.5 else 1.0)) for t, h in COMMON_H],
     zedge=[(0, 0.062), (0.05, 0.060), (0.13, 0.049), (0.22, 0.047), (0.29, 0.055), (0.34, 0.068), (0.37, 0.10)], tcf=0.37,
     extra_s=[0.31, 0.33, 0.35, 0.36, 0.375],
-    rim=[(0, 0.0085), (0.12, 0.007), (0.25, 0.0036), (0.5, 0.003), (0.8, 0.0034), (0.95, 0.005), (1, 0.0065)],
+    rim=[(0, 0.0085), (0.12, 0.007), (0.25, 0.0036), (0.42, 0.0052), (0.55, 0.0032), (0.8, 0.0034), (0.95, 0.0058), (1, 0.0078)],
     hc=[(0, 0.042), (0.07, 0.038), (0.15, 0.022), (0.22, 0.008)], hc_end=0.225, hc_off=0.0014,
-    sock=dict(ztop=0.112, ax=0.028, ay=0.032, dy=0.008, tilt=0.006),
-    grooves=[dict(kind="col", f=0.86, tr=(0.37, 0.665), depth=0.00055),
-             dict(kind="ring", s=0.665, fr=(0.86, 1.0), depth=0.00055),
-             dict(kind="col", f=0.56, tr=(0.30, 0.86), depth=0.00035)],
+    sock=dict(ztop=0.110, ax=0.0265, ay=0.030, dy=0.006, tilt=0.011, rib=0.0005),
+    grooves=[dict(kind="col", f=0.86, tr=(0.37, 0.665), depth=0.0007),
+             dict(kind="ring", s=0.665, fr=(0.86, 1.0), depth=0.0007),
+             dict(kind="col", f=0.44, tr=(0.24, 0.88), depth=0.0005)],
     edge_th=0.0012, nf=44, ns=40,
     studs=[(0.60, -0.80, "chevron", 18), (0.73, -0.86, "chevron", 10), (0.855, -0.62, "chevron", -8),
            (0.60, 0.80, "chevron", -18), (0.72, 0.86, "chevron", -12), (0.845, 0.62, "chevron", 8),
@@ -989,9 +986,9 @@ CONTROL = dict(
     extra_s=[0.27, 0.29, 0.3, 0.31, 0.57, 0.585, 0.6],
     rim=[(0, 0.0095), (0.12, 0.008), (0.25, 0.0048), (0.5, 0.0045), (0.8, 0.0048), (0.95, 0.0065), (1, 0.0075)],
     hc=[(0, 0.054), (0.1, 0.047), (0.2, 0.027), (0.27, 0.009)], hc_end=0.275, hc_off=0.0013,
-    sock=dict(ztop=0.098, ax=0.029, ay=0.034, dy=0.006, tilt=0.004, rows=8),
-    grooves=[dict(kind="col", f=0.94, tr=(0.28, 0.62), depth=0.0004)],
-    edge_th=0.0016, nf=42, ns=38,
+    sock=dict(ztop=0.096, ax=0.0275, ay=0.031, dy=0.005, tilt=0.008, rows=8, rib=0.00045),
+    grooves=[dict(kind="col", f=0.94, tr=(0.28, 0.62), depth=0.0006)],
+    edge_th=0.0016, nf=40, ns=34,
     cone_r=0.0058,
     studs=[(0.70, -0.42, "cone", 0), (0.885, -0.22, "cone", 0),
            (0.58, -0.86, "blade", 12), (0.58, 0.84, "blade", -12), (0.74, 0.86, "blade", -4),
@@ -1011,9 +1008,9 @@ CLASSIC = dict(
     hc=[(0, 0.060), (0.1, 0.054), (0.2, 0.034), (0.29, 0.010)], hc_end=0.30, hc_off=0.0013, hc_groove=0.86,
     grooves=[dict(kind="ring", s=s, fr=(0.42, 1.0), depth=0.00055) for s in (0.715, 0.755, 0.795, 0.835, 0.875, 0.915)]
             + [dict(kind="ring", s=0.665, fr=(0.42, 1.0), depth=0.0008),
-               dict(kind="col", f=0.93, tr=(0.28, 0.645), depth=0.00045),
-               dict(kind="col", f=0.43, tr=(0.28, 0.96), depth=0.0004)],
-    edge_th=0.0019, nf=40, ns=36,
+               dict(kind="col", f=0.93, tr=(0.28, 0.645), depth=0.0006),
+               dict(kind="col", f=0.46, tr=(0.06, 0.96), depth=0.0006)],
+    edge_th=0.0019, nf=36, ns=30,
     cone_r=0.0062,
     studs=[(0.58, -0.78, "cone", 0), (0.58, 0.78, "cone", 0), (0.72, -0.80, "cone", 0), (0.72, 0.80, "cone", 0),
            (0.86, -0.55, "cone", 0), (0.86, 0.55, "cone", 0), (0.70, -0.02, "cone", 0), (0.945, 0.0, "cone", 0),
@@ -1071,7 +1068,7 @@ def build(P):
     if kind == "speed":
         build_sock(B, M["Collar"], False)
         build_flat_bars(B, M["Laces"], [0.405 + 0.044 * k for k in range(6)], 0.105)
-        build_tab(B, M["Accent"], B.sock_top_back + Vector((0, 0.0025, 0.001)), width=0.010, height=0.016)
+        build_tab(B, M["Accent"], B.sock_top_back + Vector((0, 0.0022, 0.0)), width=0.013, height=0.009)
     elif kind == "control":
         build_sock(B, M["Collar"], True)
         build_tongue(B, M["Tongue"], None)
@@ -1080,16 +1077,16 @@ def build(P):
         flat = [(-0.0019, 0.0), (-0.0015, 0.00055), (0.0015, 0.00055), (0.0019, 0.0), (0.0015, -0.00055), (-0.0015, -0.00055)]
         build_laces(B, M["Laces"], rows, flat, 0.0016)
         build_grip(B, M["Grip"])
-        build_tab(B, M["Accent"], B.sock_top_back + Vector((0, 0.0025, 0.001)), width=0.009, height=0.013)
+        build_tab(B, M["Accent"], B.sock_top_back + Vector((0, 0.0022, 0.0)), width=0.012, height=0.009)
     else:
         build_padded_rim(B, M["Collar"])
         build_lining(B, M["Collar"])
-        build_tongue(B, M["Tongue"], dict(rise=0.024, len=0.045, th=0.0019))
+        build_tongue(B, M["Tongue"], dict(rise=0.010, len=0.19, th=0.0019))
         rows = lace_rows(B, 7, tce + 0.016, P["slot"][1] - 0.045)
         build_eyelets(B, M["Accent"], rows)
         rnd = [(0.00135 * math.cos(math.tau * k / 6), 0.00135 * math.sin(math.tau * k / 6)) for k in range(6)]
         build_laces(B, M["Laces"], rows, rnd, 0.0019)
-        build_tab(B, M["Accent"], B.rim_back + Vector((0, 0.002, -0.002)), width=0.009, height=0.012)
+        build_tab(B, M["Accent"], B.rim_back + Vector((0, 0.002, -0.002)), width=0.011, height=0.009)
 
     for o in bpy.context.scene.objects:
         if o.type == "MESH" and o.modifiers:
@@ -1152,12 +1149,12 @@ def colourway(kind, mats):
                 cr.color_ramp.elements[1].color = hexc("#d8ff1e")
                 nt.links.new(mr.outputs["Result"], cr.inputs["Fac"])
                 nz = nt.nodes.new("ShaderNodeTexNoise")
-                nz.inputs["Scale"].default_value = 900
+                nz.inputs["Scale"].default_value = 1400
                 nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
                 cr2 = nt.nodes.new("ShaderNodeValToRGB")
-                cr2.color_ramp.elements[0].position = 0.62
+                cr2.color_ramp.elements[0].position = 0.70
                 cr2.color_ramp.elements[0].color = (1, 1, 1, 1)
-                cr2.color_ramp.elements[1].position = 0.64
+                cr2.color_ramp.elements[1].position = 0.715
                 cr2.color_ramp.elements[1].color = (0.15, 0.1, 0.12, 1)
                 nt.links.new(nz.outputs["Fac"], cr2.inputs["Fac"])
                 mix = nt.nodes.new("ShaderNodeMix")
@@ -1254,7 +1251,7 @@ def render_preview():
 if __name__ == "__main__":
     only = os.environ.get("ONLY")
     for P in (SPEED, CONTROL, CLASSIC):
-        if only and P["name"] != only: continue
+        if (only and P["name"] != only) or os.environ.get("NOBUILD"): continue
         build(P)
     if not os.environ.get("NOPREVIEW"):
         render_preview()

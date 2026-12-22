@@ -1,13 +1,12 @@
 "use client";
 
-import { site } from "@/content/site";
 import { MeshStandardMaterial, type Texture } from "three";
-import { C, display, face, useCanvasTexture } from "./helpers";
 import { drawCrestBadge } from "@/lib/crest";
-
-const barlowFamily = () => getComputedStyle(document.documentElement).getPropertyValue("--font-barlow").trim() || "sans-serif";
+import { C, face, useCanvasTexture } from "./helpers";
 import { crispMaps, preloadModel, useModel } from "./useModel";
 import { Optional } from "./Optional";
+
+const barlowFamily = () => getComputedStyle(document.documentElement).getPropertyValue("--font-barlow").trim() || "sans-serif";
 
 /** Shirt silhouette: soft shoulders, set-in sleeves and a slightly curved hem. */
 function outline(ctx: CanvasRenderingContext2D, side: "back" | "front") {
@@ -33,37 +32,6 @@ function outline(ctx: CanvasRenderingContext2D, side: "back" | "front") {
   ctx.closePath();
 }
 
-/** Our own club crest: a navy shield with a gold edge and the initials. */
-function drawCrest(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number) {
-  const w = size;
-  const h = size * 1.18;
-  ctx.save();
-  ctx.translate(cx, cy - h / 2);
-  const shield = () => {
-    ctx.beginPath();
-    ctx.moveTo(-w / 2, 0);
-    ctx.lineTo(w / 2, 0);
-    ctx.lineTo(w / 2, h * 0.5);
-    ctx.quadraticCurveTo(w / 2, h * 0.86, 0, h);
-    ctx.quadraticCurveTo(-w / 2, h * 0.86, -w / 2, h * 0.5);
-    ctx.closePath();
-  };
-  shield();
-  ctx.fillStyle = C.navy;
-  ctx.fill();
-  ctx.lineWidth = size * 0.07;
-  ctx.strokeStyle = C.gold;
-  ctx.stroke();
-  // a thin band across the top, then the initials
-  ctx.fillStyle = C.gold;
-  ctx.fillRect(-w / 2 + size * 0.12, h * 0.14, w - size * 0.24, size * 0.05);
-  ctx.fillStyle = C.lily;
-  ctx.font = display(size * 0.42, 800);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(site.initials, 0, h * 0.52);
-  ctx.restore();
-}
 
 /**
  * Kit-style numerals: tall and condensed, every number the same height,
@@ -231,7 +199,6 @@ function drawShirt(
   side: "back" | "front",
   number: number,
   name?: string,
-  crest = false,
 ) {
   // Base fabric: a touch off-white so it doesn't blow out under the lights.
   // Fill the whole canvas, not just the shirt, so nothing dark bleeds in at
@@ -360,25 +327,22 @@ function drawShirt(
   }
   ctx.stroke();
 
-  // the club crest as a sleeve badge on the upper arm (my shirt only)
-  if (crest && side === "back") drawCrestBadge(ctx, 74, 112, 46, { font: barlowFamily() });
-
   if (side === "back") {
     if (name) drawKitName(ctx, name, w / 2, NAME_Y, 290, { capHeight: NUMBER_H * 0.29 });
     // Sized like a real kit: about a third of the back's height and at most ~70%
     // of the torso's width, so two-digit numbers keep clear of the side panels.
     drawKitNumber(ctx, String(number), w / 2, name ? NUMBER_Y : 340, NUMBER_H, 200);
   } else {
-    // crest over the heart (the wearer's left), and HUSKIES across the chest
-    drawCrest(ctx, 340, 178, 54);
+    // the club crest over the heart (the wearer's left), and the sponsor across the chest
+    drawCrestBadge(ctx, 336, 172, 62, { font: barlowFamily() });
     ctx.save();
     ctx.fillStyle = C.navy;
-    ctx.fontStretch = "condensed";
-    ctx.font = display(62, 800);
+    ctx.font = `700 46px ${barlowFamily()}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.letterSpacing = "6px";
-    ctx.fillText("HUSKIES", w / 2 + 3, 305);
+    ctx.letterSpacing = "4px";
+    // kept inside the chest, clear of the navy side panels
+    ctx.fillText("EAST GRANBY", w / 2 + 2, 312, 236);
     ctx.restore();
   }
 }
@@ -391,21 +355,27 @@ export function Shirt({
   number,
   name,
   sharpness,
-  crest = false,
+  front = false,
 }: {
-  /** the club crest as a sleeve badge (mine only) */
-  crest?: boolean;
+  /** paint the front too (crest and sponsor): only my shirt, which turns round */
+  front?: boolean;
   number: number;
   name?: string;
   /** Texture scale; named shirts default to 2x so the lettering stays crisp. */
   sharpness?: number;
 }) {
-  const back = useCanvasTexture(512, 600, (ctx, w) => drawShirt(ctx, w, "back", number, name, crest), undefined, sharpness ?? (name ? 2 : 1));
+  const back = useCanvasTexture(512, 600, (ctx, w) => drawShirt(ctx, w, "back", number, name), undefined, sharpness ?? (name ? 2 : 1));
   return (
     <Optional>
-      <ShirtModel back={back} />
+      {front ? <FrontedShirt back={back} number={number} /> : <ShirtModel back={back} />}
     </Optional>
   );
+}
+
+/** My shirt: the back as usual, plus a printed front (crest and sponsor) for when it turns round. */
+function FrontedShirt({ back, number }: { back: Texture; number: number }) {
+  const front = useCanvasTexture(512, 600, (ctx, w) => drawShirt(ctx, w, "front", number), undefined, 2);
+  return <ShirtModel back={back} front={front} />;
 }
 
 /**
@@ -413,8 +383,14 @@ export function Shirt({
  * and cuffs. Its back is mapped exactly to the canvas above, so each player's
  * name, number and trim are painted on as before.
  */
-function ShirtModel({ back }: { back: Texture }) {
+function ShirtModel({ back, front }: { back: Texture; front?: Texture }) {
   const object = useModel("shirt.glb", (mesh, mat) => {
+    if (front && mesh.name === "ShirtFront") {
+      const map = front.clone();
+      map.flipY = false; // glTF UVs
+      map.needsUpdate = true;
+      return crispMaps(new MeshStandardMaterial({ map, roughness: 0.8 }));
+    }
     if (mesh.name !== "ShirtBack") {
       // the front and inside match the painted back's off-white
       if (mat.name === "ShirtFabric") mat.color.set(FABRIC);

@@ -7,7 +7,7 @@ import { AdditiveBlending, Color, MeshBasicMaterial, MeshStandardMaterial, Vecto
 import { projects } from "@/content/projects";
 import { RoundedBox } from "@react-three/drei";
 import { useGLB } from "./loaders";
-import { springOut, prefersReducedMotion, C, smooth, useCanvasTexture, useEased, useIsAt } from "./helpers";
+import { springOut, prefersReducedMotion, C, smooth, useCanvasTexture, useEased, useIsAt, display } from "./helpers";
 import { surfaceMaterial, useSurface, type Surface } from "./surfaces";
 import { preloadModel, useModel } from "./useModel";
 import { Hotspot } from "./Hotspot";
@@ -68,11 +68,37 @@ export function Cup({ scale = 1, color = C.gold, handles = 2 }: { scale?: number
   );
 }
 
+// Each project its own trophy, modelled in Blender (blender/agent-cups/project_trophies.py),
+// with the project's name printed on the brass plaque at its foot.
+const TROPHY_FILES: Record<string, string> = {
+  tabet: assetUrl("/models/trophy-tabet.glb"),
+  watertracker: assetUrl("/models/trophy-watertracker.glb"),
+  "cvc-spectrum-analysis": assetUrl("/models/trophy-cvc.glb"),
+  "abhis-clubhouse": assetUrl("/models/trophy-clubhouse.glb"),
+};
 const CUP_FILE = assetUrl("/models/cabinet-cup.glb");
 
-/** The project trophy, modelled in Blender (public/models/cabinet-cup.glb). */
-function CabinetCup() {
-  const { scene } = useGLB(CUP_FILE);
+function CabinetCup({ slug }: { slug: string }) {
+  const { scene } = useGLB(TROPHY_FILES[slug] ?? CUP_FILE);
+  const title = projects.find((p) => p.slug === slug)?.title ?? "";
+  const plaque = useCanvasTexture(512, 118, (ctx, w, h) => {
+    ctx.fillStyle = "#c9ad6e";
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "rgba(60,40,10,0.5)";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+    // the plaque's UVs run upwards, so the lettering is drawn flipped to read the right way up
+    ctx.save();
+    ctx.translate(0, h);
+    ctx.scale(1, -1);
+    ctx.fillStyle = "#2a1d08";
+    ctx.font = display(64, 700);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.letterSpacing = "3px";
+    ctx.fillText(title.toUpperCase(), w / 2, h / 2 + 3, w - 40);
+    ctx.restore();
+  });
   const object = useMemo(() => {
     const o = scene.clone(true);
     o.traverse((m: Object3D) => {
@@ -81,16 +107,25 @@ function CabinetCup() {
       const mat = (mesh.material as MeshStandardMaterial).clone();
       mat.envMapIntensity = 2.2;
       // mirror-polished gold reflects the dark cabinet and reads as black; satin reads as gold
-      if (mat.name === "Gold") mat.roughness = 0.34;
+      if (mat.name === "Gold") mat.roughness = 0.3;
+      if (mat.name === "Plaque") {
+        const map = plaque.clone();
+        map.flipY = false;
+        map.needsUpdate = true;
+        mat.map = map;
+        mat.color.set("#ffffff");
+        mat.metalness = 0.6;
+        mat.roughness = 0.4;
+      }
       mesh.material = mat;
       mesh.castShadow = true;
     });
     return o;
-  }, [scene]);
-  // the model's base sits on y = 0; the old cup's base top did, so drop it by the base height
-  return <primitive object={object} position-y={-0.0025 / SIZE} />;
+  }, [scene, plaque]);
+  // the project trophies are slimmer than the old cup, so they stand a little larger
+  return <primitive object={object} position-y={-0.0025 / SIZE} scale={1.3} />;
 }
-useGLB.preload(CUP_FILE);
+for (const file of Object.values(TROPHY_FILES)) useGLB.preload(file);
 
 /** Swings the model's two glass doors open by `angle` radians. */
 function swingDoors(cabinet: Object3D, angle: number) {
@@ -158,13 +193,12 @@ function CabinetModel({ walnut }: { walnut: Surface }) {
 preloadModel("cabinet.glb");
 
 /** One project's trophy. Clickable from anywhere: it opens that project and lifts out. */
-// Each trophy its own size and a slight turn, so the row reads as collected over
-// time rather than one cup copied four times.
 const VARIETY: { size: number; turn: number }[] = [
-  { size: 1.0, turn: 0.15 },
-  { size: 0.86, turn: -0.3 },
-  { size: 0.93, turn: 0.45 },
-  { size: 0.8, turn: -0.1 },
+  // each trophy is its own model now; they face the room so their plaques read
+  { size: 1, turn: 0 },
+  { size: 1, turn: 0 },
+  { size: 1, turn: 0 },
+  { size: 1, turn: 0 },
 ];
 
 function Trophy({ index, slug }: { index: number; slug: string }) {
@@ -205,7 +239,7 @@ function Trophy({ index, slug }: { index: number; slug: string }) {
     >
       <group ref={ref}>
         <Optional fallback={<Cup />}>
-          <CabinetCup />
+          <CabinetCup slug={slug} />
         </Optional>
         {/* invisible, generous click target: the cup itself is thin and hard to hit */}
         <mesh position={[0, 0.18, 0]}>
