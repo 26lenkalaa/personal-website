@@ -2,7 +2,8 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { MeshStandardMaterial, type Group, type Mesh, type Object3D, type Texture } from "three";
+import { DataTexture, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, type Group, type Mesh, type Object3D, type Texture } from "three";
+import { isSoftwareRenderer } from "@/lib/renderTier";
 import { C, useCanvasTexture } from "./helpers";
 import { ROOM } from "./Room";
 import { preloadModel, useModel } from "./useModel";
@@ -31,12 +32,96 @@ export function MiniBall({ radius = 0.11, castShadow = true }: { radius?: number
   );
 }
 
+/**
+ * The ball's dimpled finish as a normal map: the same hex lattice of shallow
+ * cups blender/ball_v2.py bakes into the model (8 x 8 per tile, laid out the
+ * same way), at twice the resolution. The model's own 128 px tile gave
+ * each dimple 16 px, which showed as faceted, pixelated cups up close.
+ */
+let dimples: DataTexture | null = null;
+function dimpleNormals() {
+  if (dimples) return dimples;
+  const N = 256;
+  const SPACING = 0.03;
+  const ROW = (SPACING * Math.sqrt(3)) / 2;
+  const W = 8 * SPACING;
+  const H = 8 * ROW;
+  const rr = SPACING * 0.42;
+  const height = new Float32Array(N * N);
+  // rows as Blender stores them, from the bottom of the image up
+  for (let yb = 0; yb < N; yb++) {
+    const py = ((yb + 0.5) / N) * H;
+    const r0 = Math.floor(py / ROW - 0.5);
+    for (let xb = 0; xb < N; xb++) {
+      const px = ((xb + 0.5) / N) * W;
+      let h = 0;
+      for (let r = r0 - 1; r <= r0 + 2; r++) {
+        const cy = (r + 0.5) * ROW;
+        const shift = 0.5 * (((r % 2) + 2) % 2);
+        const c0 = Math.floor(px / SPACING - shift);
+        for (let c = c0 - 1; c <= c0 + 2; c++) {
+          const cx = (c + shift) * SPACING;
+          const q = ((px - cx) ** 2 + (py - cy) ** 2) / rr ** 2;
+          if (q < 1) h -= (1 - q) ** 2;
+        }
+      }
+      height[yb * N + xb] = h;
+    }
+  }
+  const k = 0.0012; // cup depth in ball units, as modelled
+  const data = new Uint8Array(N * N * 4);
+  for (let yb = 0; yb < N; yb++) {
+    for (let xb = 0; xb < N; xb++) {
+      const at = (x: number, y: number) => height[((y + N) % N) * N + ((x + N) % N)];
+      const gx = (at(xb + 1, yb) - at(xb - 1, yb)) / (2 * (W / N));
+      const gy = (at(xb, yb + 1) - at(xb, yb - 1)) / (2 * (H / N));
+      const nx = -gx * k, ny = -gy * k;
+      const len = Math.hypot(nx, ny, 1);
+      // written top row first, as the model's PNG has them
+      const o = ((N - 1 - yb) * N + xb) * 4;
+      data[o] = Math.round((nx / len * 0.5 + 0.5) * 255);
+      data[o + 1] = Math.round((ny / len * 0.5 + 0.5) * 255);
+      data[o + 2] = Math.round((1 / len * 0.5 + 0.5) * 255);
+      data[o + 3] = 255;
+    }
+  }
+  dimples = new DataTexture(data, N, N);
+  dimples.wrapS = dimples.wrapT = RepeatWrapping;
+  dimples.minFilter = LinearMipmapLinearFilter;
+  dimples.generateMipmaps = true;
+  dimples.anisotropy = 8;
+  dimples.needsUpdate = true;
+  return dimples;
+}
+
+// The ball's finishes, tuned once (both balls share the model's materials).
+const tuned = new WeakSet<object>();
+function tuneBall(mat: MeshStandardMaterial) {
+  if (tuned.has(mat)) return;
+  tuned.add(mat);
+  // the sharper dimples (not without a GPU, where they'd only cost time)
+  if (mat.normalMap && !isSoftwareRenderer()) mat.normalMap = dimpleNormals();
+  // A matchball's white is a bright off-white, not paper: at full white the
+  // lit side clipped flat under the room's exposure and lost its roundness and
+  // its dimples. A touch more satin too, so the overhead light makes a soft
+  // highlight rather than a hot spot.
+  if (mat.name === "Ball white") {
+    mat.color.setRGB(0.66, 0.67, 0.69);
+    mat.roughness = 0.36;
+  }
+  // the bonded seams sit in a groove, so they read darker than the panels, not as bright lines
+  if (mat.name === "Ball seam") mat.color.setRGB(0.2, 0.21, 0.23);
+}
+
 function BallModel({ radius, castShadow }: { radius: number; castShadow: boolean }) {
   const { scene } = useGLB(assetUrl("/models/ball.glb"));
   const object = useMemo(() => {
     const o = scene.clone(true);
     o.traverse((m: Object3D) => {
-      if ((m as Mesh).isMesh) m.castShadow = castShadow;
+      const mesh = m as Mesh;
+      if (!mesh.isMesh) return;
+      mesh.castShadow = castShadow;
+      tuneBall(mesh.material as MeshStandardMaterial);
     });
     return o;
   }, [scene, castShadow]);

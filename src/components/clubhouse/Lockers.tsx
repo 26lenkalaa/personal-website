@@ -2,7 +2,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { AdditiveBlending, CanvasTexture, Color, DoubleSide, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, SRGBColorSpace, type Group, type Texture } from "three";
+import { AdditiveBlending, CanvasTexture, Color, DoubleSide, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, SRGBColorSpace, Vector2, type Group, type Texture } from "three";
 import { LOOK } from "./looks";
 import { site } from "@/content/site";
 import { springOut, rng, useCanvasTexture, useEased, useGlowTexture, useIsAt } from "./helpers";
@@ -314,24 +314,56 @@ function LightCone({ strength = 1 }: { strength?: number }) {
 /**
  * The back of a cubicle: vertical oak slats, with the shading a recessed box
  * gets baked in (darker under the header, at the sides and behind the seat).
- * That soft occlusion is most of what makes it read as a real cubicle.
+ * That soft occlusion is most of what makes it read as a real cubicle. The
+ * slats are cut from the photographed oak, each from its own part of the
+ * board so no two match, at about the photo's own resolution (2x), so the
+ * grain holds up in the About close-up instead of a few drawn streaks.
  */
-function useCubicleBack() {
+function useCubicleBack(oak: Surface) {
+  const photo = oak.map?.image as CanvasImageSource | undefined;
+  const drawable = typeof HTMLImageElement !== "undefined" && (photo instanceof HTMLImageElement || photo instanceof HTMLCanvasElement || (typeof ImageBitmap !== "undefined" && photo instanceof ImageBitmap));
   return useCanvasTexture(
     320,
     760,
     (ctx, w, h) => {
       const r = rng(23);
+      const slats = 6;
       ctx.fillStyle = "#8c6a4b";
       ctx.fillRect(0, 0, w, h);
-      // fine vertical grain
-      for (let i = 0; i < 260; i++) {
-        const x = r() * w;
-        ctx.fillStyle = r() < 0.6 ? `rgba(40,22,10,${0.03 + r() * 0.05})` : `rgba(255,232,205,${0.02 + r() * 0.03})`;
-        ctx.fillRect(x, 0, 0.6 + r() * 1.4, h);
+      if (drawable && photo) {
+        // a metre of grain to a photo (about 350 units here), turned so it runs up the slats
+        const size = 350;
+        for (let i = 0; i < slats; i++) {
+          const x0 = (i * w) / slats;
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(x0, 0, w / slats, h);
+          ctx.clip();
+          ctx.translate(x0 + w / slats / 2, 0);
+          ctx.rotate(Math.PI / 2);
+          // each slat from a different part of the photo
+          const along = -r() * size;
+          const across = -size / 2 + (r() - 0.5) * 200;
+          for (let y = along; y < h; y += size) ctx.drawImage(photo, y, across, size, size);
+          ctx.restore();
+        }
+        // the photo's honey oak deepened to the slats' darker tone, each slat a shade apart
+        ctx.globalCompositeOperation = "multiply";
+        for (let i = 0; i < slats; i++) {
+          const k = 214 + Math.round((r() - 0.5) * 18);
+          ctx.fillStyle = `rgb(${k},${k - 10},${k - 18})`;
+          ctx.fillRect((i * w) / slats, 0, w / slats, h);
+        }
+        ctx.globalCompositeOperation = "source-over";
+      } else {
+        // fine vertical grain
+        for (let i = 0; i < 260; i++) {
+          const x = r() * w;
+          ctx.fillStyle = r() < 0.6 ? `rgba(40,22,10,${0.03 + r() * 0.05})` : `rgba(255,232,205,${0.02 + r() * 0.03})`;
+          ctx.fillRect(x, 0, 0.6 + r() * 1.4, h);
+        }
       }
       // slat grooves, each with a lit edge
-      const slats = 6;
       for (let i = 1; i < slats; i++) {
         const x = (i * w) / slats;
         ctx.fillStyle = "rgba(25,14,6,0.55)";
@@ -352,32 +384,36 @@ function useCubicleBack() {
       shade(0, h, 0, h * 0.72, 0.35); // behind and below the seat
     },
     undefined,
-    1,
+    2,
   );
 }
 
 /**
- * Rich navy leather for the seats: the vinyl grain as colour and as a fine
- * pebbled relief, a soft satin coat that catches the downlights on the
- * tufting's crowns, and a faint sheen at grazing angles, as worn hide has.
+ * Rich navy leather for the seats: the vinyl grain as colour, and the leather
+ * scan's own relief as a normal map (stored 8x exaggerated, so it survives
+ * compression; scaled back here to a little over life), which breaks the
+ * downlights' highlights up over the grain the way real hide does instead of
+ * a smooth plastic glint. A thin satin coat catches the lights on the
+ * tufting's crowns, and a faint sheen rims it at grazing angles, as worn hide has.
  */
 function leather(mat: MeshStandardMaterial, vinyl: Surface) {
   const g = grained(mat, vinyl);
   return new MeshPhysicalMaterial({
     map: g.map,
     color: g.color,
-    roughness: 0.52,
-    bumpMap: g.map,
-    bumpScale: 0.5,
-    clearcoat: 0.22,
-    clearcoatRoughness: 0.42,
+    roughness: 0.5,
+    normalMap: vinyl.normalMap ?? null,
+    // y flipped: the model's UVs are glTF's, as GLTFLoader does for its own normal maps
+    normalScale: new Vector2(0.3, -0.3),
+    clearcoat: 0.16,
+    clearcoatRoughness: 0.38,
     sheen: 0.3,
     sheenRoughness: 0.55,
     sheenColor: "#7b8fd6",
   });
 }
 
-function LockerModel({ index, oak, vinyl, back, mine }: { index: number; oak: Surface; vinyl: Surface; back: Texture; mine: boolean }) {
+function LockerModel({ index, oak, timber, vinyl, back, mine }: { index: number; oak: Surface; timber: Surface; vinyl: Surface; back: Texture; mine: boolean }) {
   const object = useModel("locker.glb", (mesh, mat) => {
     mesh.receiveShadow = true;
     // the rail sits in line with the shirts, so the hanger hooks rest on it
@@ -389,7 +425,7 @@ function LockerModel({ index, oak, vinyl, back, mine }: { index: number; oak: Su
       return new MeshStandardMaterial({ map: tex, roughness: 0.6 });
     }
     if (mat.name === "Oak") return surfaceMaterial(oak, { color: OAK, roughness: 0.5, varnish: 0.45 });
-    if (mat.name === "Navy" && mat instanceof MeshStandardMaterial) return LOOK.lockers === "timber" ? surfaceMaterial(oak, { color: TIMBER, roughness: 0.5, varnish: 0.3 }) : lacquer(mat);
+    if (mat.name === "Navy" && mat instanceof MeshStandardMaterial) return LOOK.lockers === "timber" ? surfaceMaterial(timber, { color: TIMBER, roughness: 0.5, varnish: 0.3 }) : lacquer(mat);
     if (mat.name === "Cushion" && mat instanceof MeshStandardMaterial) return leather(mat, vinyl);
     if (mat.name === "Piping" && mat instanceof MeshStandardMaterial) return grained(mat, vinyl);
     if (mat.name === "Downlight") {
@@ -406,13 +442,25 @@ function LockerModel({ index, oak, vinyl, back, mine }: { index: number; oak: Su
 }
 preloadModel("locker.glb");
 
+/**
+ * The oak for the cubicle frames, headers and end panels. Their UVs are laid
+ * out at about 4.8 m to the unit, so the photo once stretched a metre of grain
+ * over nearly five (soft, blocky streaks up close) and ran it front to back
+ * across the uprights. Repeated five times it comes out at about a metre per
+ * photo, as sharp as the texture allows, and turned a quarter so the grain runs
+ * up the uprights and along the headers, as a joiner would cut it.
+ */
+function useTimber() {
+  return useSurface("oak", [5, 5], 0.7, true);
+}
+
 function LockerEnds() {
-  const oak = useSurface("oak", [1, 2.4], 0.7);
+  const timber = useTimber();
   return (
     <primitive
       object={useModel(
         "locker-ends.glb",
-        (_, mat) => (mat.name === "Navy" && mat instanceof MeshStandardMaterial ? (LOOK.lockers === "timber" ? surfaceMaterial(oak, { color: TIMBER, roughness: 0.5, varnish: 0.3 }) : lacquer(mat)) : undefined),
+        (_, mat) => (mat.name === "Navy" && mat instanceof MeshStandardMaterial ? (LOOK.lockers === "timber" ? surfaceMaterial(timber, { color: TIMBER, roughness: 0.5, varnish: 0.3 }) : lacquer(mat)) : undefined),
         { merge: true, light: "locker-ends" },
       )}
     />
@@ -420,13 +468,13 @@ function LockerEnds() {
 }
 preloadModel("locker-ends.glb");
 
-function Locker({ index, oak, vinyl, back }: { index: number; oak: Surface; vinyl: Surface; back: Texture }) {
+function Locker({ index, oak, timber, vinyl, back }: { index: number; oak: Surface; timber: Surface; vinyl: Surface; back: Texture }) {
   const mine = index === MINE;
   return (
     <group position={[lockerX(index), 0, 0]}>
       {/* the cubicle: frame, header, slatted back, shelf, rail, quilted seat; modelled in Blender */}
       <Optional>
-        <LockerModel index={index} oak={oak} vinyl={vinyl} back={back} mine={mine} />
+        <LockerModel index={index} oak={oak} timber={timber} vinyl={vinyl} back={back} mine={mine} />
       </Optional>
       <ShelfItem index={index} />
       {/* the hanger stays on the rail when my shirt lifts out */}
@@ -543,9 +591,10 @@ function Bench({ oak, vinyl }: { oak: Surface; vinyl: Surface }) {
 export function Lockers() {
   // photographic oak (see surfaces.ts)
   const oak = useSurface("oak", [1, 2.4], 0.7);
+  const timber = useTimber();
   // vinyl grain on the upholstery, a few centimetres per repeat over each model's layout
   const vinyl = useSurface("vinyl", [22, 22]);
-  const back = useCubicleBack();
+  const back = useCubicleBack(timber);
   return (
     <Hotspot
       href="/about"
@@ -555,7 +604,7 @@ export function Lockers() {
       labelPosition={[lockerX(MINE), LH + 0.35, 0.4]}
     >
       {Array.from({ length: N }, (_, i) => (
-        <Locker key={i} index={i} oak={oak} vinyl={vinyl} back={back} />
+        <Locker key={i} index={i} oak={oak} timber={timber} vinyl={vinyl} back={back} />
       ))}
       <Bench oak={oak} vinyl={vinyl} />
       <Optional>

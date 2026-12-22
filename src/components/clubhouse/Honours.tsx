@@ -6,6 +6,7 @@ import { assetUrl } from "@/lib/assets";
 import { useGLB } from "./loaders";
 import { C, display, text, useCanvasTexture } from "./helpers";
 import { crispOnCompile, mergeByMaterial } from "./useModel";
+import { useMetalEnvironment } from "./surfaces";
 import { Optional } from "./Optional";
 
 /**
@@ -15,6 +16,7 @@ import { Optional } from "./Optional";
 
 /** A small brass plaque on a stand, engraved with the honour and the year. */
 function Plaque({ title, detail }: { title: string; detail: string }) {
+  const env = useMetalEnvironment();
   const tex = useCanvasTexture(512, 128, (ctx, w, h) => {
     const g = ctx.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, "#d9b86c");
@@ -42,7 +44,8 @@ function Plaque({ title, detail }: { title: string; detail: string }) {
       </mesh>
       <mesh position={[0, 0.028, 0.0045]}>
         <planeGeometry args={[0.23, 0.054]} />
-        <meshStandardMaterial map={tex} metalness={0.6} roughness={0.35} onBeforeCompile={crispOnCompile} />
+        {/* brushed brass, reflecting a lit room (useMetalEnvironment) so it reads as metal, not card */}
+        <meshStandardMaterial map={tex} metalness={0.7} roughness={0.38} envMap={env} envMapIntensity={1.1} onBeforeCompile={crispOnCompile} />
       </mesh>
     </group>
   );
@@ -55,6 +58,7 @@ function Plaque({ title, detail }: { title: string; detail: string }) {
  */
 function Model({ file, scale, rotationY = 0, lift = 0 }: { file: string; scale: number; rotationY?: number; lift?: number }) {
   const { scene } = useGLB(assetUrl(`/models/${file}`));
+  const env = useMetalEnvironment();
   const object = useMemo(() => {
     const o = scene.clone(true);
     const copies = new Map<Material, MeshStandardMaterial>();
@@ -67,10 +71,22 @@ function Model({ file, scale, rotationY = 0, lift = 0 }: { file: string; scale: 
         if (!mat) {
           mat = source.clone();
           mat.envMapIntensity = 2.2;
-          // polished silver mirrors the dark room and reads as black; a satin finish reads as silver
+          // The metals reflect a lit room all round (useMetalEnvironment): the
+          // room's own reflections are black towards its open front, which the
+          // honours face, so the silver cups came out black.
+          if (mat.metalness > 0.5) mat.envMap = env;
+          // polished gold: its own warm reflectance, satin enough to keep its shape
+          if (mat.name.startsWith("Gold")) {
+            mat.color.setRGB(0.9, 0.6, 0.2);
+            mat.roughness = Math.min(mat.roughness, 0.28);
+            mat.envMapIntensity = 1.6;
+          }
+          // polished silver: bright and faintly cool, with the room's light
+          // strips and walls showing in it, so the cups read as silver
           if (mat.name === "Silver") {
-            mat.roughness = 0.3;
-            mat.envMapIntensity = 2.8;
+            mat.color.setRGB(0.6, 0.62, 0.65);
+            mat.roughness = 0.2;
+            mat.envMapIntensity = 1.5;
           }
           copies.set(source, mat);
         }
@@ -79,7 +95,7 @@ function Model({ file, scale, rotationY = 0, lift = 0 }: { file: string; scale: 
     });
     // parts sharing a finish draw as one mesh (the golden boot is 2, not 20)
     return mergeByMaterial(o);
-  }, [scene]);
+  }, [scene, env]);
   return <primitive object={object} scale={scale} rotation-y={rotationY} position-y={lift} />;
 }
 
