@@ -211,8 +211,16 @@ def meshes_under(root):
     return out
 
 prop_names = set()
+# Props with their own bake script, whose light this room-wide bake would get
+# wrong (the tunnel's light columns are lights there, plain pictures here):
+#   tunnel  -> agent-architecture/tunnel_v3.py
+#   cabinet -> agent-cabinet/cabinet/bake_cabinet.py
+OWN_BAKE = {"tunnel", "cabinet"}
 for root in [o for o in s.objects if PROPS and o.name.startswith("bake:")]:
     group = root.name[len("bake:"):]
+    if group in OWN_BAKE and os.environ.get("FORCE_OWN_BAKE") != "1":
+        print("skipping", group, "(it has its own bake script; FORCE_OWN_BAKE=1 to bake it here)")
+        continue
     kind = group.rsplit("-", 1)[0] if group.rsplit("-", 1)[-1].isdigit() else group
     size = PROP_SIZES.get(kind, 512)
     meshes = [m for m in meshes_under(root) if len(m.data.uv_layers) >= 2 and m.material_slots]
