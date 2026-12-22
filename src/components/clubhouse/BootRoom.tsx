@@ -2,21 +2,22 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { AdditiveBlending, CanvasTexture, Color, DoubleSide, Euler, Matrix4, MeshBasicMaterial, MeshStandardMaterial, MultiplyBlending, NoColorSpace, SRGBColorSpace, Vector3, type Group } from "three";
+import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, LinearFilter, MeshBasicMaterial, MeshStandardMaterial, MultiplyBlending, NoColorSpace, SRGBColorSpace, Vector3, type Group } from "three";
 import { posts, type Post } from "@/content/posts";
 import { postDate } from "@/lib/postFormat";
 import { springOut, C, rng, useCanvasTexture, useEased, useIsAt } from "./helpers";
 import { surfaceMaterial, useSurface, type Surface } from "./surfaces";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
-import { Boot, COLOURWAYS, type BootStyle } from "./Boot";
+import { BootSet, COLOURWAYS, type BootStyle, type PlacedBoot } from "./Boot";
 import { crispMaps, preloadModel, useModel } from "./useModel";
 import { Optional } from "./Optional";
 import { MiniBall } from "./Props";
 
 /**
  * The Blog spot: a boot-room wall. Walnut boot cubbies below (modelled in
- * Blender, public/models/bootroom.glb) and a framed cork board above, where
+ * Blender, public/models/bootroom.glb), a pair of boots standing in each, and
+ * a framed cork board above, where
  * each post is a pinned newspaper clipping, alongside a stat sheet, a ticket
  * stub and a note. Same footprint and place as the bookshelf it replaced.
  */
@@ -382,138 +383,183 @@ function Note() {
   return <Sheet map={map} size={[0.24, 0.16]} position={[0.06, 1.3]} tilt={0.06} pin="#7fb2ff" />;
 }
 
-// One pair in each cubby, every pair different (as left by different players).
+// Eight cubbies, a pair of boots in each, every pair different (as left by
+// different players): left to right, the bottom row then the top. Some came
+// in muddy, some were cleaned.
 const CUBBY_X = [-0.6469, -0.2156, 0.2156, 0.6469];
 const CUBBY_FLOOR = [0.105, 0.545];
-const PAIRS: BootStyle[] = [
-  { ...COLOURWAYS.tanLeather, kind: "classic", pose: "neat", mud: true },
-  { ...COLOURWAYS.chromeStrike, kind: "speed", pose: "angled" },
-  { ...COLOURWAYS.midnightShard, kind: "control", pose: "tipped", mud: true },
-  { ...COLOURWAYS.iceSplit, kind: "speed", pose: "apart" },
-  { ...COLOURWAYS.sunsetAmber, kind: "speed", pose: "angled" },
-  { ...COLOURWAYS.ultraviolet, kind: "speed", pose: "neat" },
-  { ...COLOURWAYS.tealStorm, kind: "control", pose: "apart" },
-  { ...COLOURWAYS.marbleWhite, kind: "classic", pose: "angled" },
+type Stance = "neat" | "splayed" | "staggered" | "apart";
+const PAIRS: { style: BootStyle; stance: Stance }[] = [
+  { style: { ...COLOURWAYS.tanLeather, kind: "classic", pose: "neat", mud: true }, stance: "neat" },
+  { style: { ...COLOURWAYS.chromeStrike, kind: "speed", pose: "angled" }, stance: "splayed" },
+  { style: { ...COLOURWAYS.midnightShard, kind: "control", pose: "neat", mud: true }, stance: "staggered" },
+  { style: { ...COLOURWAYS.iceSplit, kind: "speed", pose: "apart" }, stance: "apart" },
+  { style: { ...COLOURWAYS.sunsetAmber, kind: "speed", pose: "angled" }, stance: "splayed" },
+  { style: { ...COLOURWAYS.ultraviolet, kind: "speed", pose: "neat" }, stance: "staggered" },
+  { style: { ...COLOURWAYS.tealStorm, kind: "control", pose: "apart", mud: true }, stance: "apart" },
+  { style: { ...COLOURWAYS.marbleWhite, kind: "classic", pose: "neat" }, stance: "neat" },
 ];
-const POSES: Record<BootStyle["pose"], [number, number][]> = {
+// How a pair was set down: [x, z, turn] for the left boot, then the right
+// (a positive turn swings the toe to the right). Never quite square: toes
+// splay a little, one boot sits back. Spaced so heels and toes stay apart.
+const STANCES: Record<Stance, [number, number, number][]> = {
   neat: [
-    [-0.06, 0],
-    [0.06, 0],
+    [-0.056, 0.004, -0.04],
+    [0.058, -0.008, 0.05],
   ],
-  angled: [
-    [-0.07, 0.25],
-    [0.06, -0.15],
+  splayed: [
+    [-0.08, 0, -0.22],
+    [0.08, -0.016, 0.16],
   ],
-  tipped: [
-    [-0.06, 0.1],
-    [0.07, -0.4],
+  staggered: [
+    [-0.06, -0.035, 0.03],
+    [0.062, 0.02, -0.07],
   ],
   apart: [
-    [-0.1, 0.3],
-    [0.09, -0.25],
+    [-0.09, 0.012, -0.3],
+    [0.088, -0.02, 0.24],
   ],
 };
+// the pairs stand a touch back of the cubby's middle
+const PAIR_Z = -0.02;
 
-function CubbyBoots() {
-  return (
-    <>
-      {PAIRS.map((style, i) => {
-        // two cubbies hold socks and shin pads instead (see KitDetail)
-        if (i === 3 || i === 4) return null;
-        const x = CUBBY_X[i % 4];
-        const y = CUBBY_FLOOR[i < 4 ? 0 : 1];
-        return (
-          <group key={i} position={[x, y, -0.02]}>
-            {POSES[style.pose].map(([dx, ry], j) => (
-              <group key={j} position={[dx, 0, 0]} rotation-y={ry}>
-                <Boot style={style} />
-              </group>
-            ))}
-          </group>
-        );
-      })}
-    </>
-  );
-}
+/** Every boot in the cubbies, standing on its cubby floor. */
+const CUBBY_BOOTS: PlacedBoot[] = PAIRS.flatMap(({ style, stance }, i) =>
+  STANCES[stance].map(([dx, dz, turn]) => ({
+    style,
+    at: [CUBBY_X[i % 4] + dx, CUBBY_FLOOR[i < 4 ? 0 : 1], PAIR_Z + dz] as [number, number, number],
+    turn,
+  })),
+);
 
-let cubbyShade: { back: CanvasTexture; floor: CanvasTexture } | null = null;
+let shadeAtlas: CanvasTexture | null = null;
+// The shade atlas: three 128 px squares side by side, 8 px apart. Each is read
+// 2 px in from its edges, so no square bleeds into the next.
+const ATLAS_W = 400;
+const SQUARE = (k: number) => {
+  const x = k * 136;
+  return { u0: (x + 2) / ATLAS_W, u1: (x + 126) / ATLAS_W, v0: 2 / 128, v1: 126 / 128 };
+};
 /**
  * The shade inside each cubby, as light baked into a box would fall: the back
- * darkens into its corners and under the shelf above, and the floor darkens
- * towards the back. Multiplied over the live light, so the boots sit in the
+ * darkens into its corners and under the shelf above (square 0), the floor
+ * darkens towards the back (square 1), and every boot sits in a soft contact
+ * shadow (square 2). Multiplied over the live light, so the boots sit in the
  * unit rather than in front of it.
  */
-function getCubbyShade() {
-  if (!cubbyShade) {
-    const make = (draw: (ctx: CanvasRenderingContext2D) => void) => {
-      const c = document.createElement("canvas");
-      c.width = c.height = 128;
-      const ctx = c.getContext("2d")!;
-      draw(ctx);
-      const t = new CanvasTexture(c);
-      // the grey levels are the shade factors themselves, not sRGB colours
-      t.colorSpace = NoColorSpace;
-      return t;
-    };
-    const back = make((ctx) => {
-      ctx.fillStyle = "#8a8a8a";
-      ctx.fillRect(0, 0, 128, 128);
-      // lighter towards the open bottom middle, where the room's light reaches in
-      const g = ctx.createRadialGradient(64, 104, 0, 64, 104, 90);
-      g.addColorStop(0, "rgba(255,255,255,0.75)");
-      g.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 128, 128);
-      // and darkest right under the shelf above and into the side corners
-      const top = ctx.createLinearGradient(0, 0, 0, 40);
-      top.addColorStop(0, "rgba(0,0,0,0.45)");
-      top.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = top;
-      ctx.fillRect(0, 0, 128, 40);
-      for (const [x0, x1] of [[0, 18], [128, 110]]) {
-        const side = ctx.createLinearGradient(x0, 0, x1, 0);
-        side.addColorStop(0, "rgba(0,0,0,0.35)");
-        side.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = side;
-        ctx.fillRect(Math.min(x0, x1), 0, 18, 128);
-      }
-    });
-    const floor = make((ctx) => {
-      // v runs from the back (top of the canvas) to the front
-      const g = ctx.createLinearGradient(0, 0, 0, 128);
-      g.addColorStop(0, "#7a7a7a");
-      g.addColorStop(0.7, "#e4e4e4");
-      g.addColorStop(1, "#ffffff");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 128, 128);
-    });
-    cubbyShade = { back, floor };
+function getShadeAtlas() {
+  if (!shadeAtlas) {
+    const c = document.createElement("canvas");
+    c.width = ATLAS_W;
+    c.height = 128;
+    const ctx = c.getContext("2d")!;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, ATLAS_W, 128);
+    // the back
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, 128, 128);
+    ctx.clip();
+    ctx.fillStyle = "#8a8a8a";
+    ctx.fillRect(0, 0, 128, 128);
+    // lighter towards the open bottom middle, where the room's light reaches in
+    const g = ctx.createRadialGradient(64, 104, 0, 64, 104, 90);
+    g.addColorStop(0, "rgba(255,255,255,0.75)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    // and darkest right under the shelf above and into the side corners
+    const top = ctx.createLinearGradient(0, 0, 0, 40);
+    top.addColorStop(0, "rgba(0,0,0,0.45)");
+    top.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = top;
+    ctx.fillRect(0, 0, 128, 40);
+    for (const [x0, x1] of [[0, 18], [128, 110]]) {
+      const side = ctx.createLinearGradient(x0, 0, x1, 0);
+      side.addColorStop(0, "rgba(0,0,0,0.35)");
+      side.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = side;
+      ctx.fillRect(Math.min(x0, x1), 0, 18, 128);
+    }
+    ctx.restore();
+    // the floor: v runs from the back (top of the square) to the front
+    const f = ctx.createLinearGradient(0, 0, 0, 128);
+    f.addColorStop(0, "#7a7a7a");
+    f.addColorStop(0.7, "#e4e4e4");
+    f.addColorStop(1, "#ffffff");
+    ctx.fillStyle = f;
+    ctx.fillRect(136, 0, 128, 128);
+    // a boot's contact shadow: darkest under the sole, a soft falloff around it
+    ctx.save();
+    ctx.translate(272 + 64, 64);
+    const blob = ctx.createRadialGradient(0, 0, 0, 0, 0, 62);
+    blob.addColorStop(0, "rgb(40,40,40)");
+    blob.addColorStop(0.55, "rgb(64,64,64)");
+    blob.addColorStop(0.7, "rgb(125,125,125)");
+    blob.addColorStop(0.85, "rgb(205,205,205)");
+    blob.addColorStop(1, "rgb(255,255,255)");
+    ctx.fillStyle = blob;
+    ctx.fillRect(-64, -64, 128, 128);
+    ctx.restore();
+    shadeAtlas = new CanvasTexture(c);
+    // the grey levels are the shade factors themselves, not sRGB colours
+    shadeAtlas.colorSpace = NoColorSpace;
+    shadeAtlas.generateMipmaps = false;
+    shadeAtlas.minFilter = LinearFilter;
   }
-  return cubbyShade;
+  return shadeAtlas;
+}
+
+/**
+ * All the cubbies' shade and the boots' contact shadows as one mesh (one draw
+ * instead of one per plane): each is a quad given as its centre, its two half
+ * axes, and the atlas square it shows.
+ */
+function useShadeGeometry() {
+  return useMemo(() => {
+    const quads: { c: Vector3; u: Vector3; v: Vector3; k: number }[] = [];
+    for (const y of CUBBY_FLOOR)
+      for (const x of CUBBY_X) {
+        // the back panel, and the floor (its texture's top edge at the back)
+        quads.push({ c: new Vector3(x, y + 0.205, -0.199), u: new Vector3(0.205, 0, 0), v: new Vector3(0, 0.205, 0), k: 0 });
+        quads.push({ c: new Vector3(x, y + 0.001, -0.02), u: new Vector3(0.205, 0, 0), v: new Vector3(0, 0, -0.18), k: 1 });
+      }
+    // under each boot, along its length, falling a little behind it (the light is in front)
+    for (const b of CUBBY_BOOTS) {
+      const along = new Vector3(Math.sin(b.turn), 0, Math.cos(b.turn));
+      // (across x along points up, so the quad faces up)
+      const across = new Vector3(-along.z, 0, along.x);
+      const c = new Vector3(...b.at).addScaledVector(along, -0.008);
+      c.y += 0.0015;
+      c.z -= 0.01;
+      quads.push({ c, u: across.multiplyScalar(0.085), v: along.multiplyScalar(0.185), k: 2 });
+    }
+    const pos: number[] = [];
+    const uv: number[] = [];
+    const index: number[] = [];
+    quads.forEach(({ c, u, v, k }, i) => {
+      const { u0, u1, v0, v1 } = SQUARE(k);
+      for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        pos.push(c.x + su * u.x + sv * v.x, c.y + su * u.y + sv * v.y, c.z + su * u.z + sv * v.z);
+        uv.push(su < 0 ? u0 : u1, sv < 0 ? v0 : v1);
+      }
+      index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+    });
+    const g = new BufferGeometry();
+    g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+    g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+    g.setIndex(index);
+    g.computeBoundingSphere();
+    return g;
+  }, []);
 }
 
 function CubbyShade() {
-  const { back, floor } = getCubbyShade();
-  const mat = (map: CanvasTexture) => (
-    <meshBasicMaterial map={map} transparent premultipliedAlpha blending={MultiplyBlending} depthWrite={false} toneMapped={false} polygonOffset polygonOffsetFactor={-2} />
-  );
+  const geometry = useShadeGeometry();
   return (
-    <>
-      {CUBBY_FLOOR.flatMap((y) =>
-        CUBBY_X.map((x) => (
-          <group key={`${x}:${y}`} position={[x, y, 0]}>
-            <mesh position={[0, 0.205, -0.199]}>
-              <planeGeometry args={[0.41, 0.41]} />
-              {mat(back)}
-            </mesh>
-            <mesh position={[0, 0.001, -0.02]} rotation-x={-Math.PI / 2}>
-              <planeGeometry args={[0.41, 0.36]} />
-              {mat(floor)}
-            </mesh>
-          </group>
-        )),
-      )}
-    </>
+    <mesh geometry={geometry} raycast={() => null}>
+      <meshBasicMaterial map={getShadeAtlas()} transparent premultipliedAlpha blending={MultiplyBlending} depthWrite={false} toneMapped={false} polygonOffset polygonOffsetFactor={-2} />
+    </mesh>
   );
 }
 
@@ -574,56 +620,7 @@ function Brush({ position, ry = 0 }: { position: [number, number, number]; ry?: 
   );
 }
 
-/** A pair of rolled match socks. */
-function Socks({ position, color, band }: { position: [number, number, number]; color: string; band: string }) {
-  return (
-    <group position={position}>
-      {[-0.045, 0.045].map((x, i) => (
-        <group key={x} position={[x, 0.035, i ? 0.02 : 0]} rotation={[0, i ? 0.5 : -0.3, Math.PI / 2]}>
-          <mesh castShadow>
-            <capsuleGeometry args={[0.034, 0.06, 6, 14]} />
-            <meshStandardMaterial color={color} roughness={0.95} />
-          </mesh>
-          <mesh>
-            <cylinderGeometry args={[0.0355, 0.0355, 0.018, 16, 1, true]} />
-            <meshStandardMaterial color={band} roughness={0.95} />
-          </mesh>
-        </group>
-      ))}
-    </group>
-  );
-}
-
-// A boot's model points its toe along +z with the studs down (-y). Hung by the
-// laces: its side faces the room (+z), the toe points down and the sole out to the side.
-// (columns are where the model's x, y and z axes end up; both right-handed)
-const HANG_LEFT = new Euler().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(0, 0, 1), new Vector3(-1, 0, 0), new Vector3(0, -1, 0)));
-const HANG_RIGHT = new Euler().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(0, 0, -1), new Vector3(1, 0, 0), new Vector3(0, -1, 0)));
-
-/** A pair of boots hung from a peg by their laces, toes down. */
-function HungBoots({ x, style }: { x: number; style: BootStyle }) {
-  return (
-    <group position={[x, 0.975, 0.285]}>
-      {/* the laces, from the peg down to each boot */}
-      {[-0.03, 0.03].map((dx) => (
-        <mesh key={dx} position={[dx, -0.05, 0]} rotation-z={dx > 0 ? -0.35 : 0.35}>
-          <cylinderGeometry args={[0.0025, 0.0025, 0.11, 6]} />
-          <meshStandardMaterial color="#e9e6df" roughness={0.9} />
-        </mesh>
-      ))}
-      {[-1, 1].map((side) => (
-        // side-on to the room, toe down, sole facing outwards; each turned a little differently
-        <group key={side} position={[side * 0.045, -0.2, side * 0.012]} rotation={[0, side * 0.3, side * 0.06]}>
-          <group rotation={side < 0 ? HANG_LEFT : HANG_RIGHT}>
-            <Boot style={style} />
-          </group>
-        </group>
-      ))}
-    </group>
-  );
-}
-
-/** The kit that lives on and in the unit, so it reads as a working boot room. */
+/** The kit on the worktop, so it reads as a working boot room. */
 function KitDetail() {
   return (
     <>
@@ -634,24 +631,9 @@ function KitDetail() {
       <Tape position={[-0.32, 1.03, 0.06]} color="#f3f1ec" />
       <Tape position={[-0.24, 1.03 + 0.038, 0.05]} color={C.navy} lying />
       <Brush position={[-0.58, 1.03, 0.04]} ry={0.35} />
-      {/* hung from the pegs */}
-      <HungBoots x={-0.5375} style={{ ...COLOURWAYS.skyline, kind: "speed", pose: "neat", mud: true }} />
-      <HungBoots x={0.3225} style={{ ...COLOURWAYS.voltSurge, kind: "control", pose: "neat" }} />
-      {/* rolled socks and shin pads in the end cubbies */}
-      <Socks position={[0.6469, CUBBY_FLOOR[0] + 0.005, 0.0]} color="#f3f1ec" band={C.navy} />
-      <group position={[-0.6469, CUBBY_FLOOR[1], -0.02]} rotation-y={0.3}>
-        <Optional>
-          <ShinPads />
-        </Optional>
-      </group>
     </>
   );
 }
-
-function ShinPads() {
-  return <primitive object={useModel("shinpads.glb", undefined, { merge: true })} />;
-}
-preloadModel("shinpads.glb");
 
 /** The unit itself, modelled in Blender. */
 function UnitModel({ walnut }: { walnut: Surface }) {
@@ -707,7 +689,8 @@ export function BootRoom() {
       <Polaroid />
 
       <CubbyShade />
-      <CubbyBoots />
+      {/* every boot in the cubbies, drawn together */}
+      <BootSet boots={CUBBY_BOOTS} />
       <KitDetail />
 
     </Hotspot>
