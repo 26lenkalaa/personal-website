@@ -550,7 +550,7 @@ export function Room() {
     512,
     512,
     (ctx, w, h) => {
-      const base = "#5a6482";
+      const base = LOOK.ceiling === "acoustic" ? "#3a4256" : "#5a6482";
       ctx.fillStyle = base;
       ctx.fillRect(0, 0, w, h);
       const r = rng(5);
@@ -578,8 +578,11 @@ export function Room() {
           else ctx.fillRect(dir > 0 ? 0 : w - 9, 0, 9, h);
         }
       };
-      seam(true);
-      seam(false);
+      // the acoustic ceiling is seamless plaster: only a faint panel line every few tiles
+      if (LOOK.ceiling !== "acoustic") {
+        seam(true);
+        seam(false);
+      }
     },
     [(HALF * 2) / 0.6, depth / 0.6],
   );

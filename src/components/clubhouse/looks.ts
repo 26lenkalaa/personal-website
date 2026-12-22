@@ -34,6 +34,8 @@ export type Look = {
   wall?: string;
   /** light maps baked for this look (public/lightmaps/<bake>), instead of the shipped ones */
   bake?: "matchday";
+  /** "acoustic": a dark seamless ceiling instead of office tiles */
+  ceiling?: "acoustic";
   /** halo-lit motto letters */
   halo?: boolean;
   /** warm LED strips under each locker's shelf, washing down the slats */
@@ -84,6 +86,7 @@ export const LOOKS: Record<string, Look> = {
     backlight: true,
     halo: true,
     bake: "matchday",
+    ceiling: "acoustic",
   },
   // Morning at the training ground: high key, soft and neutral, like a
   // photograph of a real modern dressing room.
