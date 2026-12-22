@@ -474,7 +474,7 @@ def build_upper(B, mat):
     uv = bm.loops.layers.uv.new("UVMap")
     for f in bm.faces:
         for l in f.loops:
-            l[uv] = ((l.vert.co.y - y0) / (y1 - y0), (l.vert.co.z - z0) / (z1 - z0))
+            l[uv].uv = ((l.vert.co.y - y0) / (y1 - y0), (l.vert.co.z - z0) / (z1 - z0))
     print(f"UV: u=(y-{y0:.4f})/{y1 - y0:.4f}  v=(z-{z0:.4f})/{z1 - z0:.4f}")
     B.uvinfo = (y0, y1, z0, z1)
     return obj_from_bmesh(bm, "Upper", mat)
@@ -1179,6 +1179,7 @@ def render_preview():
     s = bpy.context.scene
     kinds = ["speed", "control", "classic"]
     for i, kind in enumerate(kinds):
+        if not os.path.exists(os.path.join(OUT_DIR, f"boot-{kind}.glb")): continue
         before = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=os.path.join(OUT_DIR, f"boot-{kind}.glb"))
         new = [o for o in bpy.data.objects if o not in before]

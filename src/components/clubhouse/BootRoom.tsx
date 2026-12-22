@@ -587,6 +587,7 @@ function UnitModel({ walnut }: { walnut: Surface }) {
     mesh.receiveShadow = true;
     if (mat.name === "Walnut") return surfaceMaterial(walnut, { color: "#6e4c31", roughness: 0.45, varnish: 0.4 });
     if (mat.name === "BackPanel") return surfaceMaterial(walnut, { color: "#3b2819", roughness: 0.7 });
+    if (mat.name === "WalnutEndGrain") return surfaceMaterial(walnut, { color: "#3e2a1c", roughness: 0.6 });
     if (mat.name === "Cork") return crispMaps(new MeshStandardMaterial({ map: cork, roughness: 0.95, color: "#ffffff" }));
     if (mat.name === "LED") return new MeshBasicMaterial({ color: new Color(1.2, 1.08, 0.9), toneMapped: false });
   }, { merge: true });
@@ -601,7 +602,8 @@ function Scarf() {
 preloadModel("scarf.glb");
 
 export function BootRoom() {
-  const walnut = useSurface("walnut", [0.5, 0.5], 0.6);
+  // the model's UVs are in metres with the grain along u, matching the veneer scan's 1 m tile
+  const walnut = useSurface("walnut", [1, 1], 0.6);
   // newest post first
   const ordered = useMemo(() => [...posts].sort((a, b) => b.date.localeCompare(a.date)), []);
   return (
