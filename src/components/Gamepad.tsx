@@ -103,6 +103,19 @@ export function Gamepad() {
           const from = at >= 0 ? at : n > 0 ? -1 : stations.length;
           router.push(stations[(from + n + stations.length) % stations.length].href);
         };
+        // An enlarged diagram or screenshot is open over the page: the back
+        // button closes it (a made-up Escape key doesn't close a native
+        // dialog), and nothing navigates away underneath it.
+        const dialog = document.querySelector<HTMLDialogElement>("dialog[open]");
+        if (dialog) {
+          if (press(EAST, b(EAST))) dialog.close();
+          press(LB, b(LB));
+          press(RB, b(RB));
+          // the bottom button presses what has focus in it (its Close button)
+          if (press(SOUTH, b(SOUTH))) (document.activeElement as HTMLElement | null)?.click?.();
+          frame = requestAnimationFrame(tick);
+          return;
+        }
         if (press(LB, b(LB))) step(-1);
         if (press(RB, b(RB))) step(1);
         if (at < 0) {
@@ -115,7 +128,11 @@ export function Gamepad() {
           if (right) key("ArrowRight");
           if (press(SOUTH, b(SOUTH))) (document.activeElement as HTMLElement | null)?.click?.();
         }
-        if (press(EAST, b(EAST)) && path !== "/") key("Escape");
+        if (press(EAST, b(EAST))) {
+          // the simple view has no Escape of its own: back to the room
+          if (path.startsWith("/simple")) router.push("/");
+          else if (path !== "/") key("Escape");
+        }
       }
       frame = requestAnimationFrame(tick);
     };

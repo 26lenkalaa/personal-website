@@ -1,6 +1,29 @@
 "use client";
 
-import { Color, MeshBasicMaterial, MeshStandardMaterial, type BufferGeometry, type Texture } from "three";
+import { useRoomReady } from "@/lib/roomReady";
+import { useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  AdditiveBlending,
+  BoxGeometry,
+  CanvasTexture,
+  Color,
+  CylinderGeometry,
+  MathUtils,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  PlaneGeometry,
+  Raycaster,
+  Sphere,
+  Vector3,
+  type BufferGeometry,
+  type Group,
+  type Intersection,
+  type Mesh,
+  type Object3D,
+  type Texture,
+} from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { C, face, useCanvasTexture } from "./helpers";
 import { TYPE } from "./looks";
 import { crispMaps, preloadModel, useModel } from "./useModel";
@@ -82,6 +105,168 @@ function SignModel({ width, height, tex, glow }: { width: number; height: number
 }
 preloadModel("sign.glb");
 
+// The plaque's back face (its recessed mount), from the model.
+const BACK_Z = -0.0125;
+
+/**
+ * How each sign is held up. Signs are placed by the objects they label (above
+ * a locker, on a cabinet, over the tunnel), and some sat a few centimetres
+ * clear of whatever was behind or below them with nothing holding them: they
+ * read as floating. Once the room has loaded, each sign looks behind and below
+ * itself, once, and gets the hardware that matches: stand-offs and a soft
+ * shadow if it's on a wall, a pair of flat steel feet if it stands on top of
+ * something.
+ */
+type Mount = { back: number | null; below: number | null };
+
+const probe = new Raycaster();
+const origin = new Vector3();
+const direction = new Vector3();
+const toCentre = new Vector3();
+const closest = new Vector3();
+const bounds = new Sphere();
+
+/** Whether a mesh is something a sign could be fixed to: drawn, opaque, not a glow or click target. */
+function solid(object: Object3D) {
+  const mesh = object as Mesh;
+  if (!mesh.isMesh) return false;
+  for (let o: Object3D | null = object; o; o = o.parent) if (!o.visible) return false;
+  const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  return materials.some(
+    (m) => m.visible && m.colorWrite && !(m.transparent && (m.blending === AdditiveBlending || m.opacity < 0.6 || !m.depthWrite)),
+  );
+}
+
+/** Distance to the first solid surface along a ray from a point in `self`'s frame, or null within `far`. */
+function distanceTo(scene: Object3D, self: Object3D, from: [number, number, number], dir: [number, number, number], far: number) {
+  origin.set(...from).applyMatrix4(self.matrixWorld);
+  direction.set(...dir).transformDirection(self.matrixWorld);
+  probe.set(origin, direction);
+  probe.far = far;
+  const hits: Intersection[] = [];
+  scene.traverse((o) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh || !solid(mesh)) return;
+    for (let p: Object3D | null = o; p; p = p.parent) if (p === self) return;
+    // only meshes whose bounds reach the ray's short span get the per-triangle test
+    if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+    bounds.copy(mesh.geometry.boundingSphere!).applyMatrix4(mesh.matrixWorld);
+    const t = MathUtils.clamp(toCentre.subVectors(bounds.center, origin).dot(direction), 0, far);
+    if (closest.copy(origin).addScaledVector(direction, t).distanceTo(bounds.center) > bounds.radius) return;
+    mesh.raycast(probe, hits);
+  });
+  let best: number | null = null;
+  for (const h of hits) if (h.distance <= far && (best === null || h.distance < best)) best = h.distance;
+  return best;
+}
+
+function useMount(group: React.RefObject<Group | null>, width: number, height: number) {
+  const scene = useThree((s) => s.scene);
+  const roomReady = useRoomReady();
+  const [mount, setMount] = useState<Mount | null>(null);
+  useEffect(() => {
+    if (!roomReady) return;
+    const look = () => {
+      const g = group.current;
+      if (!g) return false;
+      g.updateWorldMatrix(true, false);
+      const back = distanceTo(scene, g, [0, 0, BACK_Z], [0, 0, -1], 0.15);
+      // from under both ends of the plaque, where the feet would go
+      const feet = [-1, 1].map((side) => distanceTo(scene, g, [side * width * 0.32, -height / 2, -0.004], [0, -1, 0], 0.3));
+      const below = feet.every((d) => d !== null) ? Math.max(...(feet as number[])) : null;
+      if (back === null && below === null) return false;
+      setMount({ back, below });
+      return true;
+    };
+    // After the room's models have had a moment to arrive; once more later
+    // for a slow one (the furniture loads on its own, after the room).
+    const timers = [
+      setTimeout(() => {
+        if (!look()) timers.push(setTimeout(look, 5000));
+      }, 1500),
+    ];
+    return () => timers.forEach(clearTimeout);
+  }, [roomReady, scene, group, width, height]);
+  return mount;
+}
+
+// One steel for every fixing, shared by all the signs.
+const fixingSteel = new MeshStandardMaterial({ color: "#4b525d", metalness: 0.8, roughness: 0.45, envMapIntensity: 1.4 });
+// How far a wall sign's shadow spreads past its edges.
+const SHADOW_SPREAD = 0.07;
+
+/** A plaque's soft shadow on the wall: dark where the plaque covers it, fading out past its edges. */
+function shadowMaterial(width: number, height: number) {
+  const w = width + 2 * SHADOW_SPREAD;
+  const h = height + 2 * SHADOW_SPREAD;
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = Math.max(16, Math.round((128 * h) / w));
+  const ctx = canvas.getContext("2d")!;
+  const k = canvas.width / w; // pixels per metre
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.filter = `blur(${Math.round(SHADOW_SPREAD * k * 0.45)}px)`;
+  ctx.fillStyle = "#fff";
+  const inset = SHADOW_SPREAD * k * 0.6;
+  ctx.fillRect(inset, inset, canvas.width - 2 * inset, canvas.height - 2 * inset);
+  return new MeshBasicMaterial({ color: "#000", alphaMap: new CanvasTexture(canvas), transparent: true, opacity: 0.55, depthWrite: false });
+}
+
+/** The fixings for one sign, as a single mesh (and its shadow, if it's on a wall). */
+function Fixings({ mount, width, height }: { mount: Mount; width: number; height: number }) {
+  const parts = useMemo(() => {
+    const pieces: BufferGeometry[] = [];
+    let shadow: BufferGeometry | null = null;
+    if (mount.back !== null) {
+      // On a wall: a steel stand-off barrel near each corner, spanning the gap
+      // to the wall (seen from the side), and the plaque's shadow on the wall.
+      const gap = mount.back;
+      for (const x of [-1, 1]) {
+        for (const y of [-1, 1]) {
+          const barrel = new CylinderGeometry(0.012, 0.012, gap + 0.004, 12);
+          barrel.rotateX(Math.PI / 2);
+          barrel.translate(x * (width / 2 - 0.08), y * (height / 2 - 0.05), BACK_Z - gap / 2);
+          pieces.push(barrel);
+        }
+      }
+      shadow = new PlaneGeometry(width + 2 * SHADOW_SPREAD, height + 2 * SHADOW_SPREAD);
+      // lit from above, so it falls a little below the plaque
+      shadow.translate(0, -0.035, BACK_Z - gap + 0.0015);
+    } else if (mount.below !== null && mount.below > 0.015) {
+      // On top of something: two flat steel feet down to it, each on a small
+      // base plate. Flat strips rather than thin rods, which flickered as
+      // broken lines from across the room.
+      const drop = mount.below;
+      for (const x of [-1, 1]) {
+        const foot = new BoxGeometry(0.06, drop + 0.02, 0.008);
+        foot.translate(x * width * 0.32, -height / 2 - drop / 2 + 0.01, -0.004);
+        const base = new BoxGeometry(0.085, 0.008, 0.05);
+        base.translate(x * width * 0.32, -height / 2 - drop + 0.004, 0.006);
+        pieces.push(foot, base);
+      }
+    }
+    const steel = pieces.length ? mergeGeometries(pieces, false) : null;
+    pieces.forEach((p) => p.dispose());
+    return { steel, shadow, shade: shadow ? shadowMaterial(width, height) : null };
+  }, [mount, width, height]);
+  useEffect(
+    () => () => {
+      parts.steel?.dispose();
+      parts.shadow?.dispose();
+      parts.shade?.alphaMap?.dispose();
+      parts.shade?.dispose();
+    },
+    [parts],
+  );
+  return (
+    <>
+      {parts.steel && <mesh geometry={parts.steel} material={fixingSteel} />}
+      {parts.shadow && parts.shade && <mesh geometry={parts.shadow} material={parts.shade} raycast={() => null} />}
+    </>
+  );
+}
+
 /**
  * Wayfinding signage in the room's own style: a navy plate with a thin brass
  * edge and white lettering. Used to label what each object opens, so the
@@ -141,11 +326,14 @@ export function Sign({
     undefined,
     3,
   );
+  const ref = useRef<Group>(null);
+  const mount = useMount(ref, width, height);
   return (
-    <group position={at} rotation={rotation}>
+    <group ref={ref} position={at} rotation={rotation}>
       <Optional>
         <SignModel width={width} height={height} tex={tex} glow={glow} />
       </Optional>
+      {mount && <Fixings mount={mount} width={width} height={height} />}
     </group>
   );
 }
