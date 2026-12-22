@@ -1,7 +1,7 @@
 "use client";
 
 import { useLoader, type ThreeElements } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AdditiveBlending,
   BufferAttribute,
@@ -77,6 +77,16 @@ function Floor({ light }: { light: Texture }) {
 function PolishedFloor({ light }: { light: Texture }) {
   const depth = ROOM.FRONT - ROOM.BACK;
   const plaster = useSurface("plaster", [(ROOM.HALF * 2) / 2.4, depth / 2.4]);
+  // phones skip the second render a mirror costs: the room's captured reflections give the sheen
+  const [lite] = useState(() => window.matchMedia("(max-width: 767px)").matches);
+  if (lite) {
+    return (
+      <mesh name="shell-floor" rotation-x={-Math.PI / 2} position={[0, 0, (ROOM.FRONT + ROOM.BACK) / 2]} receiveShadow>
+        <planeGeometry args={[ROOM.HALF * 2, depth]} />
+        <meshStandardMaterial map={plaster.map} color="#3a3f4c" roughness={0.3} lightMap={light} lightMapIntensity={lightmapIntensity("shell-floor") * 0.35} />
+      </mesh>
+    );
+  }
   return (
     <mesh name="shell-floor" rotation-x={-Math.PI / 2} position={[0, 0, (ROOM.FRONT + ROOM.BACK) / 2]} receiveShadow>
       <planeGeometry args={[ROOM.HALF * 2, depth]} />
