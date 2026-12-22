@@ -2,7 +2,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { AdditiveBlending, CanvasTexture, Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, SRGBColorSpace, type Group, type Texture } from "three";
+import { AdditiveBlending, CanvasTexture, Color, DoubleSide, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, SRGBColorSpace, type Group, type Texture } from "three";
 import { LOOK } from "./looks";
 import { site } from "@/content/site";
 import { springOut, rng, useCanvasTexture, useEased, useGlowTexture, useIsAt } from "./helpers";
@@ -18,6 +18,7 @@ import { Boot, COLOURWAYS, type BootStyle } from "./Boot";
 import { Honour } from "./Honours";
 import { crispOnCompile, preloadModel, useModel } from "./useModel";
 import { Optional } from "./Optional";
+import { Cap, CrestPlate, DressShirt, FoldedKit, HungHeadphones, LeaningShinPads, SuitBag, TowelRoll, TrackJacket, TrainingTop, WashBag } from "./LockerKit";
 
 const N = 5;
 const LW = 0.92;
@@ -64,12 +65,15 @@ function Nameplate({ number, name, mine }: { number: number; name: string; mine:
       const family = getComputedStyle(document.documentElement).getPropertyValue("--font-barlow").trim() || "sans-serif";
       ctx.fillStyle = "#ffffff";
       ctx.textBaseline = "middle";
-      ctx.font = `700 76px ${family}`;
-      ctx.fillText(String(number), 26, h / 2 + 4);
+      // 1.4x the old lettering, so it reads from the room view; the caps
+      // (about 0.7 em) keep a ~20% margin top and bottom inside the plate
+      const pad = 30;
+      ctx.font = `700 106px ${family}`;
+      ctx.fillText(String(number), pad, h / 2 + 5);
       const numW = ctx.measureText(String(number)).width;
-      ctx.font = `600 58px ${family}`;
-      ctx.letterSpacing = "2px";
-      ctx.fillText(name.toUpperCase(), 26 + numW + 26, h / 2 + 4, w - numW - 80);
+      ctx.font = `600 81px ${family}`;
+      ctx.letterSpacing = "3px";
+      ctx.fillText(name.toUpperCase(), pad + numW + 30, h / 2 + 5, w - numW - pad * 2 - 30);
       return;
     }
     ctx.fillStyle = "#eeebe3";
@@ -154,54 +158,47 @@ function Hanger() {
 }
 preloadModel("hanger.glb");
 
-/** A shelf item modelled in Blender; its resting pose is in the model. */
-function ShelfModel({ file, position, rotationY = 0 }: { file: string; position: [number, number, number]; rotationY?: number }) {
-  const object = useModel(file);
-  return <primitive object={object} position={position} rotation-y={rotationY} />;
-}
-preloadModel("headphones.glb");
-preloadModel("cap.glb");
-preloadModel("shinpads.glb");
-
-// the shelf top is at y = 1.8725
-function Headphones() {
+/**
+ * What each player keeps in his locker, so no two read alike (and the row
+ * isn't symmetrical): a second garment behind the shirt, something on a hook
+ * or the shelf, and his kit folded on the seat. Mine stays clear in front, so
+ * my shirt can lift out.
+ */
+function Kit({ index }: { index: number }) {
+  const { number, name } = PLAYERS[index];
+  // the folded kit sits on the side of the seat the trophy (or laptop) leaves free
+  const fold = [0.25, -0.26, 0.24, -0.25, -0.26][index];
+  const turn = [-0.08, 0.1, 0.04, -0.12, 0.07][index];
   return (
-    <Optional>
-      <ShelfModel file="headphones.glb" position={[0.16, 1.8725, 0]} rotationY={0.4} />
-    </Optional>
+    <>
+      <FoldedKit number={number} name={name} x={fold} turn={turn} />
+      {index === 0 && (
+        <>
+          <SuitBag x={-0.12} />
+          <HungHeadphones side={1} />
+        </>
+      )}
+      {index === 1 && (
+        <>
+          <DressShirt x={0.11} />
+          <TowelRoll x={-0.19} />
+        </>
+      )}
+      {index === 2 && <WashBag x={0.2} />}
+      {index === 3 && (
+        <>
+          <TrackJacket side={-1} />
+          <Cap />
+        </>
+      )}
+      {index === 4 && (
+        <>
+          <TrainingTop x={-0.13} />
+          <LeaningShinPads x={0.26} />
+        </>
+      )}
+    </>
   );
-}
-
-function Cap() {
-  return (
-    <Optional>
-      <ShelfModel file="cap.glb" position={[0.15, 1.8725, 0]} rotationY={-0.5} />
-    </Optional>
-  );
-}
-
-function ShinPads() {
-  return (
-    <Optional>
-      <ShelfModel file="shinpads.glb" position={[0.14, 1.8725, -0.06]} />
-    </Optional>
-  );
-}
-
-/** What sits on each player's top shelf. */
-function ShelfItem({ index }: { index: number }) {
-  switch (index) {
-    case 1:
-      return <Headphones />;
-    case 2:
-      return null;
-    case 3:
-      return <Cap />;
-    case 4:
-      return <ShinPads />;
-    default:
-      return null;
-  }
 }
 
 /** My shirt: hangs in the locker, then lifts out towards you on the About page, back facing out. */
@@ -341,6 +338,27 @@ function useCubicleBack() {
   );
 }
 
+/**
+ * Rich navy leather for the seats: the vinyl grain as colour and as a fine
+ * pebbled relief, a soft satin coat that catches the downlights on the
+ * tufting's crowns, and a faint sheen at grazing angles, as worn hide has.
+ */
+function leather(mat: MeshStandardMaterial, vinyl: Surface) {
+  const g = grained(mat, vinyl);
+  return new MeshPhysicalMaterial({
+    map: g.map,
+    color: g.color,
+    roughness: 0.52,
+    bumpMap: g.map,
+    bumpScale: 0.5,
+    clearcoat: 0.22,
+    clearcoatRoughness: 0.42,
+    sheen: 0.3,
+    sheenRoughness: 0.55,
+    sheenColor: "#7b8fd6",
+  });
+}
+
 function LockerModel({ index, oak, vinyl, back, mine }: { index: number; oak: Surface; vinyl: Surface; back: Texture; mine: boolean }) {
   const object = useModel("locker.glb", (mesh, mat) => {
     mesh.receiveShadow = true;
@@ -354,7 +372,8 @@ function LockerModel({ index, oak, vinyl, back, mine }: { index: number; oak: Su
     }
     if (mat.name === "Oak") return surfaceMaterial(oak, { color: OAK, roughness: 0.5, varnish: 0.45 });
     if (mat.name === "Navy" && mat instanceof MeshStandardMaterial) return LOOK.lockers === "timber" ? surfaceMaterial(oak, { color: TIMBER, roughness: 0.48, varnish: 0.4 }) : lacquer(mat);
-    if ((mat.name === "Cushion" || mat.name === "Piping") && mat instanceof MeshStandardMaterial) return grained(mat, vinyl);
+    if (mat.name === "Cushion" && mat instanceof MeshStandardMaterial) return leather(mat, vinyl);
+    if (mat.name === "Piping" && mat instanceof MeshStandardMaterial) return grained(mat, vinyl);
     if (mat.name === "Downlight") {
       mesh.castShadow = false;
       return new MeshBasicMaterial({ color: mine ? new Color(1.1, 1.1, 1.15) : new Color(1, 1, 1.05), toneMapped: false });
@@ -391,13 +410,15 @@ function Locker({ index, oak, vinyl, back }: { index: number; oak: Surface; viny
       <Optional>
         <LockerModel index={index} oak={oak} vinyl={vinyl} back={back} mine={mine} />
       </Optional>
-      <ShelfItem index={index} />
+      <Kit index={index} />
       {/* the hanger stays on the rail when my shirt lifts out */}
       <Optional>
         <Hanger />
       </Optional>
       {LOOK.backlight ? <Backlight strength={mine ? 1.3 : 1} shirt={!mine} /> : <LightCone strength={mine ? 1.8 : 1} />}
       <Nameplate number={PLAYERS[index].number} name={PLAYERS[index].name} mine={mine} />
+      {/* the club crest on a small plate hung under the nameplate */}
+      <CrestPlate y={LH - 0.2 - 0.053} z={LD / 2 + 0.012} />
 
       {mine ? (
         <>
@@ -422,7 +443,7 @@ function BenchModel({ oak, vinyl }: { oak: Surface; vinyl: Surface }) {
   const object = useModel("bench.glb", (mesh, mat) => {
     mesh.receiveShadow = true;
     if (mat.name === "Oak") return surfaceMaterial(oak, { color: OAK, roughness: 0.5, varnish: 0.45 });
-    if (mat.name === "Leather" && mat instanceof MeshStandardMaterial) return grained(mat, vinyl);
+    if (mat.name === "Leather" && mat instanceof MeshStandardMaterial) return leather(mat, vinyl);
     // the strip glows, unlit, as before
     if (mat.name === "LED") return new MeshBasicMaterial({ color: new Color(0.6, 0.72, 1.0), toneMapped: false });
   }, { merge: true, light: "bench" });

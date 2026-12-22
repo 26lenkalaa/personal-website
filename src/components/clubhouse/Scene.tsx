@@ -14,6 +14,7 @@ import { LOOK } from "./looks";
 import { PrintEffect } from "./PrintEffect";
 import { WarmthEffect } from "./WarmthEffect";
 import { Ball } from "./Ball";
+import { CentreTable } from "./CentreTable"; // TEMP-TABLE
 import { BootRoom } from "./BootRoom";
 import { CameraRig } from "./CameraRig";
 import { Lockers } from "./Lockers";
@@ -57,6 +58,8 @@ function Spot({
       decay={1.4}
       shadow-mapSize={[1024, 1024]}
       shadow-bias={-0.0003}
+      // soft-edged shadows, like the diffuse light of a real room (PCF taps spread over a few texels)
+      shadow-radius={6}
       {...props}
     />
   );
@@ -197,7 +200,8 @@ function FocusPuller({ effect, station }: { effect: React.RefObject<DepthOfField
     if (!dof) return;
     since.current += delta;
     // wait for the camera move (about a second) before blurring
-    const want = station >= 0 && since.current > 0.9 ? 1.6 : 0;
+    // a gentle lens: enough to separate the subject, never smeared
+    const want = station >= 0 && since.current > 0.9 ? 1.2 : 0;
     pullFocus(dof, want, Math.min(1, delta * (want ? 2.5 : 8)), station >= 0 ? FOCUS[station] : null);
   });
   return null;
@@ -263,6 +267,7 @@ export default function Scene({ software = false }: { software?: boolean }) {
         {/* not in software rendering, where every capture is drawn on the CPU */}
         <RoomReflections active={ready && !software} onCaptured={setBounce} />
         <Ball />
+        <CentreTable /> {/* TEMP-TABLE */}
         {/* Soft reflections for the metal and gold, generated locally */}
         <Environment resolution={128} frames={1} environmentIntensity={0.45}>
           <Lightformer intensity={3} position={[0, 4, 0]} rotation-x={Math.PI / 2} scale={[8, 4, 1]} />
@@ -279,7 +284,7 @@ export default function Scene({ software = false }: { software?: boolean }) {
       <EffectComposer multisampling={lite || software ? 0 : 4} enableNormalPass={false}>
         {/* Close-ups get a soft background, like a real lens (desktop only: phones keep their frame time) */}
         {/* mounted only in close-ups: the pass costs about 5 ms a frame even when nothing blurs */}
-        {!lite && !software && focused ? <DepthOfField ref={dof} focusDistance={FOCUS[station]} focusRange={2.6} bokehScale={0} /> : null}
+        {!lite && !software && focused ? <DepthOfField ref={dof} focusDistance={FOCUS[station]} focusRange={3} bokehScale={0} /> : null}
         {/* The composer switches the renderer's tone mapping off, so without this the
             room had none: highlights clipped flat (the white light strips) and the
             pale walls washed out. Neutral rolls highlights off gently while keeping

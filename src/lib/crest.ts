@@ -10,14 +10,24 @@
 // stitched patch on a shirt: a navy merrowed border, a little lift off the
 // fabric and bevelled thread edges.
 
-export type CrestColours = { shield: string; edge: string; reed: string; letters: string };
+export type CrestColours = {
+  shield: string;
+  edge: string;
+  reed: string;
+  letters: string;
+  /** the navy field's top colour (it shades down to `shield`) */
+  field?: string;
+  /** the gold thread's lit top and shaded foot (defaults suit a neutral light) */
+  light?: string;
+  deep?: string;
+};
 
 export const CREST_COLOURS: CrestColours = { shield: "#101c4a", edge: "#c9a55a", reed: "#c9a55a", letters: "#e9c97c" };
 
 /** Gold thread: a gentle light-to-dark vertical shade across the given height, so it reads as metallic. */
-function gold(ctx: CanvasRenderingContext2D, top: number, bottom: number, base: string, deep = "#a07e3c") {
+function gold(ctx: CanvasRenderingContext2D, top: number, bottom: number, base: string, light = "#f6e2a8", deep = "#a07e3c") {
   const g = ctx.createLinearGradient(0, top, 0, bottom);
-  g.addColorStop(0, "#f6e2a8");
+  g.addColorStop(0, light);
   g.addColorStop(0.5, base);
   g.addColorStop(1, deep);
   return g;
@@ -100,14 +110,14 @@ export function drawCrestBadge(
 
   // outer gold rim
   shield(0);
-  ctx.fillStyle = gold(ctx, 0, h, colours.edge);
+  ctx.fillStyle = gold(ctx, 0, h, colours.edge, colours.light, colours.deep);
   ctx.fill();
   if (stitched) bevel(ctx, () => shield(0), size * 0.012, 0.6, 0.3);
   // navy field inside it
   const rim = Math.max(1.2, size * 0.075);
   shield(rim);
   const field = ctx.createLinearGradient(0, 0, 0, h);
-  field.addColorStop(0, "#1b2b66");
+  field.addColorStop(0, colours.field ?? "#1b2b66");
   field.addColorStop(1, colours.shield);
   ctx.fillStyle = field;
   ctx.fill();
@@ -190,7 +200,7 @@ export function drawCrestBadge(
     });
     pieces.push(reed);
   }
-  const thread = gold(ctx, h * 0.1, h, colours.reed);
+  const thread = gold(ctx, h * 0.1, h, colours.reed, colours.light, colours.deep);
   for (const reed of pieces) {
     reed.forEach((piece, i) => {
       piece();
@@ -233,7 +243,7 @@ export function drawCrestBadge(
     ctx.fill();
     ctx.lineWidth = size * 0.022;
     ctx.lineJoin = "miter";
-    ctx.strokeStyle = gold(ctx, by, by + bh, colours.edge);
+    ctx.strokeStyle = gold(ctx, by, by + bh, colours.edge, colours.light, colours.deep);
     ctx.stroke();
     ctx.font = `700 ${size * 0.235}px ${font}`;
     ctx.textAlign = "center";
@@ -244,7 +254,7 @@ export function drawCrestBadge(
       ctx.fillStyle = "rgba(0,0,0,0.55)";
       ctx.fillText(initials, 0, ty + size * 0.012);
     }
-    ctx.fillStyle = gold(ctx, by, by + bh, colours.letters);
+    ctx.fillStyle = gold(ctx, by, by + bh, colours.letters, colours.light, colours.deep);
     ctx.fillText(initials, 0, ty);
   }
   ctx.restore();

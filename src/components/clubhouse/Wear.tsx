@@ -1,13 +1,23 @@
 "use client";
 
-import { CanvasTexture, SRGBColorSpace } from "three";
+import { assetUrl } from "@/lib/assets";
+import { drawCrestBadge } from "@/lib/crest";
+import { useLoader } from "@react-three/fiber";
+import { useMemo } from "react";
+import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, MultiplyBlending, NoColorSpace, RepeatWrapping, SRGBColorSpace, type Texture } from "three";
+import { rng, useCanvasTexture } from "./helpers";
+import { LIGHTMAP_DIR, LIGHTMAPS, lightmapIntensity } from "./lightmaps";
+import { LightmapLoader } from "./loaders";
+import { LOOK } from "./looks";
 import { ROOM } from "./Room";
+import { tintFor, useSurface } from "./surfaces";
 
 /**
  * The room in use rather than fresh from the showroom: soft contact shadows
- * that settle the furniture and the loose kit onto the floor (the polished
- * floor's reflection washes out the baked ones). The floor itself stays
- * pristine; the wear is on the kit (muddy boots).
+ * that settle the furniture and the loose kit onto the floor, and what's
+ * woven into the carpet (the club-navy border and the big crest in the middle),
+ * plus the bench LED's glow on the pile. The floor itself stays pristine; the
+ * wear is on the kit (muddy boots).
  */
 
 let blob: CanvasTexture | null = null;
@@ -32,7 +42,7 @@ function getBlob() {
 /** A contact shadow on the floor: centre, footprint (w x d, metres), turn and strength. */
 function Contact({ x, z, w, d, ry = 0, opacity = 0.4 }: { x: number; z: number; w: number; d: number; ry?: number; opacity?: number }) {
   return (
-    <mesh position={[x, 0.006, z]} rotation={[-Math.PI / 2, 0, ry]} renderOrder={1}>
+    <mesh position={[x, 0.006, z]} rotation={[-Math.PI / 2, 0, ry]} renderOrder={2}>
       {/* the texture's rectangle fills the middle 56% of it, so pad the plane to match */}
       <planeGeometry args={[w / 0.56, d / 0.56]} />
       <meshBasicMaterial map={getBlob()} transparent opacity={opacity} depthWrite={false} polygonOffset polygonOffsetFactor={-3} />
@@ -40,10 +50,297 @@ function Contact({ x, z, w, d, ry = 0, opacity = 0.4 }: { x: number; z: number; 
   );
 }
 
+// Carpet tiles are 50 cm per repeat of the photographed pile, as on the floor.
+const PILE = 0.5;
+const DEPTH = ROOM.FRONT - ROOM.BACK;
+
+/**
+ * Flat rectangles on the floor (x0, x1, z0, z1 in metres), with the carpet's
+ * pile laid in world space (uv) and the floor's own baked light map's layout
+ * (uv1), so whatever is woven in sits under exactly the same light as the
+ * carpet around it. `uv` can instead span each rectangle 0-1 (for a picture).
+ */
+function floorRects(rects: [number, number, number, number][], picture = false) {
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const uv1: number[] = [];
+  const index: number[] = [];
+  rects.forEach(([x0, x1, z0, z1], i) => {
+    // corners: near-left, near-right, far-right, far-left (near = larger z), facing up
+    const corners: [number, number, number, number][] = [
+      [x0, z1, 0, 0],
+      [x1, z1, 1, 0],
+      [x1, z0, 1, 1],
+      [x0, z0, 0, 1],
+    ];
+    for (const [x, z, u, v] of corners) {
+      pos.push(x, 0, z);
+      if (picture) uv.push(u, v);
+      else uv.push(x / PILE, -z / PILE);
+      // the floor plane's own UVs: u across the width, v from the front wall back
+      uv1.push((x + ROOM.HALF) / (ROOM.HALF * 2), (ROOM.FRONT - z) / DEPTH);
+    }
+    const k = i * 4;
+    index.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  });
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  g.setAttribute("uv1", new Float32BufferAttribute(uv1, 2));
+  g.setIndex(index);
+  return g;
+}
+
+/** The floor's baked light, read through the second UV layout (shares the floor's image and GPU copy). */
+function useFloorLight(): Texture {
+  const urls = useMemo(() => LIGHTMAPS.map((n) => assetUrl(`${LIGHTMAP_DIR}/${n}.webp`)), []);
+  const list = useLoader(LightmapLoader, urls);
+  return useMemo(() => {
+    const t = list[LIGHTMAPS.indexOf("shell-floor")].clone();
+    t.channel = 1;
+    return t;
+  }, [list]);
+}
+
+// The floor's baked light brightens the carpet's charcoal tint to the grey it
+// reads as on screen (CARPET_SEEN). Colours woven into it (the border, the
+// crest) are scaled by the same ratio, so they read as their true colour
+// beside it instead of washed out.
+const CARPET_SEEN = new Color("#6c6d70");
+const LIT = new Color(LOOK.floorTint ?? "#2b2d31").g / CARPET_SEEN.g;
+
+// Club navy, as the border band should read under the room's light.
+const BAND_NAVY = "#132257";
+// Inset from the side walls, and the line across the back: in front of the
+// bench run and the cabinet (0.5 m from the back wall it would be hidden under them).
+const BAND = { width: 0.25, side: 0.5, back: ROOM.BACK + 1.42 };
+
+/** The navy border inlaid in the carpet, following the room: the same pile in club navy. */
+function CarpetBorder({ light }: { light: Texture }) {
+  const pile = useSurface("carpet");
+  const tint = useMemo(() => tintFor("carpet", BAND_NAVY).multiplyScalar(LIT), []);
+  const geometry = useMemo(() => {
+    const { width: w, side, back } = BAND;
+    const xo = ROOM.HALF - side;
+    const xi = xo - w;
+    const front = ROOM.FRONT - side;
+    return floorRects([
+      // back line, between the side lines
+      [-xi, xi, back, back + w],
+      // the side lines, from the back line to the front of the room
+      [-xo, -xi, back, front],
+      [xi, xo, back, front],
+      // front line (behind the overview camera, closing the loop)
+      [-xi, xi, front - w, front],
+    ]);
+  }, []);
+  return (
+    <mesh geometry={geometry} position-y={0.002}>
+      <meshBasicMaterial map={pile.map} color={tint} lightMap={light} lightMapIntensity={lightmapIntensity("shell-floor")} polygonOffset polygonOffsetFactor={-1} />
+    </mesh>
+  );
+}
+
+// The big crest in the carpet, like Anfield's: about 2.3 m across, between the
+// bench and the team table, so it reads over the table from the overview.
+const CREST = { width: 2.3, z: -1.6 };
+
+/**
+ * The club crest woven into the carpet in full colour (navy shield, gold rim
+ * and reeds, the initials' banner), lit by the floor's baked light. The pile
+ * (CarpetPile) runs over it like the rest of the carpet, so it reads as tufted
+ * carpet rather than a sticker.
+ */
+function FloorCrest({ light }: { light: Texture }) {
+  const h = CREST.width * 1.2;
+  const texture = useCanvasTexture(1000, 1200, (ctx, w, ch) => {
+    const serif = getComputedStyle(document.documentElement).getPropertyValue("--font-cormorant").trim() || "Georgia, serif";
+    // dyed fibre, not thread: a softer, less metallic gold than the shirt's
+    drawCrestBadge(ctx, w / 2, ch / 2, w * 0.985, {
+      font: serif,
+      colours: { shield: "#101c4a", edge: "#c29c55", reed: "#c9a35c", letters: "#e3c47f" },
+    });
+  });
+  const geometry = useMemo(
+    () => floorRects([[-CREST.width / 2, CREST.width / 2, CREST.z - h / 2, CREST.z + h / 2]], true),
+    [h],
+  );
+  return (
+    <mesh geometry={geometry} position-y={0.003} renderOrder={0}>
+      <meshBasicMaterial
+        map={texture}
+        color={[LIT, LIT, LIT]}
+        lightMap={light}
+        lightMapIntensity={lightmapIntensity("shell-floor")}
+        transparent
+        depthWrite={false}
+        polygonOffset
+        polygonOffsetFactor={-2}
+      />
+    </mesh>
+  );
+}
+
+// The pile layer's average darkening (its two maps', 0.84 x 0.95); the floor's
+// tint in looks.ts is set brighter to make up for it.
+const PILE_MEAN = 0.84;
+
+/** The photographed pile, re-mapped as a multiplier: stronger loops and a faint front-to-back stripe in the weave. */
+function makePileTexture(image: CanvasImageSource & { width: number; height: number }) {
+  const size = 512;
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(image, 0, 0, size, size);
+  const img = ctx.getImageData(0, 0, size, size);
+  const d = img.data;
+  let sum = 0;
+  for (let i = 0; i < d.length; i += 4) sum += d[i];
+  const mean = sum / (d.length / 4);
+  const values = new Float32Array(size * size);
+  let total = 0;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const k = y * size + x;
+      // loops 1.5x as pronounced as the photo, which averaged out flat from across the room
+      let v = 1 + 1.5 * ((d[k * 4] - mean) / mean);
+      // a soft rib every 5 cm (ten per 50 cm tile), running towards the back wall
+      v *= 1 - 0.035 * (0.5 + 0.5 * Math.cos((x / size) * Math.PI * 2 * 10));
+      values[k] = v;
+      total += v;
+    }
+  }
+  const scale = PILE_MEAN / 0.95 / (total / values.length);
+  for (let k = 0; k < values.length; k++) {
+    const v = Math.round(Math.min(1, Math.max(0, values[k] * scale)) * 255);
+    d[k * 4] = d[k * 4 + 1] = d[k * 4 + 2] = v;
+    d[k * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new CanvasTexture(c);
+  t.colorSpace = NoColorSpace;
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.anisotropy = 16;
+  return t;
+}
+
+/** Broad, soft unevenness across the whole carpet (traffic, pile lying different ways): about 0.85-1. */
+function makeMottleTexture() {
+  const size = 256;
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "rgb(242,242,242)";
+  ctx.fillRect(0, 0, size, size);
+  const r = rng(11);
+  for (let i = 0; i < 70; i++) {
+    const x = r() * size;
+    const y = r() * size;
+    const rad = 8 + r() * 30;
+    const dark = r() < 0.6;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    const a = 0.05 + r() * 0.07;
+    g.addColorStop(0, dark ? `rgba(160,160,160,${a})` : `rgba(255,255,255,${a})`);
+    g.addColorStop(1, "rgba(128,128,128,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  // worn a touch lighter in the walkway down the middle, from the door to the bench
+  const lane = ctx.createLinearGradient(0, 0, size, 0);
+  lane.addColorStop(0.3, "rgba(255,255,255,0)");
+  lane.addColorStop(0.5, "rgba(255,255,255,0.06)");
+  lane.addColorStop(0.7, "rgba(255,255,255,0)");
+  ctx.fillStyle = lane;
+  ctx.fillRect(0, 0, size, size);
+  const t = new CanvasTexture(c);
+  t.colorSpace = NoColorSpace;
+  return t;
+}
+
+/**
+ * The carpet's pile and its unevenness, multiplied over the whole floor (and
+ * the border and crest woven into it) in one pass: the photographed loops
+ * made more pronounced, a faint rib, and broad soft variation, so it reads as
+ * real fitted carpet up close and from the overview, matte, with no sheen.
+ */
+function CarpetPile() {
+  const pile = useSurface("carpet");
+  const maps = useMemo(() => {
+    const image = pile.map?.image as (CanvasImageSource & { width: number; height: number }) | undefined;
+    // a placeholder map (the photo failed to load) has no drawable image: no pile layer
+    if (!image || !(image instanceof ImageBitmap || image instanceof HTMLImageElement || image instanceof HTMLCanvasElement)) return null;
+    const mottle = makeMottleTexture();
+    mottle.channel = 1;
+    return { pile: makePileTexture(image), mottle };
+  }, [pile]);
+  const geometry = useMemo(() => floorRects([[-ROOM.HALF, ROOM.HALF, ROOM.BACK, ROOM.FRONT]]), []);
+  if (!maps) return null;
+  return (
+    <mesh geometry={geometry} position-y={0.004} renderOrder={1}>
+      <meshBasicMaterial
+        map={maps.pile}
+        aoMap={maps.mottle}
+        aoMapIntensity={1}
+        transparent
+        premultipliedAlpha
+        blending={MultiplyBlending}
+        depthWrite={false}
+        fog={false}
+        polygonOffset
+        polygonOffsetFactor={-3}
+      />
+    </mesh>
+  );
+}
+
+/** The soft club-blue glow the bench's LED strip throws onto the carpet at its foot. */
+function BenchGlow() {
+  const glow = useCanvasTexture(
+    256,
+    128,
+    (ctx, w, h) => {
+      // brightest at the bench's foot (the top edge, the far side), fading out into the room
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, "rgba(255,255,255,0.0)");
+      g.addColorStop(0.18, "rgba(255,255,255,1)");
+      g.addColorStop(0.45, "rgba(255,255,255,0.45)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+      // feathered at the ends of the bench
+      ctx.globalCompositeOperation = "destination-in";
+      const e = ctx.createLinearGradient(0, 0, w, 0);
+      e.addColorStop(0, "rgba(0,0,0,0)");
+      e.addColorStop(0.06, "rgba(0,0,0,1)");
+      e.addColorStop(0.94, "rgba(0,0,0,1)");
+      e.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = e;
+      ctx.fillRect(0, 0, w, h);
+    },
+    undefined,
+    1,
+  );
+  // the bench's front edge is about 1.1 m out from the back wall: the glow starts just under it
+  const z0 = ROOM.BACK + 1.0;
+  const depth = 0.8;
+  return (
+    <mesh position={[0, 0.007, z0 + depth / 2]} rotation-x={-Math.PI / 2} renderOrder={3}>
+      <planeGeometry args={[5.0, depth]} />
+      <meshBasicMaterial map={glow} color="#4f7bff" transparent opacity={0.4} blending={AdditiveBlending} depthWrite={false} />
+    </mesh>
+  );
+}
+
 export function Wear() {
   const lockersZ = ROOM.BACK + 0.25 + 0.06;
+  const light = useFloorLight();
   return (
     <>
+      <CarpetBorder light={light} />
+      <FloorCrest light={light} />
+      <CarpetPile />
+      <BenchGlow />
       {/* the locker run and the bench in front of it */}
       <Contact x={0} z={lockersZ + 0.05} w={4.8} d={0.6} opacity={0.52} />
       <Contact x={0} z={lockersZ + 0.55} w={4.75} d={0.5} opacity={0.45} />

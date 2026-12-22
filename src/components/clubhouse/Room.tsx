@@ -4,7 +4,6 @@ import { useLoader, type ThreeElements } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AdditiveBlending,
-  BufferAttribute,
   CanvasTexture,
   Color,
   DoubleSide,
@@ -12,7 +11,6 @@ import {
   MeshBasicMaterial,
   RepeatWrapping,
   SRGBColorSpace,
-  type BufferGeometry,
   type InstancedMesh,
   type Mesh,
   type Texture,
@@ -26,15 +24,17 @@ import {
   C,
   display,
   face,
-  rng,
   useCanvasMask,
-  useCanvasTexture,
   useGlowTexture,
 } from "./helpers";
 import { surfaceMaterial, tintFor, useSurface, type Surface } from "./surfaces";
 import { assetUrl } from "@/lib/assets";
 import { LightmapLoader } from "./loaders";
 import { Optional } from "./Optional";
+import { Coffer, Downlights, Soffit, useCeilingGeometry, usePlasterboard } from "./Ceiling";
+
+/** Lifts the baked light on the new pale plasterboard so it reads light, as in the reference. */
+const CEILING_GAIN = 1.45;
 
 export const ROOM = { H: 3.4, BACK: -5, FRONT: 9, HALF: 4.9 };
 // The tunnel opening in the back wall
@@ -323,40 +323,11 @@ function MottoHalo() {
 function useWallDetails(oak?: Surface) {
   const object = useModel("wall-details.glb", (mesh, mat) => {
     if (mat.name === "Glow") return new MeshBasicMaterial({ color: new Color(1.08, 1.06, 1.0), toneMapped: false });
-    if (mat.name === "Diffuser") {
-      mesh.geometry = footprintUVs(mesh.geometry);
-      return slotMaterials().diffuser;
-    }
-    if (mat.name === "SlotTrim") {
-      mesh.geometry = footprintUVs(mesh.geometry);
-      return slotMaterials().trim;
-    }
     if (mat.name === "Oak" && oak) return surfaceMaterial(oak, { color: C.wood, roughness: 0.45, varnish: 0.45 });
   });
   return (name: string) => object.getObjectByName(name) as Mesh;
 }
 preloadModel("wall-details.glb");
-
-const uvCache = new WeakMap<BufferGeometry, BufferGeometry>();
-
-/** A copy of a ceiling part with UVs from its footprint: u across the slot (x), v along it (z). */
-function footprintUVs(geometry: BufferGeometry) {
-  let out = uvCache.get(geometry);
-  if (!out) {
-    out = geometry.clone();
-    out.computeBoundingBox();
-    const { min, max } = out.boundingBox!;
-    const pos = out.attributes.position;
-    const uv = new Float32Array(pos.count * 2);
-    for (let i = 0; i < pos.count; i++) {
-      uv[i * 2] = (pos.getX(i) - min.x) / (max.x - min.x);
-      uv[i * 2 + 1] = (pos.getZ(i) - min.z) / (max.z - min.z);
-    }
-    out.setAttribute("uv", new BufferAttribute(uv, 2));
-    uvCache.set(geometry, out);
-  }
-  return out;
-}
 
 /** A texture drawn once from a 2D draw function (module-level, shared). */
 function canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void) {
@@ -368,65 +339,6 @@ function canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2
   tex.colorSpace = SRGBColorSpace;
   tex.anisotropy = 16;
   return tex;
-}
-
-let slot: { diffuser: MeshBasicMaterial; trim: MeshBasicMaterial } | undefined;
-
-/**
- * The slot lights' opal diffuser and trim. The diffuser is brightest down its
- * middle and falls off softly to its edges and ends, like a real LED lens,
- * instead of a flat white bar; the trim is a satin flange that catches the
- * diffuser's light next to it and fades to the tone of the lit ceiling beside
- * it (it was near-black). Low contrast at both edges is also what stops the
- * strips from stair-stepping.
- */
-function slotMaterials() {
-  if (!slot) {
-    const across = (ctx: CanvasRenderingContext2D, w: number, h: number, stops: [number, string][]) => {
-      const g = ctx.createLinearGradient(0, 0, w, 0);
-      for (const [t, c] of stops) g.addColorStop(t, c);
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-    };
-    const diffuser = canvasTexture(128, 1024, (ctx) => {
-      across(ctx, 128, 1024, [
-        [0, "#b9c0d0"],
-        [0.08, "#d6dae3"],
-        [0.25, "#eff1f5"],
-        [0.5, "#ffffff"],
-        [0.75, "#eff1f5"],
-        [0.92, "#d6dae3"],
-        [1, "#b9c0d0"],
-      ]);
-      // ends: the last few centimetres dim into the end caps
-      for (const [y0, y1] of [[0, 8], [1024, 1016]]) {
-        const g = ctx.createLinearGradient(0, y0, 0, y1);
-        g.addColorStop(0, "rgba(40,44,58,0.6)");
-        g.addColorStop(1, "rgba(40,44,58,0)");
-        ctx.fillStyle = g;
-        ctx.fillRect(0, Math.min(y0, y1), 128, 8);
-      }
-    });
-    // the diffuser spans 0.287..0.713 of the trim's width
-    const trim = canvasTexture(256, 4, (ctx) => {
-      // no thin highlights: a line that narrow breaks into dots on the diagonal slots
-      across(ctx, 256, 4, [
-        [0, "#7a84a6"],
-        [0.12, "#7e88a9"],
-        [0.24, "#99a2bc"],
-        [0.287, "#b2b9cb"],
-        [0.713, "#b2b9cb"],
-        [0.76, "#99a2bc"],
-        [0.88, "#7e88a9"],
-        [1, "#7a84a6"],
-      ]);
-    });
-    slot = {
-      diffuser: new MeshBasicMaterial({ map: diffuser, color: new Color(0.95, 0.94, 0.9).multiplyScalar(LOOK.strips), toneMapped: false }),
-      trim: new MeshBasicMaterial({ map: trim }),
-    };
-  }
-  return slot;
 }
 
 /** One part of a module as its own mesh (sharing the model's geometry and material), stretched to `length`. */
@@ -629,20 +541,13 @@ function RoomShading() {
   );
 }
 
-const SLOT_X = [-2.6, 0, 2.6];
 const SPEAKER_X = [-3.9, 3.9];
 
-/** The slot lights' housings and diffusers, and two round speakers, modelled in Blender. */
+/** Two round ceiling speakers, modelled in Blender. */
 function CeilingModules() {
   const part = useWallDetails();
   return (
     <>
-      {SLOT_X.map((x) => (
-        <group key={x} position={[x, ROOM.H, -1.8]}>
-          <Part mesh={part("Housing")} />
-          <Part mesh={part("Diffuser")} />
-        </group>
-      ))}
       {SPEAKER_X.map((x) => (
         <group key={x} position={[x, ROOM.H, -3.6]}>
           <Part mesh={part("SpeakerTrim")} />
@@ -653,25 +558,21 @@ function CeilingModules() {
   );
 }
 
-/** Long recessed slot lights in the ceiling, and the speakers. */
+/**
+ * The ceiling's fixtures (see Ceiling.tsx): round downlights, the navy soffit,
+ * the recessed tray with its cove and crest, and the speakers. The long slot
+ * lights that were here read harsh and "game"; the baked light assumed them
+ * dim, so the room keeps its light without them.
+ */
 function CeilingLights() {
-  const glow = useGlowTexture();
   return (
     <>
       <Optional>
         <CeilingModules />
       </Optional>
-      {SLOT_X.map((x) => (
-        <group key={x} position={[x, ROOM.H - 0.005, -1.8]}>
-          {/* light spilling onto the ceiling tiles either side of the slot */}
-          {[-1, 1].map((side) => (
-            <mesh key={side} rotation-x={Math.PI / 2} rotation-z={side * (Math.PI / 2)} position={[side * 0.42, -0.002, 0]}>
-              <planeGeometry args={[5.6, 0.6]} />
-              <meshBasicMaterial map={glow} color="#f1eadc" transparent opacity={0.13} blending={AdditiveBlending} depthWrite={false} />
-            </mesh>
-          ))}
-        </group>
-      ))}
+      <Downlights />
+      <Soffit />
+      <Coffer />
     </>
   );
 }
@@ -687,49 +588,9 @@ export function Room() {
   // the plaster over the tunnel: the same photographed texture as the walls
   const plaster = useSurface("plaster", [TUNNEL.width / 1.6, (H - TUNNEL.height) / 1.6]);
   const plasterTint = useMemo(() => tintFor("plaster", LOOK.wall ?? C.wall), []);
-  // 60cm acoustic ceiling tiles. Drawn at 512 with a wide, soft groove for the
-  // seam (a dark core with shaded shoulders) rather than a thin hard line, so
-  // the mip levels keep it as a clean line at grazing angles instead of dots.
-  const ceilingTiles = useCanvasTexture(
-    512,
-    512,
-    (ctx, w, h) => {
-      const base = LOOK.ceiling === "acoustic" ? "#b8bcc6" : "#5a6482";
-      ctx.fillStyle = base;
-      ctx.fillRect(0, 0, w, h);
-      const r = rng(5);
-      // mineral-fibre surface: fine pits and flecks, lighter and darker in equal measure
-      for (const [colour, a] of [["rgba(0,0,0,", 0.16], ["rgba(150,162,196,", 0.16]] as const) {
-        for (const k of [0.35, 0.7, 1]) {
-          ctx.fillStyle = `${colour}${a * k})`;
-          ctx.beginPath();
-          for (let i = 0; i < 2200; i++) ctx.rect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2);
-          ctx.fill();
-        }
-      }
-      // the seam, split across the tile's edges so it tiles: 4px core, 7px shoulders each side
-      const seam = (horizontal: boolean) => {
-        for (const [from, dir] of [[0, 1], [horizontal ? h : w, -1]] as const) {
-          const g = horizontal
-            ? ctx.createLinearGradient(0, from, 0, from + dir * 9)
-            : ctx.createLinearGradient(from, 0, from + dir * 9, 0);
-          g.addColorStop(0, "rgba(30,35,54,1)");
-          g.addColorStop(0.22, "rgba(30,35,54,0.95)");
-          g.addColorStop(0.55, "rgba(30,35,54,0.35)");
-          g.addColorStop(1, "rgba(30,35,54,0)");
-          ctx.fillStyle = g;
-          if (horizontal) ctx.fillRect(0, dir > 0 ? 0 : h - 9, w, 9);
-          else ctx.fillRect(dir > 0 ? 0 : w - 9, 0, 9, h);
-        }
-      };
-      // the acoustic ceiling is seamless plaster: only a faint panel line every few tiles
-      if (LOOK.ceiling !== "acoustic") {
-        seam(true);
-        seam(false);
-      }
-    },
-    [(HALF * 2) / 0.6, depth / 0.6],
-  );
+  // smooth painted plasterboard with the tray's opening cut out
+  const plasterboard = usePlasterboard();
+  const ceilingGeometry = useCeilingGeometry();
 
   const lm = useLightmaps();
   return (
@@ -748,9 +609,8 @@ export function Room() {
       <Wall name="left" corner={1} light={lm["shell-wall-left"]} length={depth} position={[-HALF, 0, midZ]} rotation={[0, Math.PI / 2, 0]} />
       <Wall name="right" corner={-1} light={lm["shell-wall-right"]} length={depth} position={[HALF, 0, midZ]} rotation={[0, -Math.PI / 2, 0]} />
       {/* Ceiling */}
-      <mesh name="shell-ceiling" rotation-x={Math.PI / 2} position={[0, H, midZ]}>
-        <planeGeometry args={[HALF * 2, depth]} />
-        <meshBasicMaterial map={ceilingTiles} lightMap={lm["shell-ceiling"]} lightMapIntensity={lightmapIntensity("shell-ceiling")} />
+      <mesh name="shell-ceiling" geometry={ceilingGeometry} rotation-x={Math.PI / 2} position={[0, H, midZ]}>
+        <meshBasicMaterial map={plasterboard} lightMap={lm["shell-ceiling"]} lightMapIntensity={lightmapIntensity("shell-ceiling") * CEILING_GAIN} />
       </mesh>
       <CeilingLights />
       <RoomShading />

@@ -7,8 +7,9 @@ export type View = { position: Vec3; look: Vec3 };
 // Near eye level and only slightly downward: a high camera looking down made
 // the room read like a toy diorama, and showed a lot of empty floor.
 // At standing eye height and looking nearly level, like a photographer in the
-// room: from higher up the room read as a miniature model.
-export const homeView: View = { position: [0, 1.7, 6.6], look: [0, 1.35, -2.8] };
+// room: from higher up the room read as a miniature model. A touch below eye
+// height (1.55 m), like a broadcast camera on the dressing-room floor.
+export const homeView: View = { position: [0, 1.55, 6.6], look: [0, 1.3, -2.8] };
 
 // The order the bottom bar, the phones' link bar and the arrow keys step
 // through, wrapping at the ends: About, Projects, Resume, Blog, Contact. It's

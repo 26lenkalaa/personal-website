@@ -1,6 +1,6 @@
 "use client";
 
-import { MeshPhysicalMaterial, type Texture } from "three";
+import { Color, MeshPhysicalMaterial, type Texture } from "three";
 import { drawCrestBadge } from "@/lib/crest";
 import { C, face, useCanvasTexture } from "./helpers";
 import { crispMaps, preloadModel, useModel } from "./useModel";
@@ -161,13 +161,13 @@ const NUMBER_H = 192;
 /** Warm off-white, like a washed kit, rather than a screen white. */
 export const FABRIC = "#e8e7e3";
 /**
- * How much light the shirt's cloth sends back, over its drawn colour. At full
- * strength the room's warm key light drove the white fabric past the top of
- * the tone curve (its red channel sat at 255), which flattened the folds and
- * washed the gold crest into the cloth; just under it, the shading, the sheen
- * and the gold thread all read again.
+ * The cloth's response over its drawn colour: a little under full, and a
+ * little cool. At full strength the room's warm key light drove the white
+ * fabric past the top of the tone curve (its red channel sat at 255), which
+ * flattened the folds, turned the white kit peach and washed the gold crest
+ * into the cloth. This keeps the kit reading as white, with its shading.
  */
-const ALBEDO = 0.55;
+const CLOTH = new Color(0.88, 0.9, 0.94);
 
 /** A few long, shallow creases where the shirt hangs off the hanger. */
 const CREASES: [number, number, number, number, number, number][] = [
@@ -347,13 +347,15 @@ function drawShirt(
     drawKitNumber(ctx, String(number), w / 2, name ? NUMBER_Y : 340, NUMBER_H, 200);
   } else {
     // the club crest over the heart (the wearer's left), and the sponsor across the chest
-    // A true mid gold, a little cooler than the icons' (the room's warm light pushes
-    // gold towards orange): a paler gold washed into the off-white shirt under that
-    // light, so the rim and reeds lost their edges and the badge read as a blob.
+    // The gold is drawn dark on purpose. The About spotlight lifts this shirt
+    // so far that any bright colour lands on the tone curve's shoulder and
+    // comes out the same cream as the cloth: the pale gold the crest had melted
+    // into the shirt, so its rim and reeds lost their edges and it read as a blob.
+    // An antique gold here renders as a rich mid gold beside the off-white.
     drawCrestBadge(ctx, 334, 178, 86, {
       font: cormorantFamily(),
       embroidered: true,
-      colours: { shield: "#0d1742", edge: "#c8a352", reed: "#d4b062", letters: "#f0d58f" },
+      colours: { shield: "#0a1546", field: "#142572", edge: "#8a7330", reed: "#957d36", letters: "#b89c4c", light: "#a88f42", deep: "#5a4a1c" },
     });
     ctx.save();
     ctx.fillStyle = C.navy;
@@ -423,7 +425,7 @@ function kitFabric(source: Texture) {
   map.flipY = false; // glTF UVs
   map.needsUpdate = true;
   const mat = new MeshPhysicalMaterial({ map, roughness: 0.78, sheen: 0.55, sheenRoughness: 0.5, sheenColor: "#ffffff" });
-  mat.color.setScalar(ALBEDO);
+  mat.color.copy(CLOTH);
   return crispMaps(mat);
 }
 
@@ -432,7 +434,7 @@ function ShirtModel({ back, front }: { back: Texture; front?: Texture }) {
     if (front && mesh.name === "ShirtFront") return kitFabric(front);
     if (mesh.name !== "ShirtBack") {
       // the front and inside match the painted back's off-white
-      if (mat.name === "ShirtFabric") mat.color.set(FABRIC).multiplyScalar(ALBEDO);
+      if (mat.name === "ShirtFabric") mat.color.set(FABRIC).multiply(CLOTH);
       return;
     }
     return kitFabric(back);
