@@ -8,7 +8,7 @@ import { BrightnessContrast, DepthOfField, EffectComposer, HueSaturation, SMAA, 
 import { ToneMappingMode, type DepthOfFieldEffect } from "postprocessing";
 import { useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { MeshStandardMaterial, PMREMGenerator, Vector3, type Material, type Mesh, type SpotLight, type Texture, type WebGLRenderTarget } from "three";
+import { MeshLambertMaterial, type MeshStandardMaterial, PMREMGenerator, Vector3, type Material, type Mesh, type Object3D, type SpotLight, type Texture, type WebGLRenderTarget } from "three";
 import { homeView, stationIndex } from "@/content/stations";
 import { LOOK } from "./looks";
 import { PrintEffect } from "./PrintEffect";
@@ -74,19 +74,21 @@ const BOARD_TARGET: [number, number, number] = [4.35, 1.2, -1.3];
  * Compiles every shader in the background (where the browser supports it)
  * before the first frame, so the page doesn't freeze while they build.
  */
-function Warmup({ onReady }: { onReady: () => void }) {
+function Warmup({ onReady, software }: { onReady: () => void; software: boolean }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
   useEffect(() => {
     let alive = true;
+    // without a GPU, plain materials before compiling, or every shader is built twice
+    if (software) plainMaterials(scene);
     gl.compileAsync(scene, camera)
       .catch(() => undefined)
       .then(() => alive && onReady());
     return () => {
       alive = false;
     };
-  }, [gl, scene, camera, onReady]);
+  }, [gl, scene, camera, onReady, software]);
   return null;
 }
 
@@ -216,6 +218,64 @@ function FocusPuller({ effect, station }: { effect: React.RefObject<DepthOfField
  * every second for its first minute; each material is converted once.
  */
 const plain = new WeakMap<Material, Material>();
+/**
+ * The same surface as a Lambert material: colour, maps, baked light, emission
+ * and transparency carried over, without the physically based specular model,
+ * whose big shaders are what takes a CPU-only browser ten-plus seconds to
+ * compile. Metals lose their reflections, so they're lifted a little to
+ * still read as bright metal rather than going dark.
+ */
+function toLambert(m: MeshStandardMaterial) {
+  const out = new MeshLambertMaterial({
+    name: m.name,
+    color: m.color.clone().multiplyScalar(m.metalness > 0.5 ? 1.25 : 1),
+    map: m.map,
+    lightMap: m.lightMap,
+    lightMapIntensity: m.lightMapIntensity,
+    aoMap: m.aoMap,
+    aoMapIntensity: m.aoMapIntensity,
+    emissive: m.emissive.clone(),
+    emissiveMap: m.emissiveMap,
+    emissiveIntensity: m.emissiveIntensity,
+    normalMap: m.normalMap,
+    normalScale: m.normalScale.clone(),
+    alphaMap: m.alphaMap,
+    alphaTest: m.alphaTest,
+    transparent: m.transparent,
+    opacity: m.opacity,
+    side: m.side,
+    vertexColors: m.vertexColors,
+    flatShading: m.flatShading,
+    fog: m.fog,
+    toneMapped: m.toneMapped,
+    depthWrite: m.depthWrite,
+    depthTest: m.depthTest,
+    blending: m.blending,
+    polygonOffset: m.polygonOffset,
+    polygonOffsetFactor: m.polygonOffsetFactor,
+    polygonOffsetUnits: m.polygonOffsetUnits,
+  });
+  // keep the sharper-lettering patch (crispMaps)
+  out.onBeforeCompile = m.onBeforeCompile;
+  out.customProgramCacheKey = m.customProgramCacheKey;
+  return out;
+}
+function plainMaterials(scene: Object3D) {
+  scene.traverse((o) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh) return;
+    const swap = (m: Material): Material => {
+      if (!(m as { isMeshStandardMaterial?: boolean }).isMeshStandardMaterial) return m;
+      let out = plain.get(m);
+      if (!out) {
+        out = toLambert(m as MeshStandardMaterial);
+        plain.set(m, out);
+      }
+      return out;
+    };
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
+  });
+}
 function SoftwareMaterials() {
   const scene = useThree((s) => s.scene);
   const since = useRef(0);
@@ -225,24 +285,7 @@ function SoftwareMaterials() {
     if (since.current < 1 || checks.current > 60) return;
     since.current = 0;
     checks.current++;
-    scene.traverse((o) => {
-      const mesh = o as Mesh;
-      if (!mesh.isMesh) return;
-      const swap = (m: Material): Material => {
-        if (!(m as { isMeshPhysicalMaterial?: boolean }).isMeshPhysicalMaterial) return m;
-        let out = plain.get(m);
-        if (!out) {
-          const std = new MeshStandardMaterial().copy(m as MeshStandardMaterial);
-          // keep the sharper-lettering patch (crispMaps), which copy() leaves behind
-          std.onBeforeCompile = m.onBeforeCompile;
-          std.customProgramCacheKey = m.customProgramCacheKey;
-          out = std;
-          plain.set(m, out);
-        }
-        return out;
-      };
-      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
-    });
+    plainMaterials(scene);
   });
   return null;
 }
@@ -314,19 +357,20 @@ export default function Scene({ software = false }: { software?: boolean }) {
         <Tunnel />
         <Props />
         <Personal />
-        <Warmup onReady={onReady} />
+        <Warmup onReady={onReady} software={software} />
         <ShadowManager />
         {/* not in software rendering, where every capture is drawn on the CPU */}
         <RoomReflections active={ready && !software} onCaptured={setBounce} />
         <Ball />
         {software ? <SoftwareMaterials /> : null}
-        {/* Soft reflections for the metal and gold, generated locally */}
-        <Environment resolution={128} frames={1} environmentIntensity={0.45}>
+        {/* Soft reflections for the metal and gold, generated locally (not without a GPU:
+            the plain materials there don't reflect, and building it costs seconds) */}
+        {software ? null : <Environment resolution={128} frames={1} environmentIntensity={0.45}>
           <Lightformer intensity={3} position={[0, 4, 0]} rotation-x={Math.PI / 2} scale={[8, 4, 1]} />
           <Lightformer intensity={2} position={[-5, 2, 2]} rotation-y={Math.PI / 2} scale={[4, 2, 1]} />
           <Lightformer intensity={2} position={[5, 2, 2]} rotation-y={-Math.PI / 2} scale={[4, 2, 1]} />
           <Lightformer intensity={2.5} color="#ffe6c4" position={[0, 2, 9]} scale={[10, 3, 1]} />
-        </Environment>
+        </Environment>}
       </Suspense>
       <CameraRig />
       {!lite && !software ? <FocusPuller effect={dof} station={station} /> : null}
