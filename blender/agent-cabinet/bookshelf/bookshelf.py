@@ -7,15 +7,25 @@ Blender Z-up, metres. Origin = the bookshelf group origin (floor, centred in wid
 three.js (x, y, z) = Blender (x, z, -y); Blender -Y is the front (three +Z). No rotation baked:
 the site applies SHELF_POS / SHELF_ROT to the group.
 
-Env: PREVIEW=0 skips renders; VIEWS=comma list of three34,front,joint,cornice,plinth (default three34,front,joint).
+v2 detail: two reeding grooves down each side's front edge, raised-and-fielded side panels, richer base
+moulding and cornice profiles, a quirk-bead frieze, thumbnail-moulded shelf edges each with a flush brass
+inlay line (in BrassInlay), a beaded tongue-and-groove back whose planks sit a few tenths of a mm apart in
+depth. Area-weighted normals keep the big faces flat next to their roundings.
+
+UVs: "UVMap" (first) in metres, grain along u (unchanged convention); "UVLight" (second) is a light-map
+atlas shared by all four objects. Export: meshopt with the position filter at 20 bits (~8 um at 2.3 m, so
+shelf heights stay exact; the exporter's 12 bits moved them by ~1 mm, which is why v1 shipped uncompressed).
+
+Env: OUTD output folder (default blender/out/agent-cabinet); PREVIEW=0 skips renders;
+     VIEWS=comma list of three34,front,joint,cornice,plinth,side (default three34,cornice,plinth).
 """
 import sys, os, math
-sys.path.append("/private/tmp/claude-501/s/511598467265/scratchpad/blender")
+sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))  # blender/
 from common import *
 from mathutils import Vector, Matrix
 
 reset()
-OUTD = os.path.join(OUT, "agent-cabinet")
+OUTD = os.environ.get("OUTD") or os.path.join(OUT, "agent-cabinet")
 os.makedirs(OUTD, exist_ok=True)
 GLB = os.path.join(OUTD, "bookshelf.glb")
 
@@ -129,6 +139,11 @@ class Builder:
         for m in mats:
             ob.data.materials.append(m)
         ob.data.set_sharp_from_angle(angle=math.radians(sharp_deg))
+        wn = ob.modifiers.new("WN", "WEIGHTED_NORMAL")   # big faces stay flat next to their roundings
+        wn.mode = "FACE_AREA"
+        wn.weight = 50
+        wn.keep_sharp = True
+        apply_modifiers(ob)
         return ob
 
 
@@ -150,11 +165,33 @@ fr = Builder()
 
 # --- sides: profile in (x, y), extruded up z from the floor to under the cap.
 # Front edges rounded 4 mm (both), back outer edge eased 1.5 mm, back inner corner square (back panel butts it).
+def grooved_side(x0, x1, r):
+    """Side section (CCW): rounded front corners, two 2 mm reeding grooves 10 mm in from each front edge."""
+    pts = rounded_rect(x0, YF, x1, YB, r)
+    n0 = 7 if r[0] > 0 else 1            # points of the front-left corner arc
+    grooves = []
+    for g in (x0 + 0.010, x1 - 0.010):
+        grooves += [(g - 0.0010, YF), (g - 0.0007, YF + 0.0008), (g, YF + 0.0012), (g + 0.0007, YF + 0.0008), (g + 0.0010, YF)]
+    return pts[:n0] + grooves + pts[n0:]
+
+
+def panel_steps(border, arris, r, nr, fillet, drop, field=()):
+    st = [(border, 0.0), (arris, -arris)]
+    px = pd = 0.0
+    for i in range(1, nr + 1):
+        t = math.pi / 2 * i / nr
+        x, d = r * math.sin(t), r * (1 - math.cos(t))
+        st.append((x - px, -(d - pd)))
+        px, pd = x, d
+    return st + [(fillet, 0.0), (0.0004, -drop)] + list(field)
+
+
+SIDE_PANEL = panel_steps(0.056, 0.0008, 0.0030, 5, 0.0010, 0.0020, field=[(0.010, 0.0), (0.020, 0.0035), (0.0012, 0.0010)])
 for sgn in (-1, 1):
     if sgn > 0:
-        prof = rounded_rect(XI, YF, XO, YB, (R_SIDE, R_SIDE, 0.0015, 0.0))
+        prof = grooved_side(XI, XO, (R_SIDE, R_SIDE, 0.0015, 0.0))
     else:
-        prof = rounded_rect(-XO, YF, -XI, YB, (R_SIDE, R_SIDE, 0.0, 0.0015))
+        prof = grooved_side(-XO, -XI, (R_SIDE, R_SIDE, 0.0, 0.0015))
     faces = fr.extrude(prof, lambda s, t, a: (s, t, a), PLINTH_TOP, SIDE_TOP, seam=(sgn * XI, YB),
                        v_off=0.31 if sgn > 0 else 0.0)
     # Recessed panel on the OUTER face (as the trophy cabinet's sides): ~6 cm stiles and rails, a 1.2 mm 45-degree
@@ -166,7 +203,7 @@ for sgn in (-1, 1):
     f.normal_update()
     if f.normal.x * sgn < 0:
         f.normal_flip()
-    for th, dp in ((0.0575, 0.0), (0.0012, -0.0012), (0.0012, -0.0048)):
+    for th, dp in SIDE_PANEL:
         bmesh.ops.inset_region(fr.bm, faces=[f], thickness=th, depth=dp, use_even_offset=True, use_interpolate=True)
 
 # --- toe-kick: floor to under the base moulding, set back 3 cm at the front and both sides, flush at the back.
@@ -189,29 +226,42 @@ def roundover(y0, o0, y1, o1, n):
             for t in (math.pi / 2 * i / n for i in range(n + 1))]
 
 
-MP = [(0.0010, KICK_TOP), (0.0016, KICK_TOP + 0.0006), (0.0016, 0.0392)]
-MP += cove(0.0392, 0.0016, 0.0445, 0.0070, 5)
-MP += [(0.0085, 0.0450)]
-MP += roundover(0.0585, 0.0085, PLINTH_TOP, 0.0045, 4)
+def bead(h0, h1, p0, b, n=6):
+    """Half-round bead standing out b from p0 between heights h0 and h1. Returns (p, h)."""
+    return [(p0 + b * math.sin(math.pi * i / n), h0 + (h1 - h0) * (1 - math.cos(math.pi * i / n)) / 2) for i in range(n + 1)]
+
+
+MP = [(0.0010, KICK_TOP), (0.0016, KICK_TOP + 0.0006), (0.0016, 0.0385)]
+MP += bead(0.0385, 0.0405, 0.0016, 0.0010)
+MP += [(0.0020, 0.0405)]
+MP += cove(0.0405, 0.0020, 0.0450, 0.0070, 8)
+MP += [(0.0085, 0.0452)]
+MP += roundover(0.0585, 0.0085, PLINTH_TOP, 0.0045, 6)
 fr.sweep(dedup(MP), v_off=0.41)
 
 # --- frieze rail: front top rail between the sides, flush with the side fronts.
 # A 3 mm x 1.2 mm groove runs along its face for the flush brass inlay line.
 INL_Z, INL_H, INL_D = (FRIEZE_BOT + SIDE_TOP) / 2, 0.0015, 0.0012
-prof = rounded_rect(YF, FRIEZE_BOT, YF + 0.02, SIDE_TOP, (0.003, 0.0015, 0.0, 0.0))
+# section (CCW): rounded bottom-front bead, eased back edge, square top under the cornice, inlay groove and a
+# quirk (V line) above the bead
+prof = arc(YF + 0.003, FRIEZE_BOT + 0.003, 0.003, 180, 270, 5)
+prof += arc(YF + 0.02 - 0.0015, FRIEZE_BOT + 0.0015, 0.0015, 270, 360, 2)
+prof += [(YF + 0.02, SIDE_TOP), (YF, SIDE_TOP)]
 prof += [(YF, INL_Z + INL_H), (YF + INL_D, INL_Z + INL_H), (YF + INL_D, INL_Z - INL_H), (YF, INL_Z - INL_H)]
+prof += [(YF, FRIEZE_BOT + 0.0075), (YF + 0.0010, FRIEZE_BOT + 0.0066), (YF + 0.0002, FRIEZE_BOT + 0.0058)]
 fr.extrude(prof, lambda s, t, a: (a, s, t), -XI, XI, seam=(YF + 0.02, SIDE_TOP), v_off=0.83)
 
 # --- stepped cornice cap: profile (p = projection past the carcass, h) swept round the front and both sides
 # (mitred corners), flush at the back. From the bottom: a 7 mm fillet step 6 mm proud, a 14 mm cove out to
 # 20 mm, then a 24 mm cap 20 mm proud with a crisp 1 mm-eased lip and a rounded 4 mm top edge.
-CP = [(0.0, SIDE_TOP)]
-CP += arc(0.0045, SIDE_TOP + 0.0015, 0.0015, -90, 0, 3)        # eased bottom of the fillet
-CP += [(0.006, 2.262)]
-CP += arc(0.020, 2.262, 0.014, 180, 90, 10)                     # cove up under the cap
-CP += [(0.019, 2.276)]                                           # quirk: tiny shadow step under the lip
-CP += arc(0.019, 2.277, 0.001, -90, 0, 2)                       # eased lip
-CP += arc(0.016, TOP - 0.004, 0.004, 0, 90, 5)                 # rounded top front edge
+CP = [(0.0, SIDE_TOP), (0.0020, SIDE_TOP)]
+CP += bead(SIDE_TOP, SIDE_TOP + 0.005, 0.0020, 0.0025)          # astragal
+CP += [(0.0035, 2.2605), (0.0035, 2.2620)]                       # quirk + fillet
+CP += arc(0.0150, 2.2620, 0.0115, 180, 90, 12)                  # cove out under the corona
+CP += [(0.0160, 2.2740), (0.0160, 2.2760), (0.0190, 2.2765)]    # fillet, soffit
+CP += arc(0.0190, 2.2775, 0.0010, -90, 0, 2)                    # eased drip edge
+CP += [(0.0200, 2.2880), (0.0190, 2.2890), (0.0190, 2.2905)]    # corona band, shadow groove
+CP += arc(0.0145, TOP - 0.0045, 0.0045, 0, 90, 7)              # rounded top front edge
 CP += [(0.0, TOP)]
 CP = dedup(CP)
 # arc length for v
@@ -241,35 +291,55 @@ fr.face(back, [(UF(v), v.co.z - SIDE_TOP) for v in back])
 
 frame = fr.finish("Frame", [M_WAL])
 
+# ================================================================ SHELVES
+sh = Builder()
+SI_H, SI_D = 0.0010, 0.0012          # shelf inlay half-height and depth
+SHELF_INLAY = []
+for k, y0 in enumerate(SHELF_Y):
+    zb, zt = y0 - S_BOT, y0 + S_TOP
+    g = zb + 0.003 + (S_BOT + S_TOP - 0.009) / 2     # inlay line centred on the flat front face
+    SHELF_INLAY.append(g)
+    # section in (y, z), CCW: rounded bottom-front edge, square back against the back panel, thumbnail top
+    # front edge (elliptical, 9 mm deep x 6 mm tall), front face at exactly YF with the inlay groove
+    prof = arc(YF + 0.003, zb + 0.003, 0.003, 180, 270, 4)
+    prof += [(YBF, zb), (YBF, zt)]
+    prof += [(YF + 0.009 + 0.009 * math.cos(math.radians(a)), zt - 0.006 + 0.006 * math.sin(math.radians(a)))
+             for a in (90 + 90 * i / 8 for i in range(9))]
+    prof += [(YF, g + SI_H), (YF + SI_D, g + SI_H), (YF + SI_D, g - SI_H), (YF, g - SI_H)]
+    sh.extrude(prof, lambda s, t, a: (a, s, t), -XI, XI, seam=(YBF, zb), v_off=0.137 * k)  # vary grain per shelf
+shelves = sh.finish("Shelves", [M_WAL])
+
 # ================================================================ BRASS INLAY (fills the frieze groove, face flush at the front)
 bi = Builder()
 prof = [(YF, INL_Z - INL_H), (YF + INL_D, INL_Z - INL_H), (YF + INL_D, INL_Z + INL_H), (YF, INL_Z + INL_H)]
 bi.extrude(prof, lambda s, t, a: (a, s, t), -XI, XI)
+for g in SHELF_INLAY:   # the shelf-front lines, flush in their grooves
+    bi.extrude([(YF, g - SI_H), (YF + SI_D, g - SI_H), (YF + SI_D, g + SI_H), (YF, g + SI_H)],
+               lambda s, t, a: (a, s, t), -XI, XI)
 inlay = bi.finish("BrassInlay", [M_BRASS])
-
-# ================================================================ SHELVES
-sh = Builder()
-for k, y0 in enumerate(SHELF_Y):
-    zb, zt = y0 - S_BOT, y0 + S_TOP
-    # profile in (y, z): back square against the back panel, front with a soft rounded nosing at exactly YF
-    prof = rounded_rect(YF, zb, YBF, zt, (R_NOSE, 0.0, 0.0, R_NOSE))
-    sh.extrude(prof, lambda s, t, a: (a, s, t), -XI, XI, seam=(YBF, zb), v_off=0.137 * k)  # vary grain per shelf
-shelves = sh.finish("Shelves", [M_WAL])
 
 # ================================================================ BACK (tongue-and-groove planks)
 bk = Builder()
 N_PLANK = 12
 pitch = 2 * XI / N_PLANK
 GW, GF, GD = 0.0025, 0.0009, 0.0018   # groove half-width at the face, half-width at the bottom, depth
-front = [(-XI, YBF)]
+# beaded joints: each plank's right edge carries a flush 2.2 mm bead behind a quirk, then a V joint; planks sit
+# a few tenths of a mm apart in depth, as real boards do
+RB = 0.0022
+DEPTH = [0.0, 0.0003, -0.0002, 0.0004, 0.0001, -0.0003, 0.0002, 0.0, 0.0004, -0.0001, 0.0002, -0.0002]
+front = [(-XI, YBF + DEPTH[0])]
 for k in range(1, N_PLANK):
     xg = -XI + k * pitch
-    front += [(xg - GW, YBF), (xg - GF, YBF + GD), (xg + GF, YBF + GD), (xg + GW, YBF)]
-front += [(XI, YBF)]
+    yf = YBF + DEPTH[k - 1]
+    cx = xg - 0.0008 - RB
+    front += [(cx - RB - 0.0008, yf), (cx - RB - 0.0003, yf + RB + 0.0004)]   # quirk (no zero-width spike)
+    front += [(cx + RB * math.cos(math.radians(a)), yf + RB - RB * math.sin(math.radians(a))) for a in range(180, -1, -30)]
+    front += [(xg, YBF + 0.0030), (xg + 0.0016, YBF + DEPTH[k])]
+front += [(XI, YBF + DEPTH[-1])]
 # CCW in (x, y) seen from +z: front edge runs -x -> +x at low y, back edge returns at high y
 prof = front + [(XI, YB), (-XI, YB)]
 bk.extrude(prof, lambda s, t, a: (s, t, a), PLINTH_TOP, SIDE_TOP, seam=(-XI, YB))
-backp = bk.finish("Back", [M_BACK], sharp_deg=30)
+backp = bk.finish("Back", [M_BACK], sharp_deg=40)
 
 # ================================================================ checks
 bpy.context.view_layer.update()
@@ -317,8 +387,9 @@ fv = [v.co for v in frame.data.vertices]
 def rng(cs, i, neg=False):
     vals = [(-c[i] if neg else c[i]) for c in cs]
     return f"{min(vals):+.4f}..{max(vals):+.4f}"
-fld = [c for c in fv if abs(c.x - (XO - 0.006)) < 1e-5]
-print(f"right side field (x={XO - 0.006:.3f}): y {rng(fld, 2)} z {rng(fld, 1, True)}")
+FIELD_X = XO + sum(d for _, d in SIDE_PANEL)
+fld = [c for c in fv if abs(c.x - FIELD_X) < 1e-5]
+print(f"right side field (x={FIELD_X:.4f}): y {rng(fld, 2)} z {rng(fld, 1, True)}")
 mo = [c for c in fv if KICK_TOP - 1e-6 <= c.z <= PLINTH_TOP + 1e-6 and c.x > XO - 1e-4]
 print(f"base moulding (right part): x {rng(mo, 0)} y {rng(mo, 2)} z {rng(mo, 1, True)}")
 tk = [c for c in fv if c.z < KICK_TOP - 1e-6]
@@ -328,15 +399,111 @@ print(f"right side: x {rng(sd, 0)} y {rng(sd, 2)} z {rng(sd, 1, True)}")
 print("triangles:", tri_count())
 print("=" * 70)
 
-# Same settings as common.export_glb but WITHOUT meshopt: its exponential position filter (12-bit mantissa) moves
-# vertices by up to ~1 mm (2.30 -> 2.3008, shelf top 2.10 -> 2.0996). Uncompressed float32 keeps every height exact
-# and the file is still small.
-for o in bpy.context.scene.objects:
-    o.select_set(o.type == "MESH")
-bpy.ops.export_scene.gltf(filepath=GLB, export_format="GLB", use_selection=True, export_apply=True, export_yup=True,
-                          export_texcoords=True, export_normals=True, export_cameras=False, export_lights=False,
-                          export_meshopt_compression_enable=False)
-print("exported", GLB, os.path.getsize(GLB), "bytes")
+# ---------------------------------------------------------------- light-map UVs ("UVLight", second layer, one shared atlas)
+def lightmap_uvs(objs):
+    import numpy as np
+    bpy.ops.object.select_all(action="DESELECT")
+    copy = []
+    for o in objs:
+        me = o.data
+        if "UVMap" not in me.uv_layers:
+            me.uv_layers.new(name="UVMap")
+            copy.append(o)
+        me.uv_layers.active = me.uv_layers.new(name="UVLight")
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    ts = bpy.context.scene.tool_settings
+    ts.use_uv_select_sync = True
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.02, scale_to_bounds=False)
+    bpy.ops.uv.average_islands_scale()
+    bpy.ops.uv.pack_islands(rotate=True, margin_method="FRACTION", margin=0.004)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for o in objs:
+        me = o.data
+        lm = me.uv_layers["UVLight"]
+        a = np.empty(len(me.loops) * 2, dtype=np.float32)
+        lm.data.foreach_get("uv", a)
+        a = np.round(a * 4096) / 4096          # 1/4096 grid: exact for a light map, compresses far better
+        lm.data.foreach_set("uv", a)
+        if o in copy:
+            me.uv_layers["UVMap"].data.foreach_set("uv", a)
+        else:
+            b = np.empty(len(me.loops) * 2, dtype=np.float32)
+            me.uv_layers["UVMap"].data.foreach_get("uv", b)
+            me.uv_layers["UVMap"].data.foreach_set("uv", np.round(b * 4096) / 4096)
+        me.uv_layers.active = me.uv_layers["UVMap"]
+        me.uv_layers["UVMap"].active_render = True
+        assert [u.name for u in me.uv_layers] == ["UVMap", "UVLight"], (o.name, [u.name for u in me.uv_layers])
+    # report: bounds, texel density per object, overlap (raster 1024^2)
+    N = 1024
+    cover = np.zeros((N, N), dtype=np.uint16)
+    lo, hi = [9.0, 9.0], [-9.0, -9.0]
+    dens = {}
+    selfov = {}
+    for o in objs:
+        own = np.zeros((N, N), dtype=np.uint16)
+        me = o.data
+        me.calc_loop_triangles()
+        lm = me.uv_layers["UVLight"].data
+        a3 = auv = 0.0
+        for t in me.loop_triangles:
+            p = [lm[l].uv.copy() for l in t.loops]
+            for q in p:
+                lo[0], lo[1] = min(lo[0], q.x), min(lo[1], q.y)
+                hi[0], hi[1] = max(hi[0], q.x), max(hi[1], q.y)
+            ar = abs((p[1].x - p[0].x) * (p[2].y - p[0].y) - (p[2].x - p[0].x) * (p[1].y - p[0].y)) / 2
+            auv += ar
+            a3 += t.area
+            if ar <= 0:
+                continue
+            xs = [q.x * N for q in p]
+            ys = [q.y * N for q in p]
+            x0, x1 = max(0, int(math.floor(min(xs)))), min(N - 1, int(math.ceil(max(xs))))
+            y0, y1 = max(0, int(math.floor(min(ys)))), min(N - 1, int(math.ceil(max(ys))))
+            gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+            def edge(ax, ay, bx, by):
+                return (bx - ax) * (gy - ay) - (by - ay) * (gx - ax)
+            e0, e1, e2 = edge(xs[0], ys[0], xs[1], ys[1]), edge(xs[1], ys[1], xs[2], ys[2]), edge(xs[2], ys[2], xs[0], ys[0])
+            inside = ((e0 > 1e-6) & (e1 > 1e-6) & (e2 > 1e-6)) | ((e0 < -1e-6) & (e1 < -1e-6) & (e2 < -1e-6))
+            cover[y0:y1 + 1, x0:x1 + 1] += inside.astype(np.uint16)
+            own[y0:y1 + 1, x0:x1 + 1] += inside.astype(np.uint16)
+        selfov[o.name] = int((own > 1).sum())
+        dens[o.name] = math.sqrt(auv / a3) if a3 > 0 else 0
+    ref = sorted(dens.values())[len(dens) // 2]
+    print(f"UVLight bounds u {lo[0]:.4f}..{hi[0]:.4f} v {lo[1]:.4f}..{hi[1]:.4f}; "
+          f"texels covered {100 * (cover > 0).mean():.1f}%, overlapping texels (1024^2) {(cover > 1).sum()}")
+    print("UVLight self-overlap texels per object:", {k: v for k, v in selfov.items() if v})
+    print("UVLight texel density / median: " + ", ".join(f"{k} {v / ref:.2f}" for k, v in sorted(dens.items())))
+
+
+lightmap_uvs(sorted([o for o in bpy.context.scene.objects if o.type == "MESH"], key=lambda o: o.name))
+
+
+def glb_check(path):
+    import json, struct
+    b = open(path, "rb").read()
+    n = struct.unpack("<I", b[12:16])[0]
+    j = json.loads(b[20:20 + n])
+    prims = [(me["name"], k, sorted(p["attributes"])) for me in j["meshes"] for k, p in enumerate(me["primitives"])]
+    miss = [p for p in prims if "TEXCOORD_0" not in p[2] or "TEXCOORD_1" not in p[2]]
+    print(f"GLB check: {len(prims)} primitives, missing TEXCOORD_0/1: {miss or 'none'}; "
+          f"nodes {[nd['name'] for nd in j['nodes']]}; materials {[m['name'] for m in j['materials']]}")
+
+
+# meshopt with the position filter at 20 bits (~8 um at 2.3 m: every shelf height stays exact; the exporter's
+# default 12 bits moved vertices by ~1 mm, which is why v1 exported uncompressed); normals at 10 bits.
+import io_scene_gltf2.io.exp.meshopt as _mo
+_enc = _mo.MeshoptEncoder.encode_attribute
+
+
+def _enc_bits(attribute_name, *a, **k):
+    _mo.EXP_FILTER_BITS = 20 if "POSITION" in str(attribute_name) else 10
+    return _enc(attribute_name, *a, **k)
+_mo.MeshoptEncoder.encode_attribute = staticmethod(_enc_bits)
+export_glb(GLB, texcoords=True)
+glb_check(GLB)
 
 # ================================================================ previews (grain shown from the UVs; exported materials stay plain)
 def grain(mat, hexc, dark=0.72, light=1.18):
@@ -377,7 +544,7 @@ if os.environ.get("PREVIEW", "1") == "1":
         "cornice": dict(elev=8, azim=40, dist_scale=0.13, target=Vector((XO, YF, 2.25))),
         "plinth": dict(elev=12, azim=35, dist_scale=0.13, target=Vector((XO - 0.03, YF, 0.07))),
     }
-    for v in os.environ.get("VIEWS", "three34,front,joint").split(","):
+    for v in os.environ.get("VIEWS", "three34,cornice,plinth").split(","):
         preview(os.path.join(OUTD, f"bookshelf_{v}{tag}.png"), **cfg[v])
 
 # ================================================================ re-import check (three.js coords)

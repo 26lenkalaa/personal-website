@@ -64,6 +64,16 @@ export class LightmapLoader extends Loader<Texture> {
   }
 }
 
+/** A prop's baked light map: like LightmapLoader, on the model's second UV layout (uv1, "UVLight"). */
+export class PropLightmapLoader extends LightmapLoader {
+  load(url: string, onLoad: (texture: Texture) => void, onProgress?: (event: ProgressEvent) => void) {
+    super.load(url, (texture) => {
+      texture.channel = 1;
+      onLoad(texture);
+    }, onProgress);
+  }
+}
+
 /**
  * The photographic surface maps in /public/textures (wood, fabric, leather,
  * plaster, carpet), with retries. Colour maps ("-color", "-detail") are sRGB;

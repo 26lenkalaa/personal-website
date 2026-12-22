@@ -365,7 +365,7 @@ function ShelfModel({ walnut }: { walnut: Surface }) {
     mesh.receiveShadow = true;
     if (mat.name === "Walnut") return surfaceMaterial(walnut, { color: "#6e4c31", roughness: 0.45, varnish: 0.4 });
     if (mat.name === "WalnutBack") return surfaceMaterial(walnut, { color: "#3b2819", roughness: 0.7 });
-  }, { merge: true });
+  }, { merge: true, light: "bookshelf" });
   return <primitive object={object} />;
 }
 preloadModel("bookshelf.glb");

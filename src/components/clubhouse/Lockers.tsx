@@ -258,7 +258,7 @@ function useCubicleBack() {
   );
 }
 
-function LockerModel({ oak, back, mine }: { oak: Surface; back: Texture; mine: boolean }) {
+function LockerModel({ index, oak, back, mine }: { index: number; oak: Surface; back: Texture; mine: boolean }) {
   const object = useModel("locker.glb", (mesh, mat) => {
     mesh.receiveShadow = true;
     // the rail sits in line with the shirts, so the hanger hooks rest on it
@@ -280,13 +280,13 @@ function LockerModel({ oak, back, mine }: { oak: Surface; back: Texture; mine: b
       const [w, h] = plateSize(mine);
       mesh.geometry = nineSlice(mesh.geometry, (w - MODEL_PLATE[0]) / 2, (h - MODEL_PLATE[1]) / 2);
     }
-  }, { merge: true });
+  }, { merge: true, light: `locker-${index}` });
   return <primitive object={object} />;
 }
 preloadModel("locker.glb");
 
 function LockerEnds() {
-  return <primitive object={useModel("locker-ends.glb", (_, mat) => (mat.name === "Navy" && mat instanceof MeshStandardMaterial ? lacquer(mat) : undefined), { merge: true })} />;
+  return <primitive object={useModel("locker-ends.glb", (_, mat) => (mat.name === "Navy" && mat instanceof MeshStandardMaterial ? lacquer(mat) : undefined), { merge: true, light: "locker-ends" })} />;
 }
 preloadModel("locker-ends.glb");
 
@@ -296,7 +296,7 @@ function Locker({ index, oak, back }: { index: number; oak: Surface; back: Textu
     <group position={[lockerX(index), 0, 0]}>
       {/* the cubicle: frame, header, slatted back, shelf, rail, quilted seat; modelled in Blender */}
       <Optional>
-        <LockerModel oak={oak} back={back} mine={mine} />
+        <LockerModel index={index} oak={oak} back={back} mine={mine} />
       </Optional>
       <ShelfItem index={index} />
       {/* the hanger stays on the rail when my shirt lifts out */}
@@ -331,7 +331,7 @@ function BenchModel({ oak }: { oak: Surface }) {
     if (mat.name === "Oak") return surfaceMaterial(oak, { color: OAK, roughness: 0.5, varnish: 0.45 });
     // the strip glows, unlit, as before
     if (mat.name === "LED") return new MeshBasicMaterial({ color: new Color(0.6, 0.72, 1.0), toneMapped: false });
-  }, { merge: true });
+  }, { merge: true, light: "bench" });
   return <primitive object={object} />;
 }
 preloadModel("bench.glb");

@@ -49,3 +49,4 @@ next-env.d.ts
 # Blender previews and caches (blender/README.md)
 /blender/out/
 /blender/__pycache__/
+/blender/room.glb

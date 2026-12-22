@@ -26,3 +26,12 @@ const GAIN: Record<keyof typeof EXPOSURE, number> = {
 export type LightmapName = keyof typeof EXPOSURE;
 export const LIGHTMAPS = Object.keys(EXPOSURE) as LightmapName[];
 export const lightmapIntensity = (name: LightmapName) => ((Math.PI / SCALE) * EXPOSURE[name]) / GAIN[name];
+
+// Baked light for the props (blender/bake_room.py with PROPS=1 and
+// FIXED_SCALE=SCALE, so the maps share the shell's units), one map per model
+// instance in public/lightmaps/props. A group draws with baked light only once
+// it's listed here; until then it keeps live lighting (and the scene export
+// for the bake sees it that way).
+export const BAKED_PROPS = new Set<string>(["locker-0", "locker-1", "locker-2", "locker-3", "locker-4", "locker-ends", "bench", "cabinet", "bookshelf", "whiteboard", "tunnel"]);
+const PROP_EXPOSURE = 1.15;
+export const PROP_LIGHT = (Math.PI / SCALE) * PROP_EXPOSURE;

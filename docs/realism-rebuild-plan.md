@@ -100,7 +100,34 @@ Original scope:
 - Texture format: WebP at 1K on desktop and 512 on phones (or KTX2 if memory
   becomes the limit).
 
-### Phase 3: bake the light for every static object (1-2 sessions)
+### Phase 3: bake the light for every static object (in progress)
+
+Approach (decided 2026-12-21):
+- **Detail and a light-map layout per hero model.** locker, locker-ends,
+  bench, cabinet, bookshelf, whiteboard, tunnel and wall-details are rebuilt
+  in their `blender/` scripts with game-level detail. Each gets a second UV
+  layer, "UVLight": non-overlapping and packed across all of the model's
+  objects into one 0-1 square. They're exported with both UV sets (glTF
+  TEXCOORD_1, three.js `uv1`). Every object and material name the code uses
+  is kept, as are dimensions and origins.
+- **One bake for everything static.** The live scene is exported (the export
+  hook), with each model root named `bake:<group>` (`bake:locker-0` ...
+  `bake:locker-4`, `bake:bench`, `bake:cabinet` ...). `bake_room.py` bakes the
+  shell as before, plus one light map per group into the UVLight layer:
+  direct and bounced light with soft shadows, no albedo. It's all one run, so
+  everything shares one exposure scale.
+- **How the site draws it.** A baked group's matte surfaces (wood, paint,
+  vinyl, fabric, felt) become MeshBasicMaterial: their own colour map (photo
+  texture or canvas lettering, kept sharp) times the baked light on uv1. Like
+  the shell, they ignore live lights. Shiny parts (chrome, steel, gold, brass,
+  glass) and everything that moves (trophies, ball, notebook, books, shirt
+  hangers, magnets) keep MeshStandardMaterial with the live spotlights and the
+  room reflections.
+- Light maps: about 2-3 cm per texel, WebP, about 1 MB in all, in
+  `public/lightmaps/props/`, loaded through LightmapLoader (retries,
+  fallbacks).
+
+Original scope:
 
 - Extend `blender/bake_room.py` from the shell to every static object:
   lockers, bench, cabinet, bookshelf, tunnel, board, wall details. Bake direct

@@ -141,7 +141,7 @@ function CabinetModel({ walnut }: { walnut: Surface }) {
         mat.polygonOffsetUnits = 2;
       }
     }
-  });
+  }, { light: "cabinet" });
   useMemo(() => {
     // clicks pass through the glass and doors to the trophies
     for (const n of ["DoorLeft", "DoorRight", "Shelves", "LED", "LEDChannel"]) object.getObjectByName(n)?.traverse((m: Object3D) => (m.raycast = noHit));

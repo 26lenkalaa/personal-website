@@ -1,4 +1,10 @@
-"""Bake the room's lighting (direct + bounced, no albedo) onto the floor, walls and ceiling."""
+"""Bake the room's lighting (direct + bounced, no albedo) onto the floor, walls and ceiling,
+and (PROPS=1) onto every prop exported as "bake:<group>", into its second UV layer.
+
+Env: SAMPLES (default 64); PROPS=1 also bakes the props; ONLY_PROPS=1 skips the
+shell; FIXED_SCALE=<n> stores light * n instead of working the scale out, so new
+prop maps match the shell maps already on the site (SCALE in lightmaps.ts).
+"""
 import bpy, math, os, json
 import numpy as np
 from mathutils import Vector
@@ -7,6 +13,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUTD = os.path.join(HERE, "out", "lightmaps")
 os.makedirs(OUTD, exist_ok=True)
 SAMPLES = int(os.environ.get("SAMPLES", "64"))
+PROPS = os.environ.get("PROPS") == "1" or os.environ.get("ONLY_PROPS") == "1"
+ONLY_PROPS = os.environ.get("ONLY_PROPS") == "1"
+FIXED_SCALE = float(os.environ["FIXED_SCALE"]) if os.environ.get("FIXED_SCALE") else None
+PROPS_OUTD = os.path.join(OUTD, "props")
+os.makedirs(PROPS_OUTD, exist_ok=True)
+# light-map size per prop (square): about 2-3 cm per texel over each model
+PROP_SIZES = {"locker": 512, "locker-ends": 256, "bench": 1024, "cabinet": 512, "bookshelf": 512, "whiteboard": 512, "tunnel": 1024}
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=os.path.join(HERE, "room.glb"))
@@ -136,7 +149,7 @@ SIZES = {  # texels: about 1-2 cm each; lighting is smooth
     "shell-wall-back-left": (64, 256),
 }
 baked = {}
-for name, (w, h) in SIZES.items():
+for name, (w, h) in ({} if ONLY_PROPS else SIZES).items():
     o = s.objects.get(name)
     if not o:
         print("missing", name)
@@ -156,9 +169,49 @@ for name, (w, h) in SIZES.items():
     baked[name] = px
     print("baked", name, "max", float(px.max()), "p99", float(np.percentile(px, 99)))
 
+# --- the props: each "bake:<group>" model gets one light map, in its second UV layer
+def meshes_under(root):
+    out, stack = [], [root]
+    while stack:
+        o = stack.pop()
+        if o.type == "MESH":
+            out.append(o)
+        stack.extend(o.children)
+    return out
+
+prop_names = set()
+for root in [o for o in s.objects if PROPS and o.name.startswith("bake:")]:
+    group = root.name[len("bake:"):]
+    kind = group.rsplit("-", 1)[0] if group.rsplit("-", 1)[-1].isdigit() else group
+    size = PROP_SIZES.get(kind, 512)
+    meshes = [m for m in meshes_under(root) if len(m.data.uv_layers) >= 2 and m.material_slots]
+    if not meshes:
+        print("no light-map UVs under", root.name)
+        continue
+    img = bpy.data.images.new(group, size, size, float_buffer=True)
+    for x in s.objects:
+        x.select_set(False)
+    for m in meshes:
+        m.data.uv_layers.active_index = 1  # bake into the light-map layout
+        for slot in m.material_slots:
+            if not slot.material:
+                continue
+            mat = slot.material.copy()
+            slot.material = mat
+            node = mat.node_tree.nodes.new("ShaderNodeTexImage")
+            node.image = img
+            mat.node_tree.nodes.active = node
+        m.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    bpy.ops.object.bake(type="DIFFUSE")
+    px = np.array(img.pixels[:], dtype=np.float32).reshape(size, size, 4)[:, :, :3]
+    baked[group] = px
+    prop_names.add(group)
+    print("baked prop", group, len(meshes), "meshes", "p99", float(np.percentile(px, 99)))
+
 # one shared scale for every surface, so they match; then sRGB-encode into 8-bit PNGs
 allpx = np.concatenate([p.reshape(-1, 3) for p in baked.values()])
-scale = 0.92 / float(np.percentile(allpx, 99.7))
+scale = FIXED_SCALE or 0.92 / float(np.percentile(allpx, 99.7))
 for name, px in baked.items():
     h, w, _ = px.shape
     # a light blur hides sampling noise (lighting is smooth anyway)
@@ -171,7 +224,7 @@ for name, px in baked.items():
     out.colorspace_settings.name = "Non-Color"
     rgba = np.concatenate([v, np.ones((h, w, 1), np.float32)], axis=2)
     out.pixels = rgba.ravel().tolist()
-    out.filepath_raw = os.path.join(OUTD, name + ".png")
+    out.filepath_raw = os.path.join(PROPS_OUTD if name in prop_names else OUTD, name + ".png")
     out.file_format = "PNG"
     out.save()
 json.dump({"scale": scale}, open(os.path.join(OUTD, "bake.json"), "w"))
