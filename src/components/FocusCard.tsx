@@ -3,7 +3,7 @@
 import { AnimatePresence, m } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Arrow } from "@/components/Arrow";
 
 type NavLink = { href: string; label: string };
@@ -38,15 +38,23 @@ export function FocusCard({
 }: Props) {
   const router = useRouter();
   const [expanded, setExpanded] = useState(false);
+  // Set once Escape has sent this card back: it stays on screen until the
+  // next page is ready, so a second press in that moment must go on up.
+  const leaving = useRef(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // An open enlarged view handles its own keys (Escape closes it).
       if (document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
+        // Straight back, even with the card expanded: collapsing it first
+        // took a second press, and a press that leaves the camera where it
+        // is reads as Escape not working. Pressed again before that page has
+        // come up, it carries on to the room (repeated presses re-sent this
+        // card's own way back, and were lost).
         e.stopImmediatePropagation();
-        if (expanded) setExpanded(false);
-        else router.push(back.href);
+        router.push(leaving.current ? "/" : back.href);
+        leaving.current = true;
       } else if (e.key === "ArrowLeft" && prev) {
         e.stopImmediatePropagation();
         router.push(prev.href);
@@ -58,11 +66,18 @@ export function FocusCard({
     // Capture phase, so these win over the room-level arrow keys.
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [router, back.href, prev, next, expanded]);
+  }, [router, back.href, prev, next]);
 
   return (
-    <div className="pointer-events-none fixed inset-x-3 bottom-24 z-20 flex justify-center md:inset-x-auto md:bottom-auto md:right-8 md:top-0 md:h-full md:items-center">
+    // Beside the object on landscape screens; at the bottom, under it, on
+    // phones and on portrait tablets, where beside it left the object a
+    // sliver of the width (CameraRig frames each case to match). Beside it,
+    // no taller than leaves the bottom bar clear on short windows (a phone
+    // on its side), where it used to cover the bar's next link.
+    <div className="pointer-events-none fixed inset-x-3 bottom-24 z-20 flex justify-center md:portrait:inset-x-6 md:landscape:inset-x-auto md:landscape:bottom-auto md:landscape:right-8 md:landscape:top-0 md:landscape:h-full md:landscape:items-center">
       <m.section
+        // CameraRig measures this to frame the object above the card on phones and portrait tablets.
+        data-focus-card=""
         layout
         // Slides in with a slight tilt that straightens as it lands, with a
         // little spring at the end.
@@ -73,8 +88,8 @@ export function FocusCard({
           default: { type: "spring", stiffness: 210, damping: 20, delay: 0.8 },
           layout: { type: "spring", stiffness: 260, damping: 28 },
         }}
-        className={`pointer-events-auto relative flex max-h-[70vh] w-full [--focus-ring:var(--navy)] flex-col overflow-hidden rounded-[4px] border-t-[3px] border-navy bg-paper text-navy shadow-[0_18px_40px_-20px_rgba(4,8,24,0.75)] md:max-h-[82vh] ${
-          expanded ? "md:w-[540px]" : "md:w-[380px]"
+        className={`pointer-events-auto relative flex max-h-[min(62vh,calc(100vh-11rem))] w-full [--focus-ring:var(--navy)] flex-col overflow-hidden rounded-[4px] border-t-[3px] border-navy bg-paper text-navy shadow-[0_18px_40px_-20px_rgba(4,8,24,0.75)] md:portrait:max-h-[46vh] md:portrait:max-w-[600px] md:landscape:max-h-[min(82vh,calc(100vh-12.5rem))] ${
+          expanded ? "md:landscape:w-[540px]" : "md:landscape:w-[380px]"
         }`}
       >
         {/* faint paper grain, so the card reads like printed stock rather than a flat panel */}

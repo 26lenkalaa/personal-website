@@ -60,3 +60,38 @@ test("a controller steps through the sections and comes back to the room", async
   await tap(page, 0);
   await expect(page).toHaveURL(new RegExp(`${stations[1].href}/?$`));
 });
+
+/** Loads a page with the fake controller connected. */
+async function withPad(page: Page, path: string) {
+  await plugIn(page);
+  await page.goto(path);
+  await page.evaluate(() => {
+    const e = new Event("gamepadconnected") as Event & { gamepad: unknown };
+    e.gamepad = (window as unknown as { __pad: unknown }).__pad;
+    window.dispatchEvent(e);
+  });
+}
+
+test("B closes an enlarged diagram, and the bumpers don't leave the page under it", async ({ page, isMobile }) => {
+  test.skip(isMobile, "controllers are a desktop thing");
+  await withPad(page, "projects/cvc-spectrum-analysis/");
+  await page.getByRole("button", { name: /read more/i }).click();
+  await page.getByRole("button", { name: /^Enlarge:/ }).first().click();
+  await expect(page.locator("dialog[open]")).toBeVisible();
+  await tap(page, 5); // RB, with the diagram open: stays put
+  await expect(page).toHaveURL(/\/projects\/cvc-spectrum-analysis\/?$/);
+  await tap(page, 1); // B: closes it
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/projects\/cvc-spectrum-analysis\/?$/);
+});
+
+test("on a blog post and the simple view, B is still the way back", async ({ page, isMobile }) => {
+  test.skip(isMobile, "controllers are a desktop thing");
+  await withPad(page, "blog/thinking-reed/");
+  await expect(page.getByText(/B back/)).toBeVisible();
+  await tap(page, 1);
+  await expect(page).toHaveURL(/\/blog\/?$/);
+  await withPad(page, "simple/");
+  await tap(page, 1);
+  await expect(page).toHaveURL(/\/personal-website\/?$/);
+});
