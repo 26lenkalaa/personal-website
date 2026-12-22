@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import manifest from "../public/stills/manifest.json";
 import { trackErrors, waitForRoom } from "./helpers";
 
 // What a visitor without a GPU gets: a pre-rendered still of the room, with a
@@ -44,12 +45,14 @@ test.describe("the still room (no GPU)", () => {
       const b = (await link.boundingBox())!;
       return b.x + b.width / 2;
     };
-    // The locker is in the middle of the picture, so its link stays mid-screen
-    // at every shape; a wide, short window crops top and bottom (cover).
+    // Where the locker's spot lands with object-fit: cover, for each window shape.
+    const spot = manifest.sets.desktop.spots.about;
+    const { w: iw, h: ih } = manifest.sets.desktop;
     for (const [w, h] of [[1280, 800], [1000, 800], [1600, 500]]) {
       await page.setViewportSize({ width: w, height: h });
-      await expect.poll(x).toBeGreaterThan(w * 0.47);
-      expect(await x()).toBeLessThan(w * 0.53);
+      const scale = Math.max(w / iw, h / ih);
+      const want = (w - iw * scale) / 2 + spot.x * iw * scale;
+      await expect.poll(x, { timeout: 10_000 }).toBeCloseTo(want, -1);
     }
   });
 

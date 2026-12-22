@@ -103,7 +103,7 @@ export function StillRoom({ onLoad3D }: { onLoad3D?: () => void }) {
         <button
           type="button"
           onClick={onLoad3D}
-          className="absolute right-4 top-4 z-10 rounded-[3px] border border-lily/40 bg-navy-deep/80 px-3.5 py-2 font-label text-base tracking-wide font-semibold text-lily backdrop-blur-sm hover:border-gold hover:text-gold"
+          className="absolute bottom-[112px] left-1/2 z-10 -translate-x-1/2 md:bottom-auto md:left-auto md:right-4 md:top-4 md:translate-x-0 rounded-[3px] border border-lily/40 bg-navy-deep/80 px-3.5 py-2 font-label text-base tracking-wide font-semibold text-lily backdrop-blur-sm hover:border-gold hover:text-gold"
         >
           Load the 3D room anyway
         </button>
