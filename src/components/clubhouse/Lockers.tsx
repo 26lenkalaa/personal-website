@@ -190,7 +190,7 @@ function Boots({ style, mirror = false }: { style: BootStyle; mirror?: boolean }
 }
 
 /** A walnut hanger with a chrome hook, modelled in Blender to sit inside the shirt. */
-// each shirt's drop (m), turn and lean (radians), so the row isn't five copies
+// each shirt's drop (m, no longer used: a shirt hangs from its own hanger), turn and lean (radians), so the row isn't five copies
 const HANG: [number, number, number][] = [
   [-0.012, 0.05, 0.03],
   [0.008, -0.07, -0.02],
@@ -199,9 +199,9 @@ const HANG: [number, number, number][] = [
   [0.006, -0.04, 0.025],
 ];
 
-function Hanger() {
+function Hanger({ position = [0, 1.38, -LD / 2 + 0.14] }: { position?: [number, number, number] }) {
   const object = useModel("hanger.glb", undefined, { merge: true });
-  return <primitive object={object} position={[0, 1.38, -LD / 2 + 0.14]} />;
+  return <primitive object={object} position={position} />;
 }
 preloadModel("hanger.glb");
 
@@ -430,9 +430,11 @@ function Locker({ index, oak, vinyl, back }: { index: number; oak: Surface; viny
       </Optional>
       <ShelfItem index={index} />
       {/* the hanger stays on the rail when my shirt lifts out */}
-      <Optional>
-        <Hanger />
-      </Optional>
+      {mine && (
+        <Optional>
+          <Hanger />
+        </Optional>
+      )}
       {LOOK.backlight ? <Backlight strength={mine ? 1.3 : 1} shirt={!mine} /> : <LightCone strength={mine ? 1.8 : 1} />}
       <Nameplate number={PLAYERS[index].number} name={PLAYERS[index].name} mine={mine} />
       {/* the club crest on a small plate hung under the nameplate */}
@@ -447,8 +449,13 @@ function Locker({ index, oak, vinyl, back }: { index: number; oak: Surface; viny
       ) : (
         <>
           {/* hung by hand: each a touch off square and at its own height on the rail */}
-          <group position={[0, 1.38 + HANG[index][0], -LD / 2 + 0.14]} rotation={[0, HANG[index][1], HANG[index][2]]}>
-            <Shirt number={PLAYERS[index].number} name={PLAYERS[index].name} sharpness={1.5} />
+          <group position={[0, 1.8, -LD / 2 + 0.14]} rotation={[0, HANG[index][1], HANG[index][2]]}>
+            <group position={[0, -0.42, 0]}>
+              <Optional>
+                <Hanger position={[0, 0, 0]} />
+              </Optional>
+              <Shirt number={PLAYERS[index].number} name={PLAYERS[index].name} sharpness={1.5} />
+            </group>
           </group>
           {/* each legend's best-known honour on their seat */}
           <Honour player={PLAYERS[index].name} />
