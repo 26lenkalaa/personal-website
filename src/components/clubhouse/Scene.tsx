@@ -178,8 +178,8 @@ function Lights({ bounce }: { bounce: boolean }) {
 
 // How far each station's subject sits from its camera (About, Projects, Resume,
 // Blog, Contact), for the close-ups' depth of field.
-// (About sits 0.5 m further back since the motto was given room above the Back button)
-const FOCUS = [4.7, 4.3, 3.1, 3.3, 4.45];
+// (About sits 0.5 m further back for the motto; Contact walks down the tunnel to 2.2 m from the stadium screen)
+const FOCUS = [4.7, 4.3, 3.1, 3.3, 2.2];
 
 /**
  * Pulls focus like a camera operator: in a close-up the station's subject is
