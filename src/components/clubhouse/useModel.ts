@@ -1,15 +1,22 @@
 "use client";
 
 import { useMemo } from "react";
-import { type BufferGeometry, type Material, Matrix4, Mesh, type MeshStandardMaterial, type Object3D, type Texture } from "three";
+import { useLoader } from "@react-three/fiber";
+import { type BufferGeometry, type Material, Matrix4, Mesh, MeshBasicMaterial, type MeshStandardMaterial, type Object3D, type Texture } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { assetUrl } from "@/lib/assets";
-import { useGLB } from "./loaders";
+import { BAKED_PROPS, LIGHTMAP_DIR, PROP_LIGHT } from "./lightmaps";
+import { PropLightmapLoader, useGLB } from "./loaders";
 
 /**
  * A model from public/models (made in Blender, see blender/), cloned so each
  * use can have its own materials. `tweak` sees every mesh with a copy of its
  * material and may return a replacement (or null to hide the mesh).
+ *
+ * With `light` (a bake group, e.g. "locker-2"), the model is named
+ * "bake:<group>" for the light bake, and once that group's light map exists
+ * (BAKED_PROPS) its matte surfaces show the baked light instead of live
+ * lighting; shiny metal, glass and light fixtures stay live (see LIVE).
  *
  * With `merge`, parts that end up with identical materials are then merged
  * into one mesh (see mergeByMaterial): fewer draw calls, for models whose
@@ -18,11 +25,13 @@ import { useGLB } from "./loaders";
 export function useModel(
   file: string,
   tweak?: (mesh: Mesh, mat: MeshStandardMaterial) => Material | null | void,
-  { merge = false }: { merge?: boolean } = {},
+  { merge = false, light }: { merge?: boolean; light?: string } = {},
 ) {
   const { scene } = useGLB(assetUrl(`/models/${file}`));
+  const [lightMap] = useLoader(PropLightmapLoader, light && BAKED_PROPS.has(light) ? [assetUrl(`${LIGHTMAP_DIR}/props/${light}.webp`)] : []);
   return useMemo(() => {
     const o = scene.clone(true);
+    if (light) o.name = `bake:${light}`;
     o.traverse((m: Object3D) => {
       const mesh = m as Mesh;
       if (!mesh.isMesh) return;
@@ -31,12 +40,45 @@ export function useModel(
       mesh.castShadow = true;
       const out = tweak ? tweak(mesh, mat) : undefined;
       if (out === null) mesh.visible = false;
-      else mesh.material = out ?? mat;
+      else mesh.material = lightMap && !LIVE.test(mat.name) ? baked(out ?? mat, lightMap) : (out ?? mat);
     });
     return merge ? mergeByMaterial(o) : o;
     // tweak is defined inline by callers; the model only needs building once per file
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scene]);
+  }, [scene, lightMap]);
+}
+
+// Materials that keep live lighting in a baked model: metal and glass (their look
+// is reflections and highlights), the light fixtures, and the upholstery, whose
+// tufting and channels only read with live light on their relief (a light map
+// coarse enough to ship smooths the dimples away).
+const LIVE = /^(Chrome|Steel|Gold|Brass|Silver|Glass|ShelfGlass|Aluminium|DoorFrame|Hinge|Metal|LED|Downlight|Lights|FloorLights|PortalGold|Cushion|Leather|Piping|Stitch|Padding)/;
+
+/**
+ * A matte material redrawn with baked light: its own colour map (photographic
+ * texture or canvas lettering, still sharp) and colour, times the light map on
+ * the second UV layout. Unlit materials (already MeshBasicMaterial) pass through.
+ */
+function baked(material: Material, lightMap: Texture) {
+  if ((material as MeshBasicMaterial).isMeshBasicMaterial) return material;
+  const src = material as MeshStandardMaterial;
+  const out = new MeshBasicMaterial({
+    name: src.name,
+    map: src.map,
+    color: src.color.clone(),
+    lightMap,
+    lightMapIntensity: PROP_LIGHT,
+    transparent: src.transparent,
+    opacity: src.opacity,
+    side: src.side,
+    polygonOffset: src.polygonOffset,
+    polygonOffsetFactor: src.polygonOffsetFactor,
+    polygonOffsetUnits: src.polygonOffsetUnits,
+  });
+  // keep the sharper lettering patch (crispMaps), which works on any map
+  out.onBeforeCompile = src.onBeforeCompile;
+  out.customProgramCacheKey = src.customProgramCacheKey;
+  return out;
 }
 
 export const preloadModel = (file: string) => useGLB.preload(assetUrl(`/models/${file}`));

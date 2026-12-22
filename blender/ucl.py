@@ -7,18 +7,18 @@ reset()
 silver = SILVER()
 HEIGHT = float(os.environ.get("HEIGHT", "0.32"))  # final size in the room
 
-# body, modelled 1 unit tall: foot, stem with a knop, then the urn flaring to the rim
+# body, modelled 1 unit tall, as the real trophy: a round stepped foot, a short
+# stem with a knop, then a tall slender vase whose sides open steadily to the rim
 body = [
-    (0.0, 0.0), (0.15, 0.0), (0.153, 0.012), (0.146, 0.03), (0.128, 0.046), (0.118, 0.06), (0.104, 0.074),
-    (0.08, 0.1), (0.06, 0.14), (0.048, 0.18), (0.046, 0.205),
-    (0.06, 0.218), (0.067, 0.232), (0.06, 0.246), (0.046, 0.262),
-    (0.046, 0.29), (0.056, 0.33), (0.078, 0.4), (0.104, 0.49), (0.13, 0.58), (0.152, 0.67), (0.17, 0.76),
-    (0.182, 0.84), (0.186, 0.9), (0.192, 0.95), (0.206, 0.985), (0.214, 1.0),
-    (0.204, 1.0), (0.18, 0.975), (0.15, 0.95), (0.0, 0.93),
+    (0.0, 0.0), (0.13, 0.0), (0.132, 0.012), (0.126, 0.024), (0.108, 0.03), (0.105, 0.045), (0.09, 0.055),
+    (0.07, 0.07), (0.055, 0.1), (0.045, 0.14), (0.042, 0.17),
+    (0.054, 0.18), (0.058, 0.19), (0.05, 0.2), (0.042, 0.212),
+    (0.046, 0.24), (0.058, 0.29), (0.075, 0.38), (0.093, 0.48), (0.108, 0.58), (0.12, 0.68), (0.128, 0.77),
+    (0.132, 0.84), (0.133, 0.9), (0.138, 0.94), (0.144, 0.975), (0.15, 0.995), (0.153, 1.0),
+    (0.145, 1.0), (0.13, 0.98), (0.11, 0.96), (0.0, 0.95),
 ]
 lathe(body, "Body", silver, segments=72)
 
-# the "big ears": one broad band each side, from the rim out wide and back to the foot of the body
 def catmull(pts, n=12):
     out = []
     P = [pts[0]] + pts + [pts[-1]]
@@ -30,8 +30,11 @@ def catmull(pts, n=12):
     out.append(Vector(pts[-1]))
     return out
 
-outer = [(0.2, 0.975), (0.27, 0.995), (0.345, 0.965), (0.395, 0.87), (0.408, 0.74), (0.385, 0.6), (0.33, 0.47), (0.24, 0.37), (0.14, 0.31), (0.07, 0.29)]
-inner = [(0.075, 0.33), (0.15, 0.37), (0.235, 0.45), (0.295, 0.56), (0.322, 0.68), (0.318, 0.8), (0.285, 0.885), (0.235, 0.925), (0.19, 0.93)]
+# the "big ears": broad flat bands springing from the rim, rising in a shoulder
+# just above it, swinging out to about twice the body's width and sweeping
+# down in one long curve to the foot of the vase, just above the stem
+outer = [(0.14, 0.99), (0.21, 1.04), (0.28, 1.035), (0.335, 0.985), (0.362, 0.9), (0.365, 0.79), (0.335, 0.65), (0.275, 0.51), (0.19, 0.39), (0.11, 0.305), (0.05, 0.265)]
+inner = [(0.06, 0.305), (0.13, 0.365), (0.2, 0.46), (0.252, 0.57), (0.282, 0.69), (0.29, 0.8), (0.272, 0.9), (0.225, 0.952), (0.17, 0.958), (0.135, 0.945)]
 loop = catmull(outer) + catmull(inner)
 for side in (1, -1):
     cu = bpy.data.curves.new(f"Ear{side}", "CURVE")

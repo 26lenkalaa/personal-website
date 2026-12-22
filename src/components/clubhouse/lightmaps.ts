@@ -1,9 +1,32 @@
+import { LOOK } from "./looks";
 // Baked lighting for the room shell (see useLightmaps in Room.tsx).
 // The bake stored light * SCALE (to fit 8 bits); three.js divides light maps
 // by π on unlit materials, so undo both, then each surface gets its own
 // exposure: the dark carpet needs more than the pale ceiling tiles, which
 // should read darker than the floor, as in a real room lit from above.
-const SCALE = 0.1492; // from the bake
+// Looks with their own bake (LOOK.bake) bring their own scale and gains.
+const BAKES: Record<string, { scale: number; gain: Partial<Record<string, number>> }> = {
+  // LOOK=matchday blender/bake_room.py (PROPS=1), smoothed into public/lightmaps/matchday
+  matchday: {
+    scale: 0.27843,
+    gain: {
+      // floor and walls from the bake before the extra lockers (no shadows of
+      // them); the ceiling from the later bake without the old slot lights
+      "shell-floor": 0.9809,
+      "shell-ceiling": 1.1751,
+      // stored gains 1.3117 / 1.3026, trimmed 30% so the scallops don't blow out
+      "shell-wall-left": 1.874,
+      "shell-wall-right": 1.861,
+      "shell-wall-back-left": 12.0477,
+      // stored gain 0.98, trimmed 25%: the downlights behind the motto ran hot
+      "shell-wall-back-right": 1.307,
+    },
+  },
+};
+const BAKE = LOOK.bake ? BAKES[LOOK.bake] : undefined;
+/** Where this look's light maps live. */
+export const LIGHTMAP_DIR = BAKE ? `/lightmaps/${LOOK.bake}` : "/lightmaps";
+const SCALE = BAKE?.scale ?? 0.1492; // from the bake
 const EXPOSURE = {
   "shell-floor": 2.0,
   "shell-ceiling": 1.6,
@@ -25,4 +48,13 @@ const GAIN: Record<keyof typeof EXPOSURE, number> = {
 };
 export type LightmapName = keyof typeof EXPOSURE;
 export const LIGHTMAPS = Object.keys(EXPOSURE) as LightmapName[];
-export const lightmapIntensity = (name: LightmapName) => ((Math.PI / SCALE) * EXPOSURE[name]) / GAIN[name];
+export const lightmapIntensity = (name: LightmapName) => (((Math.PI / SCALE) * EXPOSURE[name]) / (BAKE?.gain[name] ?? GAIN[name])) * LOOK.shell;
+
+// Baked light for the props (blender/bake_room.py with PROPS=1 and
+// FIXED_SCALE=SCALE, so the maps share the shell's units), one map per model
+// instance in public/lightmaps/props. A group draws with baked light only once
+// it's listed here; until then it keeps live lighting (and the scene export
+// for the bake sees it that way).
+export const BAKED_PROPS = new Set<string>(["locker-0", "locker-1", "locker-2", "locker-3", "locker-4", "locker-ends", "bench", "cabinet", "whiteboard", "tunnel"]);
+const PROP_EXPOSURE = 1.15;
+export const PROP_LIGHT = (Math.PI / SCALE) * PROP_EXPOSURE * LOOK.props;

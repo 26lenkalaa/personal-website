@@ -109,7 +109,7 @@ async function Project({
         {project.tags.map((t) => (
           <li
             key={t}
-            className="rounded-full bg-navy/5 px-2.5 py-1 text-xs font-medium text-navy/70"
+            className="rounded-[3px] bg-navy/5 px-2.5 py-1 text-xs font-medium text-navy/70"
           >
             {t}
           </li>
@@ -123,7 +123,7 @@ async function Project({
               href={l.href}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 rounded-full border border-navy/20 px-3.5 py-1.5 text-sm font-semibold text-navy transition hover:bg-navy hover:text-lily"
+              className="inline-flex items-center gap-1 rounded-[3px] border border-navy/20 px-3.5 py-1.5 text-sm font-semibold text-navy transition hover:bg-navy hover:text-lily"
             >
               {l.label} <Arrow dir="out" />
             </a>

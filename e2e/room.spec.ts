@@ -27,7 +27,7 @@ test.describe("the 3D room", () => {
     });
   }
 
-  // Each post is a book on the shelf; its label is the post's title.
+  // Each post is a clipping on the boot-room board; its label is the post's title.
   for (const post of posts) {
     test(`clicking the ${post.title} book opens the post`, async ({ page, isMobile }) => {
       test.skip(isMobile, "desktop only");
@@ -57,7 +57,7 @@ test.describe("the 3D room", () => {
   const objects = [
     { label: "my locker", path: "about", heading: /about/i },
     { label: "tactics board", path: "resume", heading: /resume/i },
-    { label: "the bookshelf", path: "blog", heading: /blog/i },
+    { label: "the boot room", path: "blog", heading: /blog/i },
     { label: "the tunnel", path: "contact", heading: /contact|talk/i },
     { label: "the trophy cabinet", path: "projects", heading: /projects|trophy/i },
   ];
@@ -159,12 +159,14 @@ test("the bottom bar steps About, Projects, Resume, Blog, Contact and wraps", as
 test.describe("first screen", () => {
   test("shows contact links, my standing and the quick portfolio view", async ({ page, isMobile }) => {
     await page.goto("");
+    await expect(page.getByText("Northeastern Honors · Class of 2030")).toBeVisible();
+    // phones keep the first screen to one compact strip; their contact links are in the Contact station
+    if (isMobile) return;
     const contact = page.getByRole("list", { name: "Contact" });
     await expect(contact.getByRole("link", { name: "abhi.lenkala@gmail.com" })).toHaveAttribute("href", "mailto:abhi.lenkala@gmail.com");
     await expect(contact.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/26lenkalaa");
     await expect(contact.getByRole("link", { name: "LinkedIn" })).toHaveAttribute("href", "https://www.linkedin.com/in/abhinav-lenkala");
-    await expect(page.getByText("Northeastern Honors · Class of 2030")).toBeVisible();
-    if (!isMobile) await expect(page.getByRole("link", { name: "Quick portfolio view" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Quick portfolio view" })).toBeVisible();
   });
 
   test("keyboard focus reaches the quick portfolio view and shows a ring", async ({ page, isMobile, browserName }) => {

@@ -50,7 +50,7 @@ function ShirtDoodle() {
     <svg viewBox="0 0 80 80" className="h-16 w-16" fill="none" stroke={INK} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M27 10c4 5 9 7 13 7s9-2 13-7l15 8-6 14-8-4 1 40H25l1-40-8 4-6-14z" />
       <path d="M33 12c2 4 4 6 7 6s5-2 7-6" />
-      <text x="40" y="56" textAnchor="middle" fill={INK} stroke="none" fontSize="20" style={{ fontFamily: "var(--nf-marker)" }}>
+      <text x="40" y="56" textAnchor="middle" fill={INK} stroke="none" fontSize="20" style={{ fontFamily: "var(--font-barlow)" }}>
         {site.number}
       </text>
     </svg>

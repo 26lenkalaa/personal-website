@@ -53,7 +53,7 @@ export default function Resume() {
           href={withBase(site.resumeUrl)}
           target="_blank"
           rel="noreferrer"
-          className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-lily transition hover:bg-navy-deep"
+          className="mt-5 inline-flex items-center gap-1.5 rounded-[3px] bg-navy px-4 py-2 text-sm font-semibold text-lily transition hover:bg-navy-deep"
         >
           Download resume (PDF) <Arrow dir="out" />
         </a>

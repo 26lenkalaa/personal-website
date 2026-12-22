@@ -4,19 +4,23 @@ import { markRoomReady, resetRoomReady } from "@/lib/roomReady";
 import { usePath } from "@/lib/usePath";
 import { Environment, Lightformer } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { EffectComposer, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
-import { ToneMappingMode } from "postprocessing";
+import { BrightnessContrast, DepthOfField, EffectComposer, HueSaturation, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { ToneMappingMode, type DepthOfFieldEffect } from "postprocessing";
 import { useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import type { SpotLight } from "three";
+import { PMREMGenerator, Vector3, type SpotLight, type Texture, type WebGLRenderTarget } from "three";
 import { homeView, stationIndex } from "@/content/stations";
+import { LOOK } from "./looks";
+import { PrintEffect } from "./PrintEffect";
+import { WarmthEffect } from "./WarmthEffect";
 import { Ball } from "./Ball";
-import { Bookshelf } from "./Bookshelf";
+import { BootRoom } from "./BootRoom";
 import { CameraRig } from "./CameraRig";
 import { Lockers } from "./Lockers";
 import { Personal } from "./Personal";
 import { Props } from "./Props";
 import { Room } from "./Room";
+import { Wear } from "./Wear";
 import { TrophyCabinet } from "./TrophyCabinet";
 import { Tunnel } from "./Tunnel";
 import { Whiteboard } from "./Whiteboard";
@@ -53,6 +57,8 @@ function Spot({
       decay={1.4}
       shadow-mapSize={[1024, 1024]}
       shadow-bias={-0.0003}
+      // soft-edged shadows, like the diffuse light of a real room (PCF taps spread over a few texels)
+      shadow-radius={6}
       {...props}
     />
   );
@@ -84,6 +90,47 @@ function Warmup({ onReady }: { onReady: () => void }) {
   return null;
 }
 
+// Where the room's reflections are captured from: the middle of the room, at eye height.
+const PROBE = new Vector3(0, 1.6, 1.5);
+
+/**
+ * Reflections of this room. Once the room has drawn, it's rendered into a cube
+ * map from the middle of the room and used as the environment, so chrome,
+ * gold, glass and varnish reflect the real strip lights, walls and lockers
+ * instead of a generic studio. One capture, so it costs nothing per frame.
+ */
+function RoomReflections({ active, onCaptured }: { active: boolean; onCaptured: (captured: boolean) => void }) {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  useEffect(() => {
+    if (!active) return;
+    let target: WebGLRenderTarget | undefined;
+    let previous: Texture | null = null;
+    // a moment after the first frames, so every texture has been uploaded
+    const timer = setTimeout(() => {
+      const pmrem = new PMREMGenerator(gl);
+      previous = scene.environment;
+      target = pmrem.fromScene(scene, 0.02, 0.3, 30, { size: 256, position: PROBE });
+      pmrem.dispose();
+      scene.environment = target.texture;
+      // At full strength it's the room's own bounced light on every prop, so
+      // the artificial fill lights below are turned down to match (measured:
+      // the lockers come out as bright as before).
+      scene.environmentIntensity = 1;
+      onCaptured(true);
+    }, 1200);
+    return () => {
+      clearTimeout(timer);
+      if (target) {
+        if (scene.environment === target.texture) scene.environment = previous;
+        target.dispose();
+        onCaptured(false);
+      }
+    };
+  }, [active, gl, scene, onCaptured]);
+  return null;
+}
+
 /**
  * Shadows are re-rendered only for a few seconds after the page changes (when
  * the shirt, trophies, notebook or board are moving), not every frame.
@@ -104,36 +151,75 @@ function ShadowManager() {
   return null;
 }
 
-function Lights() {
+function Lights({ bounce }: { bounce: boolean }) {
   return (
     <>
-      {/* Low, cool fill so corners fall off into shade; the spots do the work.
-          (A strong even fill is what made the room look flat.) */}
-      <ambientLight intensity={0.18} color="#c3ccec" />
-      <hemisphereLight args={["#f1f2f6", "#161a28", 0.6]} />
+      {/* A little cool fill so corners fall off into shade; the spots do the
+          work, and the room's own reflections (RoomReflections) add the bounce.
+          (A strong even fill is what made the room look flat.) Until the
+          reflections are captured, and in software rendering, the fill stays
+          at its old strength and the generated environment below stands in. */}
+      <ambientLight intensity={(bounce ? 0.06 : 0.18) * LOOK.fill} color="#c3ccec" />
+      <hemisphereLight args={["#f1f2f6", "#0d1019", (bounce ? 0.25 : 0.6) * LOOK.fill]} />
       {/* main overhead light, the only one that casts shadows */}
-      <Spot position={[0, 3.3, 1.2]} target={FLOOR_TARGET} angle={1.1} intensity={34} color="#fff7ee" castShadow />
+      <Spot position={[0, 3.3, 1.2]} target={FLOOR_TARGET} angle={1.1} intensity={34 * LOOK.spots} color={LOOK.key} castShadow />
       {/* warm pools on the lockers and the cabinet */}
-      <Spot position={[0, 3.3, -1.2]} target={LOCKER_TARGET} angle={0.75} intensity={26} color="#ffe2b8" />
-      <Spot position={[3.75, 3.3, -1.8]} target={CABINET_TARGET} angle={0.5} intensity={14} color="#ffd9a0" />
-      {/* soft pools on the bookshelf and the tactics board, so they aren't left in the dark */}
-      <Spot position={[-3.2, 3.3, -0.6]} target={SHELF_TARGET} angle={0.7} intensity={10} color="#ffe6c8" />
-      <Spot position={[3.2, 3.3, 0.4]} target={BOARD_TARGET} angle={0.7} intensity={10} color="#fff7ee" />
+      <Spot position={[0, 3.3, -1.2]} target={LOCKER_TARGET} angle={0.75} intensity={30 * LOOK.spots} color={LOOK.warm} />
+      <Spot position={[3.75, 3.3, -1.8]} target={CABINET_TARGET} angle={0.5} intensity={17 * LOOK.spots} color={LOOK.warm} />
+      {/* soft pools on the boot room and the tactics board, so they aren't left in the dark */}
+      <Spot position={[-3.2, 3.3, -0.6]} target={SHELF_TARGET} angle={0.7} intensity={10 * LOOK.spots} color={LOOK.warm} />
+      <Spot position={[3.2, 3.3, 0.4]} target={BOARD_TARGET} angle={0.7} intensity={10 * LOOK.spots} color={LOOK.key} />
       {/* cool fill along the side walls */}
     </>
   );
 }
 
+// How far each station's subject sits from its camera (About, Projects, Resume,
+// Blog, Contact), for the close-ups' depth of field.
+const FOCUS = [4.1, 4.3, 3.1, 3.3, 4.45];
+
+/**
+ * Pulls focus like a camera operator: in a close-up the station's subject is
+ * sharp and what's nearer or farther softens a little; in the room overview
+ * nothing blurs. Eases in once the camera has arrived, so moves stay crisp.
+ */
+/** Eases the lens's blur towards `bokeh` and sets where it focuses. */
+function pullFocus(dof: DepthOfFieldEffect, bokeh: number, ease: number, distance: number | null) {
+  dof.bokehScale += (bokeh - dof.bokehScale) * ease;
+  if (distance !== null) dof.cocMaterial.focusDistance = distance;
+}
+
+function FocusPuller({ effect, station }: { effect: React.RefObject<DepthOfFieldEffect | null>; station: number }) {
+  const since = useRef(0);
+  useEffect(() => {
+    since.current = 0;
+  }, [station]);
+  useFrame((_, delta) => {
+    const dof = effect.current;
+    if (!dof) return;
+    since.current += delta;
+    // wait for the camera move (about a second) before blurring
+    // a gentle lens: enough to separate the subject, never smeared
+    const want = station >= 0 && since.current > 0.9 ? 1.2 : 0;
+    pullFocus(dof, want, Math.min(1, delta * (want ? 2.5 : 8)), station >= 0 ? FOCUS[station] : null);
+  });
+  return null;
+}
+
 export default function Scene({ software = false }: { software?: boolean }) {
   const router = useRouter();
   const pathname = usePath();
-  const focused = stationIndex(pathname) >= 0;
+  const station = stationIndex(pathname);
+  const focused = station >= 0;
+  const dof = useRef<DepthOfFieldEffect>(null);
   // Phones get fewer effects so they stay smooth.
   const [lite] = useState(() => window.matchMedia("(max-width: 767px)").matches);
   // Without a GPU (software WebGL) every pixel is drawn on the CPU and frames
   // stall the page, so draw at 1x with no realtime shadows or extra smoothing
   // passes; the tone mapping stays, so colours match.
   const [ready, setReady] = useState(false);
+  // whether the room's own light (RoomReflections) has been captured yet
+  const [bounce, setBounce] = useState(false);
   const onReady = useCallback(() => {
     setReady(true);
     // Tell the page the room is up once its first frames have actually drawn.
@@ -156,26 +242,29 @@ export default function Scene({ software = false }: { software?: boolean }) {
       camera={{ position: homeView.position, fov: 45, near: 0.3, far: 40 }}
       // Tone mapping itself happens in the effects chain below (the composer turns
       // the renderer's own off); this exposure feeds it.
-      gl={{ antialias: false, toneMappingExposure: 1.45 }}
+      gl={{ antialias: false, toneMappingExposure: LOOK.exposure }}
       // Clicking anything that isn't an object takes you back to the room.
       onPointerMissed={() => {
         if (focused) router.push("/");
       }}
     >
-      <color attach="background" args={["#070b1a"]} />
-      <fog attach="fog" args={["#070b1a", 20, 40]} />
+      <color attach="background" args={[LOOK.sky]} />
+      <fog attach="fog" args={[LOOK.sky, ...LOOK.fog]} />
             <Suspense fallback={null}>
-        <Lights />
+        <Lights bounce={bounce} />
         <Room />
+        <Wear />
         <Lockers />
         <TrophyCabinet />
-        <Bookshelf />
+        <BootRoom />
         <Whiteboard />
         <Tunnel />
         <Props />
         <Personal />
         <Warmup onReady={onReady} />
         <ShadowManager />
+        {/* not in software rendering, where every capture is drawn on the CPU */}
+        <RoomReflections active={ready && !software} onCaptured={setBounce} />
         <Ball />
         {/* Soft reflections for the metal and gold, generated locally */}
         <Environment resolution={128} frames={1} environmentIntensity={0.45}>
@@ -186,16 +275,28 @@ export default function Scene({ software = false }: { software?: boolean }) {
         </Environment>
       </Suspense>
       <CameraRig />
+      {!lite && !software ? <FocusPuller effect={dof} station={station} /> : null}
       {/* 4x multisampling smooths geometric edges (light strips, glass frames, shelf
           noses) far better than SMAA alone, which left them stair-stepped and dotted.
           Phones keep SMAA only: their dense screens hide jaggies and MSAA costs fill rate. */}
       <EffectComposer multisampling={lite || software ? 0 : 4} enableNormalPass={false}>
+        {/* Close-ups get a soft background, like a real lens (desktop only: phones keep their frame time) */}
+        {/* mounted only in close-ups: the pass costs about 5 ms a frame even when nothing blurs */}
+        {!lite && !software && focused ? <DepthOfField ref={dof} focusDistance={FOCUS[station]} focusRange={3} bokehScale={0} /> : null}
         {/* The composer switches the renderer's tone mapping off, so without this the
             room had none: highlights clipped flat (the white light strips) and the
             pale walls washed out. Neutral rolls highlights off gently while keeping
             the club navy, white and gold true to colour. */}
         <ToneMapping mode={ToneMappingMode.NEUTRAL} />
-        <Vignette offset={0.32} darkness={0.6} />
+        {/* A gentle film-style grade: pure, saturated navy and blue read as
+            animation, so colour is eased back a little and contrast nudged up.
+            Club colours and lettering stay true (filmic AgX was tried and
+            turned the navy grey). */}
+        <HueSaturation saturation={LOOK.saturation} />
+        <BrightnessContrast contrast={LOOK.contrast} brightness={LOOK.brightness} />
+        {LOOK.warmth ? <WarmthEffect warmth={LOOK.warmth} /> : null}
+        {LOOK.post === "print" ? <PrintEffect /> : null}
+        <Vignette offset={0.32} darkness={LOOK.vignette} />
         {/* SMAA softens small lettering, so only phones (no MSAA) use it */}
         {lite && !software ? <SMAA /> : null}
       </EffectComposer>

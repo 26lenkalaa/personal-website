@@ -80,13 +80,17 @@ test.describe("project pages", () => {
 });
 
 test.describe("simple view", () => {
-  test("lists every project and jumps to sections", async ({ page }) => {
+  test("lists every project in a box that opens to its details, and jumps to sections", async ({ page }) => {
     await page.goto("simple/");
     for (const p of projects) {
       await expect(
         page.getByRole("heading", { name: p.title }).first(),
       ).toBeVisible();
     }
+    const first = page.locator("#projects details").first();
+    await expect(first.getByText(projects[0].body[0], { exact: true })).toBeHidden();
+    await first.locator("summary").click();
+    await expect(first.getByText(projects[0].body[0], { exact: true })).toBeVisible();
     const nav = page.getByRole("navigation", { name: "Sections" });
     await nav.getByRole("link", { name: "Skills" }).click();
     await expect(page).toHaveURL(/#skills$/);
@@ -117,7 +121,7 @@ test("an unknown address says so, with ways back", async ({ page }) => {
 
 test.describe("the blog", () => {
   for (const post of posts) {
-    test(`${post.title} is listed, reads in full, and Escape goes back to the shelf`, async ({ page }) => {
+    test(`${post.title} is listed, reads in full, and Escape goes back to the board`, async ({ page }) => {
       await page.goto("blog/");
       await page.getByRole("link", { name: new RegExp(post.title) }).first().click();
       await expect(page).toHaveURL(new RegExp(`/blog/${post.slug}/?$`));
@@ -130,15 +134,22 @@ test.describe("the blog", () => {
     });
   }
 
-  test("the simple view has the posts in full under Writing", async ({ page }) => {
+  test("the simple view has each post in a box under Writing that opens to the full text", async ({ page }) => {
     await page.goto("simple/");
     await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Writing" }).click();
     await expect(page).toHaveURL(/#writing$/);
     for (const post of posts) {
-      await expect(page.locator("#writing").getByRole("heading", { name: post.title })).toBeVisible();
-      await expect(page.locator("#writing").getByText(post.body[0], { exact: true })).toBeVisible();
-      // the title links to the post's own page
-      await expect(page.locator("#writing").getByRole("link", { name: post.title, exact: true })).toHaveAttribute("href", new RegExp(`/blog/${post.slug}/?$`));
+      const box = page.locator("#writing details").filter({ has: page.getByRole("heading", { name: post.title }) });
+      await expect(box.getByRole("heading", { name: post.title })).toBeVisible();
+      // closed: the opening line shows as a preview, and the full text is folded away
+      await expect(box.locator("summary").getByText(post.body[0], { exact: true })).toBeVisible();
+      const own = box.getByRole("link", { name: /Read it on its own page/ });
+      await expect(own).toBeHidden();
+      // open: the full text, and a link to the post's own page
+      await box.locator("summary").click();
+      await expect(box.locator("summary").getByText(post.body[0], { exact: true })).toBeHidden();
+      await expect(box.locator("summary ~ div").getByText(post.body[0], { exact: true })).toBeVisible();
+      await expect(own).toHaveAttribute("href", new RegExp(`/blog/${post.slug}/?$`));
     }
     // and the section links to the blog
     await page.locator("#writing").getByRole("link", { name: /All posts on the blog/ }).click();

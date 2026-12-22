@@ -45,3 +45,9 @@ next-env.d.ts
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# Blender previews and caches (blender/README.md)
+/blender/out/
+/blender/__pycache__/
+/blender/room.glb
+/blender/agent-jerseys/shirt_raw.glb

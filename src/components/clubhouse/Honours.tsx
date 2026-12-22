@@ -87,7 +87,8 @@ const HONOURS: Record<string, { trophy: ReactNode; title: string; detail: string
   Kane: { trophy: <Model file="ballon-dor.glb" scale={0.82} rotationY={0.3} />, title: "Ballon d'Or", detail: "2026" },
   // side-on, so you see the boot's profile and studs
   Son: { trophy: <Model file="golden-boot.glb" scale={0.95} rotationY={Math.PI / 2 - 0.62} lift={0.014} />, title: "Golden Boot", detail: "Premier League 2021–22" },
-  Bale: { trophy: <Model file="champions-league.glb" scale={0.85} />, title: "Champions League", detail: "5× winner · 2014–2022" },
+  // the "big ears", tall enough to read as the real trophy from the locker view
+  Bale: { trophy: <Model file="champions-league.glb" scale={1.1} />, title: "Champions League", detail: "5× winner · 2014–2022" },
   // the 2008 trophy as Spurs lifted it: open cup, chased silver, white streamers
   King: { trophy: <Model file="league-cup.glb" scale={1} />, title: "League Cup", detail: "Winning captain · 2008" },
 };

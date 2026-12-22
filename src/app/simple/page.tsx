@@ -43,7 +43,7 @@ function Entries({ items }: { items: typeof site.experience }) {
 }
 
 const pill =
-  "rounded-full border border-navy/20 px-4 py-1.5 text-sm font-semibold text-navy transition hover:bg-navy hover:text-lily";
+  "rounded-[3px] border border-navy/20 px-4 py-1.5 text-sm font-semibold text-navy transition hover:bg-navy hover:text-lily";
 
 /**
  * Everything on the site as one plain page: no 3D, easy to skim, works with
@@ -51,7 +51,7 @@ const pill =
  */
 export default function Simple() {
   return (
-    <div className="fixed inset-0 z-40 overflow-y-auto bg-lily text-navy [--focus-ring:var(--navy)]">
+    <div className="fixed inset-0 z-40 overflow-y-auto bg-paper text-navy [--focus-ring:var(--navy)]">
       <div className="mx-auto max-w-3xl px-5 pb-20 pt-10 md:px-8 md:pt-16">
         <header>
           <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy/80 transition hover:text-navy">
@@ -75,7 +75,7 @@ export default function Simple() {
           </div>
           <p className="mt-4 max-w-2xl text-lg leading-relaxed">{site.tagline}</p>
           <div className="mt-6 flex flex-wrap gap-2">
-            <a href={`mailto:${site.email}`} className="rounded-full bg-navy px-4 py-1.5 text-sm font-semibold text-lily">
+            <a href={`mailto:${site.email}`} className="rounded-[3px] bg-navy px-4 py-1.5 text-sm font-semibold text-lily">
               {site.email}
             </a>
             {site.links.map((l) => (
@@ -95,7 +95,7 @@ export default function Simple() {
             Opaque, so the text scrolling under it doesn't show through. */}
         <nav
           aria-label="Sections"
-          className="sticky top-0 z-10 -mx-5 mt-10 flex gap-5 overflow-x-auto border-b border-navy/10 bg-lily px-5 py-3 text-sm font-semibold shadow-[0_6px_12px_-10px_rgba(19,34,87,0.35)] md:-mx-8 md:px-8"
+          className="sticky top-0 z-10 -mx-5 mt-10 flex gap-5 overflow-x-auto border-b border-navy/10 bg-paper px-5 py-3 font-label text-[16px] font-semibold tracking-[0.03em] shadow-[0_6px_12px_-10px_rgba(19,34,87,0.35)] [mask-image:linear-gradient(to_right,black_85%,transparent)] md:-mx-8 md:px-8 md:[mask-image:none]"
         >
           {["Projects", ...(posts.length ? ["Writing"] : []), "Experience", "Education", "Skills", "Contact"].map((s) => (
             <a key={s} href={`#${slugify(s)}`} className="whitespace-nowrap text-navy/65 transition hover:text-navy">
@@ -114,68 +114,78 @@ export default function Simple() {
           </Section>
 
           <Section title="Projects">
-            <div className="space-y-8">
+            <div className="space-y-3">
               {projects.map((p) => (
-                <article key={p.slug}>
-                  <h3 className="text-xl font-bold">{p.title}</h3>
-                  <p className="mt-1 font-medium text-navy/80">{p.summary}</p>
-                  <ul className="mt-3 flex flex-wrap gap-1.5">
-                    {p.tags.map((t) => (
-                      <li key={t} className="rounded-full bg-navy/5 px-2.5 py-1 text-xs font-medium text-navy/70">
-                        {t}
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="mt-4 grid gap-3 md:grid-cols-2">
-                    <Zoomable label={diagramTitle(p.slug)} enlarged={<ProjectDiagram slug={p.slug} idSuffix="-big" />}>
-                      <ProjectDiagram slug={p.slug} />
-                    </Zoomable>
-                    {p.images?.slice(0, 1).map((img) => (
-                      <figure key={img.src} className="overflow-hidden rounded-2xl border border-navy/10">
-                        <Zoomable label={img.caption}>
-                          <Image src={withBase(img.src)} alt={img.alt} width={img.width} height={img.height} className="h-auto w-full" />
-                        </Zoomable>
-                        <figcaption className="bg-white px-3 py-2 text-xs text-navy/60">{img.caption}</figcaption>
-                      </figure>
-                    ))}
-                  </div>
-                  <ul className="mt-3 list-disc space-y-1.5 pl-5 text-navy/80">
-                    {p.body.map((b) => (
-                      <li key={b}>{b}</li>
-                    ))}
-                  </ul>
-                  {p.links && (
-                    <div className="mt-3 flex gap-2">
-                      {p.links.map((l) => (
-                        <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className={pill}>
-                          {l.label} <Arrow dir="out" />
-                        </a>
+                // A box per project, closed until opened: title, summary and tags show;
+                // the diagram, screenshot, details and links open below.
+                <details key={p.slug} className="group rounded-[4px] border border-navy/15 bg-white/40 open:bg-white/60">
+                  <summary className="flex cursor-pointer list-none items-start gap-4 px-5 py-4 [&::-webkit-details-marker]:hidden">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-display text-[22px] font-bold leading-tight">{p.title}</h3>
+                      <p className="mt-1 font-medium text-navy/80">{p.summary}</p>
+                      <ul className="mt-3 flex flex-wrap gap-1.5">
+                        {p.tags.map((t) => (
+                          <li key={t} className="rounded-[3px] bg-navy/5 px-2.5 py-1 text-xs font-medium text-navy/70">
+                            {t}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <Chevron />
+                  </summary>
+                  <div className="border-t border-navy/10 px-5 pb-5 pt-4">
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <Zoomable label={diagramTitle(p.slug)} enlarged={<ProjectDiagram slug={p.slug} idSuffix="-big" />}>
+                        <ProjectDiagram slug={p.slug} />
+                      </Zoomable>
+                      {p.images?.slice(0, 1).map((img) => (
+                        <figure key={img.src} className="overflow-hidden rounded-[4px] border border-navy/10">
+                          <Zoomable label={img.caption}>
+                            <Image src={withBase(img.src)} alt={img.alt} width={img.width} height={img.height} className="h-auto w-full" />
+                          </Zoomable>
+                          <figcaption className="bg-white px-3 py-2 text-xs text-navy/60">{img.caption}</figcaption>
+                        </figure>
                       ))}
                     </div>
-                  )}
-                </article>
+                    <ul className="mt-3 list-disc space-y-1.5 pl-5 text-navy/80">
+                      {p.body.map((b) => (
+                        <li key={b}>{b}</li>
+                      ))}
+                    </ul>
+                    {p.links && (
+                      <div className="mt-3 flex gap-2">
+                        {p.links.map((l) => (
+                          <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className={pill}>
+                            {l.label} <Arrow dir="out" />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </details>
               ))}
             </div>
           </Section>
 
           {posts.length > 0 && (
             <Section title="Writing">
-              <div className="space-y-10">
+              <div className="space-y-3">
                 {posts.map((post) => (
-                  <article key={post.slug}>
-                    <h3 className="text-xl font-bold">
-                      {/* each post's own page, from its slug */}
-                      <Link
-                        href={`/blog/${post.slug}`}
-                        className="underline decoration-navy/25 underline-offset-[6px] transition hover:decoration-navy"
-                      >
-                        {post.title}
-                      </Link>
-                    </h3>
-                    <p className="mt-1 text-sm text-navy/55">
-                      <time dateTime={post.date}>{postDate(post.date)}</time>
-                    </p>
-                    <div className="mt-3 space-y-4 leading-relaxed text-navy/85">
+                  // A box per post, closed until opened: the title, date and opening line show,
+                  // the full text opens below. Native details, so it works without JavaScript
+                  // and the browser's find-in-page can still open it.
+                  <details key={post.slug} className="group rounded-[4px] border border-navy/15 bg-white/40 open:bg-white/60">
+                    <summary className="flex cursor-pointer list-none items-start gap-4 px-5 py-4 [&::-webkit-details-marker]:hidden">
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-display text-[22px] font-bold leading-tight">{post.title}</h3>
+                        <p className="mt-1 text-sm text-navy/55">
+                          <time dateTime={post.date}>{postDate(post.date)}</time>
+                        </p>
+                        <p className="mt-2 line-clamp-2 text-[15px] leading-relaxed text-navy/70 group-open:hidden">{post.body[0]}</p>
+                      </div>
+                      <Chevron />
+                    </summary>
+                    <div className="space-y-4 border-t border-navy/10 px-5 pb-5 pt-4 leading-relaxed text-navy/85">
                       {post.body.map((paragraph, i) => (
                         <p key={i}>{paragraph}</p>
                       ))}
@@ -188,8 +198,15 @@ export default function Simple() {
                           ))}
                         </p>
                       )}
+                      {/* each post's own page, from its slug */}
+                      <Link
+                        href={`/blog/${post.slug}`}
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy underline decoration-navy/25 underline-offset-4 transition hover:decoration-navy"
+                      >
+                        Read it on its own page <Arrow />
+                      </Link>
                     </div>
-                  </article>
+                  </details>
                 ))}
               </div>
               <div className="mt-6">
@@ -211,7 +228,7 @@ export default function Simple() {
           <Section title="Skills">
             <ul className="flex flex-wrap gap-2">
               {site.skills.map((s) => (
-                <li key={s} className="rounded-full bg-navy/5 px-3 py-1.5 text-sm font-medium">
+                <li key={s} className="rounded-[3px] bg-navy/5 px-3 py-1.5 text-sm font-medium">
                   {s}
                 </li>
               ))}
@@ -241,5 +258,23 @@ export default function Simple() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** The open/closed marker on a collapsible box: points down, flips up when open. */
+function Chevron() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 16 16"
+      className="mt-1.5 h-4 w-4 shrink-0 text-navy/50 transition-transform group-open:rotate-180"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4 6l4 4 4-4" />
+    </svg>
   );
 }

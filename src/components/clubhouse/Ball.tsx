@@ -157,7 +157,7 @@ export function Ball() {
           style={{ pointerEvents: "none" }}
         >
           <div
-            className={`whitespace-nowrap rounded-full bg-lily px-3 py-1 text-sm font-semibold text-navy shadow-lg transition ${
+            className={`whitespace-nowrap rounded-[3px] bg-lily px-3 py-1 text-sm font-semibold text-navy shadow-lg transition ${
               hovered && !kicked ? "opacity-100" : "opacity-0"
             }`}
           >

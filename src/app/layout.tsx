@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Archivo, Graduate, Inter, Permanent_Marker } from "next/font/google";
+import { Barlow_Condensed, Cormorant_Garamond } from "next/font/google";
 import "./globals.css";
 import { ClubhouseCanvas } from "@/components/clubhouse/ClubhouseCanvas";
 import { HUD } from "@/components/HUD";
@@ -7,20 +7,18 @@ import { Providers } from "@/components/Providers";
 import { site } from "@/content/site";
 import { siteDescription } from "@/lib/pageMetadata";
 
-// Only Inter (body text) and Graduate (the logotype) are on the first screen, so
+// Two typefaces throughout: Cormorant Garamond (headings and reading text) and
+// Barlow Condensed (signs, labels, navigation, kit lettering). Only they are on the first screen, so
 // only they are preloaded; the 3D room loads Archivo and the marker itself
 // before drawing (see ClubhouseCanvas), and pages load them as they use them.
-const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: ["wdth"], preload: false });
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
-// The personal touches: a marker for the team sheet and labels, in block capitals
-// the way a coach writes.
-const marker = Permanent_Marker({ variable: "--nf-marker", subsets: ["latin"], weight: "400", preload: false });
-// Collegiate athletic lettering, like a varsity jersey or a club badge.
-const varsity = Graduate({ variable: "--nf-varsity", subsets: ["latin"], weight: "400" });
+// The room's lettering by role (see TYPE in clubhouse/looks.ts): kit names and
+// numbers, wall signs and the motto. Loaded by the room before it draws.
+const barlow = Barlow_Condensed({ variable: "--font-barlow", subsets: ["latin"], weight: ["500", "600", "700", "800"] });
+const cormorant = Cormorant_Garamond({ variable: "--font-cormorant", subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
 const description = siteDescription;
 const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-const ICON_VERSION = 3;
+const ICON_VERSION = 5;
 
 export const metadata: Metadata = {
   // Origin only: Next adds the /personal-website base path to file URLs itself.
@@ -56,7 +54,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${archivo.variable} ${inter.variable} ${marker.variable} ${varsity.variable} antialiased`}
+      className={`${barlow.variable} ${cormorant.variable} antialiased`}
     >
       <body className="bg-night font-sans text-lily">
         <Providers>

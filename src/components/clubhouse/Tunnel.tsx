@@ -1,6 +1,10 @@
 "use client";
 
-import { AdditiveBlending, Color, MeshBasicMaterial, MeshStandardMaterial, type Texture } from "three";
+import { useLoader } from "@react-three/fiber";
+import { useMemo } from "react";
+import { AdditiveBlending, ClampToEdgeWrapping, Color, MeshBasicMaterial, MeshStandardMaterial, type Texture } from "three";
+import { assetUrl } from "@/lib/assets";
+import { SurfaceLoader } from "./loaders";
 import { rng, useCanvasTexture, useGlowTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
@@ -10,8 +14,38 @@ import { Optional } from "./Optional";
 
 const LEN = 5;
 
-/** The view at the end of the tunnel: a floodlit stadium at night. */
+/**
+ * The view at the end of the tunnel: a floodlit night match, rendered in
+ * Cycles (blender/agent-architecture/stadium_view.py). The painted version
+ * stands in while it loads, or if it can't.
+ */
 function Stadium() {
+  return (
+    <Optional fallback={<PaintedStadium />}>
+      <PhotoStadium />
+    </Optional>
+  );
+}
+
+function PhotoStadium() {
+  const loaded = useLoader(SurfaceLoader, assetUrl("/textures/stadium-color.webp"));
+  const map = useMemo(() => {
+    const t = loaded.clone();
+    t.flipY = true; // a plain picture on a plane, not a glTF map
+    t.wrapS = t.wrapT = ClampToEdgeWrapping;
+    t.needsUpdate = true;
+    return t;
+  }, [loaded]);
+  return (
+    <mesh position={[0, TUNNEL.height / 2, -LEN]}>
+      <planeGeometry args={[TUNNEL.width, TUNNEL.height]} />
+      <meshBasicMaterial map={map} color={[1.15, 1.15, 1.15]} toneMapped={false} />
+    </mesh>
+  );
+}
+
+/** The old painted backdrop. */
+function PaintedStadium() {
   const tex = useCanvasTexture(768, 1024, (ctx, w, h) => {
     const horizon = h * 0.58;
     const sky = ctx.createLinearGradient(0, 0, 0, horizon);
@@ -146,12 +180,11 @@ function LightSpill() {
   });
   return (
     <>
-      {[1.2, 2.6, 3.8].map((z) => (
-        <mesh key={z} position={[0, TUNNEL.height / 2, -z]}>
-          <planeGeometry args={[TUNNEL.width, TUNNEL.height]} />
-          <meshBasicMaterial map={tex} transparent blending={AdditiveBlending} depthWrite={false} opacity={0.14} />
-        </mesh>
-      ))}
+      {/* one veil, near the pitch end: three stacked veils turned the whole corridor milky */}
+      <mesh position={[0, TUNNEL.height / 2, -4.1]}>
+        <planeGeometry args={[TUNNEL.width, TUNNEL.height]} />
+        <meshBasicMaterial map={tex} transparent blending={AdditiveBlending} depthWrite={false} opacity={0.12} />
+      </mesh>
     </>
   );
 }
@@ -166,19 +199,18 @@ function LightSpill() {
 function TunnelModel({ floorLight }: { floorLight: Texture }) {
   const object = useModel("tunnel.glb", (mesh, mat) => {
     mesh.receiveShadow = true;
-    if (mat.name === "Lights") {
+    // the recessed LED lines in the ceiling glow flat and warm
+    if (mat.name === "LED") {
       mesh.castShadow = false;
-      return new MeshBasicMaterial({ color: new Color(0.92, 0.94, 1.0), toneMapped: false });
-    }
-    if (mat.name === "FloorLights") {
-      mesh.castShadow = false;
-      return new MeshBasicMaterial({ color: new Color(0.6, 0.66, 0.8), toneMapped: false });
+      return new MeshBasicMaterial({ color: new Color(1.0, 0.95, 0.86), toneMapped: false });
     }
     // same UVs as the old floor plane, so the canvas keeps its default flip
     if (mesh.name === "Floor") return new MeshBasicMaterial({ map: floorLight });
     // mirror-polished gold reflects the dark room and reads as black; satin reads as gold
+    // the padded walls and panels a less electric navy, nearer the room's own
+    if (mat.name === "Padding" || mat.name === "WallNavy") mat.color.lerp(new Color(0.034, 0.03, 0.03), 0.5);
     if (mat.name === "PortalGold") return new MeshStandardMaterial({ color: mat.color, metalness: 1, roughness: 0.34, envMapIntensity: 2 });
-  }, { merge: true });
+  }, { merge: true, light: "tunnel" });
   return <primitive object={object} />;
 }
 preloadModel("tunnel.glb");
@@ -213,7 +245,7 @@ export function Tunnel() {
   return (
     <Hotspot href="/contact" label="the tunnel" position={[TUNNEL.x, 0, ROOM.BACK]} labelPosition={[0, h + 0.7, 0.4]}>
       {/* Inside the hotspot, like the other signs, so clicking it opens Contact too. */}
-      <Sign text="CONTACT" width={1.1} height={0.22} position={[0, 2.8, 0.03]} />
+      <Sign text="CONTACT" width={1.3} height={0.26} position={[0, 2.8, 0.03]} />
       {/* portal, trim, corridor, ribs and lights: modelled in Blender */}
       <Optional>
         <TunnelModel floorLight={floorLight} />

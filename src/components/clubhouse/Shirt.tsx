@@ -1,10 +1,13 @@
 "use client";
 
-import { site } from "@/content/site";
-import { MeshStandardMaterial, type Texture } from "three";
-import { C, display, useCanvasTexture } from "./helpers";
+import { CanvasTexture, Color, MeshPhysicalMaterial, NoColorSpace, Vector2, type Texture } from "three";
+import { drawCrestBadge } from "@/lib/crest";
+import { C, face, useCanvasTexture } from "./helpers";
 import { crispMaps, preloadModel, useModel } from "./useModel";
 import { Optional } from "./Optional";
+
+const cormorantFamily = () => getComputedStyle(document.documentElement).getPropertyValue("--font-cormorant").trim() || "serif";
+const barlowFamily = () => getComputedStyle(document.documentElement).getPropertyValue("--font-barlow").trim() || "sans-serif";
 
 /** Shirt silhouette: soft shoulders, set-in sleeves and a slightly curved hem. */
 function outline(ctx: CanvasRenderingContext2D, side: "back" | "front") {
@@ -30,37 +33,6 @@ function outline(ctx: CanvasRenderingContext2D, side: "back" | "front") {
   ctx.closePath();
 }
 
-/** Our own club crest: a navy shield with a gold edge and the initials. */
-function drawCrest(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number) {
-  const w = size;
-  const h = size * 1.18;
-  ctx.save();
-  ctx.translate(cx, cy - h / 2);
-  const shield = () => {
-    ctx.beginPath();
-    ctx.moveTo(-w / 2, 0);
-    ctx.lineTo(w / 2, 0);
-    ctx.lineTo(w / 2, h * 0.5);
-    ctx.quadraticCurveTo(w / 2, h * 0.86, 0, h);
-    ctx.quadraticCurveTo(-w / 2, h * 0.86, -w / 2, h * 0.5);
-    ctx.closePath();
-  };
-  shield();
-  ctx.fillStyle = C.navy;
-  ctx.fill();
-  ctx.lineWidth = size * 0.07;
-  ctx.strokeStyle = C.gold;
-  ctx.stroke();
-  // a thin band across the top, then the initials
-  ctx.fillStyle = C.gold;
-  ctx.fillRect(-w / 2 + size * 0.12, h * 0.14, w - size * 0.24, size * 0.05);
-  ctx.fillStyle = C.lily;
-  ctx.font = display(size * 0.42, 800);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(site.initials, 0, h * 0.52);
-  ctx.restore();
-}
 
 /**
  * Kit-style numerals: tall and condensed, every number the same height,
@@ -73,10 +45,11 @@ export function drawKitNumber(
   cy: number,
   height: number,
   maxWidth: number,
-) {
+  measure = false,
+): number {
   ctx.save();
   ctx.fontStretch = "condensed";
-  ctx.font = display(height * 1.38, 800);
+  ctx.font = face("number", height * 1.38);
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   ctx.letterSpacing = `${Math.round(height * 0.02)}px`;
@@ -85,6 +58,10 @@ export function drawKitNumber(
   // Fit to the box: same height for every number, squeezed if it's too wide.
   const sy = height / glyphH;
   const sx = Math.min(sy, maxWidth / m.width);
+  if (measure) {
+    ctx.restore();
+    return m.width * sx;
+  }
   ctx.translate(cx, cy);
   ctx.scale(sx, sy);
   const y = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
@@ -98,6 +75,7 @@ export function drawKitNumber(
   ctx.fillStyle = C.navy;
   ctx.fillText(value, 0, y);
   ctx.restore();
+  return m.width * sx;
 }
 
 /**
@@ -117,13 +95,14 @@ export function drawKitName(
     tracking = 0.06,
     stretch = "condensed",
     pinline = true,
-  }: { capHeight?: number; tracking?: number; stretch?: CanvasFontStretch; pinline?: boolean } = {},
-) {
+    measure = false,
+  }: { capHeight?: number; tracking?: number; stretch?: CanvasFontStretch; pinline?: boolean; measure?: boolean } = {},
+): number {
   ctx.save();
   const label = name.toUpperCase();
   // Setting the font resets the stretch, so it's always set second.
   const setFont = (size: number) => {
-    ctx.font = display(size, 800);
+    ctx.font = face("kit", size);
     ctx.fontStretch = stretch;
   };
   setFont(100);
@@ -142,6 +121,11 @@ export function drawKitName(
   }
   const sx = Math.max(0.88, Math.min(1, maxWidth / width));
   const fit = Math.min(1, maxWidth / (width * sx));
+  const drawn = width * sx * fit;
+  if (measure) {
+    ctx.restore();
+    return drawn;
+  }
   ctx.translate(cx, cy);
   ctx.scale(sx * fit, fit);
   ctx.textAlign = "center";
@@ -165,6 +149,7 @@ export function drawKitName(
   ctx.fillStyle = C.navy;
   ctx.fillText(label, x, y);
   ctx.restore();
+  return drawn;
 }
 
 // The back's number is this tall; the name's capitals are 0.29 of it, as on
@@ -172,6 +157,52 @@ export function drawKitName(
 // a quarter of the way down to the number's top (y = 266), leaving a clear
 // gap above the number.
 const NUMBER_H = 192;
+
+/** Warm off-white, like a washed kit, rather than a screen white. */
+export const FABRIC = "#e8e7e3";
+/**
+ * The cloth's response over its drawn colour: a little under full, and a
+ * little cool. At full strength the room's warm key light drove the white
+ * fabric past the top of the tone curve (its red channel sat at 255), which
+ * flattened the folds, turned the white kit peach and washed the gold crest
+ * into the cloth. This keeps the kit reading as white, with its shading.
+ */
+const CLOTH = new Color(0.88, 0.9, 0.94);
+
+/** A few long, shallow creases where the shirt hangs off the hanger. */
+const CREASES: [number, number, number, number, number, number][] = [
+  [150, 220, 162, 380, 146, 560],
+  [362, 230, 350, 400, 368, 556],
+  [212, 90, 196, 150, 178, 210],
+  [300, 90, 318, 150, 334, 206],
+  [236, 470, 252, 520, 240, 572],
+];
+
+let knit: HTMLCanvasElement | null = null;
+/** A small tile of random speckle and slubs, made once and shared by every shirt. */
+function knitPattern(ctx: CanvasRenderingContext2D) {
+  if (!knit) {
+    knit = document.createElement("canvas");
+    knit.width = knit.height = 96;
+    const k = knit.getContext("2d");
+    if (!k) return null;
+    const img = k.createImageData(96, 96);
+    let seed = 7;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = rand();
+      const dark = v < 0.5;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = dark ? 60 : 255;
+      img.data[i + 3] = Math.round(Math.abs(v - 0.5) * 2 * 26);
+    }
+    k.putImageData(img, 0, 0);
+  }
+  const pattern = ctx.createPattern(knit, "repeat");
+  // One speckle per texel: in the shirt's drawing units (scaled up 2-3.4x) each
+  // speckle would otherwise be smeared over a 3x3 blob, which read as low-res mush.
+  pattern?.setTransform(new DOMMatrix().scale(1 / ctx.getTransform().a));
+  return pattern;
+}
 const NUMBER_Y = 362;
 const NAME_Y = 66 + (NUMBER_Y - NUMBER_H / 2 - 66) * 0.25;
 
@@ -185,7 +216,7 @@ function drawShirt(
   // Base fabric: a touch off-white so it doesn't blow out under the lights.
   // Fill the whole canvas, not just the shirt, so nothing dark bleeds in at
   // the edges when the 3D shirt's texture is filtered.
-  ctx.fillStyle = "#e9edf3";
+  ctx.fillStyle = FABRIC;
   ctx.fillRect(0, 0, w, 600);
   outline(ctx, side);
   ctx.fill();
@@ -213,6 +244,28 @@ function drawShirt(
   // fine tonal pinstripes, like the knit of a modern kit
   ctx.fillStyle = "rgba(19,34,87,0.025)";
   for (let x = 0; x < w; x += 10) ctx.fillRect(x, 0, 4, 600);
+  // the knit's grain, so the white isn't a flat, perfect fill
+  const grain = knitPattern(ctx);
+  if (grain) {
+    ctx.fillStyle = grain;
+    ctx.fillRect(0, 0, w, 600);
+  }
+  // soft creases from hanging: long shallow shadows with a lit edge beside them
+  for (const [x1, y1, cx, cy, x2, y2] of CREASES) {
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(40,36,28,0.07)";
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo(cx, cy, x2, y2);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,0.10)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(x1 + 6, y1);
+    ctx.quadraticCurveTo(cx + 6, cy, x2 + 6, y2);
+    ctx.stroke();
+  }
 
   // navy side panels from armpit to hem
   ctx.fillStyle = C.navy;
@@ -293,16 +346,34 @@ function drawShirt(
     // of the torso's width, so two-digit numbers keep clear of the side panels.
     drawKitNumber(ctx, String(number), w / 2, name ? NUMBER_Y : 340, NUMBER_H, 200);
   } else {
-    // crest over the heart (the wearer's left), and HUSKIES across the chest
-    drawCrest(ctx, 340, 178, 54);
+    // the club crest over the heart (the wearer's left), and the sponsor across the chest
+    // The gold is drawn dark on purpose. The About spotlight lifts this shirt
+    // so far that any bright colour lands on the tone curve's shoulder and
+    // comes out the same cream as the cloth: the pale gold the crest had melted
+    // into the shirt, so its rim and reeds lost their edges and it read as a blob.
+    // An antique gold here renders as a rich mid gold beside the off-white.
+    drawCrestBadge(ctx, 334, 178, 86, {
+      font: cormorantFamily(),
+      embroidered: true,
+      colours: { shield: "#0a1546", field: "#142572", edge: "#8a7330", reed: "#957d36", letters: "#b89c4c", light: "#a88f42", deep: "#5a4a1c" },
+    });
     ctx.save();
     ctx.fillStyle = C.navy;
-    ctx.fontStretch = "condensed";
-    ctx.font = display(62, 800);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.letterSpacing = "6px";
-    ctx.fillText("HUSKIES", w / 2 + 3, 305);
+    // A bold, wide print like a real shirt sponsor, sized to fit the chest
+    // (clear of the navy side panels) instead of squeezed by fillText's maxWidth,
+    // which thinned the strokes until they blurred at a distance.
+    const label = "EAST GRANBY";
+    const spacing = 0.05;
+    let size = 52;
+    const fit = () => {
+      ctx.font = `800 ${size}px ${barlowFamily()}`;
+      ctx.letterSpacing = `${size * spacing}px`;
+      return ctx.measureText(label).width - size * spacing;
+    };
+    while (fit() > 236 && size > 30) size -= 1;
+    ctx.fillText(label, w / 2 + 2 + (size * spacing) / 2, 312);
     ctx.restore();
   }
 }
@@ -315,7 +386,10 @@ export function Shirt({
   number,
   name,
   sharpness,
+  front = false,
 }: {
+  /** paint the front too (crest and sponsor): only my shirt, which turns round */
+  front?: boolean;
   number: number;
   name?: string;
   /** Texture scale; named shirts default to 2x so the lettering stays crisp. */
@@ -324,9 +398,17 @@ export function Shirt({
   const back = useCanvasTexture(512, 600, (ctx, w) => drawShirt(ctx, w, "back", number, name), undefined, sharpness ?? (name ? 2 : 1));
   return (
     <Optional>
-      <ShirtModel back={back} />
+      {front ? <FrontedShirt back={back} number={number} /> : <ShirtModel back={back} />}
     </Optional>
   );
+}
+
+/** My shirt: the back as usual, plus a printed front (crest and sponsor) for when it turns round. */
+function FrontedShirt({ back, number }: { back: Texture; number: number }) {
+  // Drawn finer than the backs (2048 px tall; phones get their smaller cap): the
+  // crest and sponsor are seen close up on About, where the shirt turns to face you.
+  const front = useCanvasTexture(512, 600, (ctx, w) => drawShirt(ctx, w, "front", number), undefined, 2048 / 600);
+  return <ShirtModel back={back} front={front} />;
 }
 
 /**
@@ -334,13 +416,81 @@ export function Shirt({
  * and cuffs. Its back is mapped exactly to the canvas above, so each player's
  * name, number and trim are painted on as before.
  */
-function ShirtModel({ back }: { back: Texture }) {
-  const object = useModel("shirt.glb", (mesh) => {
-    if (mesh.name !== "ShirtBack") return;
-    const map = back.clone();
-    map.flipY = false; // glTF UVs
-    map.needsUpdate = true;
-    return crispMaps(new MeshStandardMaterial({ map, roughness: 0.8 }));
+/**
+ * Printed fabric: matte, with a soft sheen that brightens the knit at grazing
+ * angles (the folds and the shirt's edges), as polyester kit fabric does.
+ */
+let drape: CanvasTexture | null = null;
+/**
+ * The drape of a shirt hanging from its shoulders, as a normal map: soft
+ * vertical folds that open out towards the hem, a sag under the hanger and a
+ * couple of diagonal creases, so the printed back isn't a flat card. A height
+ * field turned into normals, drawn once and shared by every shirt.
+ */
+function getDrape() {
+  if (drape) return drape;
+  const W = 256, H = 300;
+  const height = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) {
+    const v = y / H; // 0 at the collar, 1 at the hem
+    for (let x = 0; x < W; x++) {
+      const u = x / W;
+      // folds widen and deepen towards the hem
+      const folds =
+        Math.sin(u * Math.PI * (5 - 1.5 * v) + v * 1.3) * (0.25 + 0.75 * v) * 0.9 +
+        Math.sin(u * Math.PI * 11 + 2.1 + v * 3) * 0.22 * v;
+      // the sag between the hanger's shoulders
+      const sag = Math.exp(-((v - 0.16) ** 2) / 0.004) * Math.sin(u * Math.PI) * 0.6;
+      // two loose diagonal creases from the armpits
+      const crease =
+        Math.exp(-((u - 0.22 - v * 0.25) ** 2) / 0.0012) * 0.5 * Math.max(0, 0.75 - v) +
+        Math.exp(-((u - 0.78 + v * 0.22) ** 2) / 0.0012) * 0.45 * Math.max(0, 0.7 - v);
+      height[y * W + x] = folds + sag - crease;
+    }
+  }
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext("2d")!;
+  const img = ctx.createImageData(W, H);
+  const k = 6;
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const at = (xx: number, yy: number) => height[Math.min(H - 1, Math.max(0, yy)) * W + Math.min(W - 1, Math.max(0, xx))];
+      const dx = (at(x + 1, y) - at(x - 1, y)) * k;
+      const dy = (at(x, y + 1) - at(x, y - 1)) * k;
+      const len = Math.hypot(dx, dy, 1);
+      const i = (y * W + x) * 4;
+      img.data[i] = ((-dx / len) * 0.5 + 0.5) * 255;
+      img.data[i + 1] = ((dy / len) * 0.5 + 0.5) * 255;
+      img.data[i + 2] = ((1 / len) * 0.5 + 0.5) * 255;
+      img.data[i + 3] = 255;
+    }
+  ctx.putImageData(img, 0, 0);
+  drape = new CanvasTexture(c);
+  drape.colorSpace = NoColorSpace;
+  drape.flipY = false;
+  return drape;
+}
+
+function kitFabric(source: Texture) {
+  const map = source.clone();
+  map.flipY = false; // glTF UVs
+  map.needsUpdate = true;
+  const mat = new MeshPhysicalMaterial({ map, roughness: 0.78, sheen: 0.55, sheenRoughness: 0.5, sheenColor: "#ffffff", normalMap: getDrape(), normalScale: new Vector2(0.55, 0.55) });
+  mat.color.copy(CLOTH);
+  return crispMaps(mat);
+}
+
+function ShirtModel({ back, front }: { back: Texture; front?: Texture }) {
+  const object = useModel("shirt.glb", (mesh, mat) => {
+    if (front && mesh.name === "ShirtFront") return kitFabric(front);
+    if (mesh.name !== "ShirtBack") {
+      // the front and inside match the painted back's off-white
+      if (mat.name === "ShirtFabric") mat.color.set(FABRIC).multiply(CLOTH);
+      return;
+    }
+    return kitFabric(back);
   }, { merge: true });
   return <primitive object={object} />;
 }

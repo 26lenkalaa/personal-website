@@ -3,12 +3,12 @@
 import { usePath } from "@/lib/usePath";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { AdditiveBlending, Color, MeshBasicMaterial, MeshStandardMaterial, Vector2, type Group, type Mesh, type Object3D, type Texture } from "three";
+import { AdditiveBlending, Color, MeshBasicMaterial, MeshStandardMaterial, Vector2, type Group, type Mesh, type Object3D } from "three";
 import { projects } from "@/content/projects";
 import { RoundedBox } from "@react-three/drei";
 import { useGLB } from "./loaders";
-import { springOut, prefersReducedMotion, C, smooth, useCanvasTexture, useEased, useIsAt, useWoodTexture } from "./helpers";
-import { MiniBall } from "./Props";
+import { springOut, prefersReducedMotion, C, smooth, useCanvasTexture, useEased, useIsAt, display } from "./helpers";
+import { surfaceMaterial, useSurface, type Surface } from "./surfaces";
 import { preloadModel, useModel } from "./useModel";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
@@ -68,11 +68,37 @@ export function Cup({ scale = 1, color = C.gold, handles = 2 }: { scale?: number
   );
 }
 
+// Each project its own trophy, modelled in Blender (blender/agent-cups/project_trophies.py),
+// with the project's name printed on the brass plaque at its foot.
+const TROPHY_FILES: Record<string, string> = {
+  tabet: assetUrl("/models/trophy-tabet.glb"),
+  watertracker: assetUrl("/models/trophy-watertracker.glb"),
+  "cvc-spectrum-analysis": assetUrl("/models/trophy-cvc.glb"),
+  "abhis-clubhouse": assetUrl("/models/trophy-clubhouse.glb"),
+};
 const CUP_FILE = assetUrl("/models/cabinet-cup.glb");
 
-/** The project trophy, modelled in Blender (public/models/cabinet-cup.glb). */
-function CabinetCup() {
-  const { scene } = useGLB(CUP_FILE);
+function CabinetCup({ slug }: { slug: string }) {
+  const { scene } = useGLB(TROPHY_FILES[slug] ?? CUP_FILE);
+  const title = projects.find((p) => p.slug === slug)?.title ?? "";
+  const plaque = useCanvasTexture(512, 118, (ctx, w, h) => {
+    ctx.fillStyle = "#c9ad6e";
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "rgba(60,40,10,0.5)";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+    // the plaque's UVs run upwards, so the lettering is drawn flipped to read the right way up
+    ctx.save();
+    ctx.translate(0, h);
+    ctx.scale(1, -1);
+    ctx.fillStyle = "#2a1d08";
+    ctx.font = display(64, 700);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.letterSpacing = "3px";
+    ctx.fillText(title.toUpperCase(), w / 2, h / 2 + 3, w - 40);
+    ctx.restore();
+  });
   const object = useMemo(() => {
     const o = scene.clone(true);
     o.traverse((m: Object3D) => {
@@ -81,16 +107,33 @@ function CabinetCup() {
       const mat = (mesh.material as MeshStandardMaterial).clone();
       mat.envMapIntensity = 2.2;
       // mirror-polished gold reflects the dark cabinet and reads as black; satin reads as gold
-      if (mat.name === "Gold") mat.roughness = 0.34;
+      if (mat.name === "Gold") mat.roughness = 0.3;
+      // polished silver mirrored the cabinet lights and the shield lost its shape: satin it
+      if (mat.name === "Silver") {
+        mat.color.set("#bfc5cd");
+        mat.roughness = 0.38;
+        mat.envMapIntensity = 1.3;
+      }
+      // the engraving's dark fill, a touch deeper so the spectrum lines read
+      if (mat.name === "Plinth") mat.color.set("#0c0e13");
+      if (mat.name === "Plaque") {
+        const map = plaque.clone();
+        map.flipY = false;
+        map.needsUpdate = true;
+        mat.map = map;
+        mat.color.set("#ffffff");
+        mat.metalness = 0.6;
+        mat.roughness = 0.4;
+      }
       mesh.material = mat;
       mesh.castShadow = true;
     });
     return o;
-  }, [scene]);
-  // the model's base sits on y = 0; the old cup's base top did, so drop it by the base height
-  return <primitive object={object} position-y={-0.0025 / SIZE} />;
+  }, [scene, plaque]);
+  // the project trophies are slimmer than the old cup, so they stand a little larger
+  return <primitive object={object} position-y={-0.0025 / SIZE} scale={1.3} />;
 }
-useGLB.preload(CUP_FILE);
+for (const file of Object.values(TROPHY_FILES)) useGLB.preload(file);
 
 /** Swings the model's two glass doors open by `angle` radians. */
 function swingDoors(cabinet: Object3D, angle: number) {
@@ -104,11 +147,11 @@ function swingDoors(cabinet: Object3D, angle: number) {
  * The cabinet itself, modelled in Blender: walnut body, glass shelves, LED,
  * brass plaques and two glass doors that swing open on the Projects page.
  */
-function CabinetModel({ walnut }: { walnut: Texture }) {
+function CabinetModel({ walnut }: { walnut: Surface }) {
   const open = useEased(useIsAt("/projects"), 3);
   const object = useModel("cabinet.glb", (mesh, mat) => {
     mesh.receiveShadow = true;
-    if (mat.name === "Walnut") return new MeshStandardMaterial({ map: walnut, roughness: 0.4 });
+    if (mat.name === "Walnut") return surfaceMaterial(walnut, { color: "#5a3b24", roughness: 0.4, varnish: 0.6 });
     if (mat.name === "LED") return new MeshBasicMaterial({ color: new Color(1.1, 1.05, 0.9), toneMapped: false });
     if (mat.name === "Glass") {
       // Clean glass: it only adds its reflections (stronger at glancing angles,
@@ -140,7 +183,7 @@ function CabinetModel({ walnut }: { walnut: Texture }) {
         mat.polygonOffsetUnits = 2;
       }
     }
-  });
+  }, { light: "cabinet" });
   useMemo(() => {
     // clicks pass through the glass and doors to the trophies
     for (const n of ["DoorLeft", "DoorRight", "Shelves", "LED", "LEDChannel"]) object.getObjectByName(n)?.traverse((m: Object3D) => (m.raycast = noHit));
@@ -158,7 +201,16 @@ function CabinetModel({ walnut }: { walnut: Texture }) {
 preloadModel("cabinet.glb");
 
 /** One project's trophy. Clickable from anywhere: it opens that project and lifts out. */
+const VARIETY: { size: number; turn: number }[] = [
+  // each trophy is its own model now; they face the room so their plaques read
+  { size: 1, turn: 0 },
+  { size: 1, turn: 0 },
+  { size: 1, turn: 0 },
+  { size: 1, turn: 0 },
+];
+
 function Trophy({ index, slug }: { index: number; slug: string }) {
+  const variety = VARIETY[index % VARIETY.length];
   const pathname = usePath();
   const selected = pathname === `/projects/${slug}`;
   const t = useEased(selected, 3);
@@ -181,8 +233,8 @@ function Trophy({ index, slug }: { index: number; slug: string }) {
       (out[2] - home[2]) * k,
     );
     spin.current = selected && !still ? spin.current + dt * 0.8 : spin.current * (1 - Math.min(dt * 3, 1));
-    g.rotation.y = spin.current;
-    g.scale.setScalar(SIZE + k * 0.5);
+    g.rotation.y = spin.current + variety.turn * (1 - k);
+    g.scale.setScalar(SIZE * (variety.size + (1 - variety.size) * k) + k * 0.5);
   });
 
   return (
@@ -195,7 +247,7 @@ function Trophy({ index, slug }: { index: number; slug: string }) {
     >
       <group ref={ref}>
         <Optional fallback={<Cup />}>
-          <CabinetCup />
+          <CabinetCup slug={slug} />
         </Optional>
         {/* invisible, generous click target: the cup itself is thin and hard to hit */}
         <mesh position={[0, 0.18, 0]}>
@@ -211,8 +263,8 @@ function Trophy({ index, slug }: { index: number; slug: string }) {
 const LOWER_SHELF_Y = 0.78;
 
 /**
- * The lower shelf, so the cabinet isn't half empty: a match ball on a brass
- * stand and a folded club scarf.
+ * The lower shelf: a folded club scarf. (Every trophy above is a real
+ * project, so nothing here pretends to be one.)
  */
 function LowerShelf() {
   const stripes = useCanvasTexture(256, 64, (ctx, w, h) => {
@@ -223,18 +275,8 @@ function LowerShelf() {
   });
   return (
     <group position={[0, LOWER_SHELF_Y - 0.0025, 0]}>
-      {/* match ball on a brass stand */}
-      <group position={[-0.34, 0, 0.02]}>
-        <mesh position={[0, 0.02, 0]}>
-          <cylinderGeometry args={[0.07, 0.085, 0.04, 32]} />
-          <meshStandardMaterial color={C.gold} metalness={1} roughness={0.32} envMapIntensity={2} />
-        </mesh>
-        <group position={[0, 0.04 + 0.11, 0]} rotation={[0.4, 0.6, 0]}>
-          <MiniBall radius={0.11} />
-        </group>
-      </group>
       {/* folded scarf: three soft layers */}
-      <group position={[0.3, 0, 0.02]} rotation-y={-0.25}>
+      <group position={[0, 0, 0.02]} rotation-y={-0.12}>
         {[0, 1, 2].map((i) => (
           <RoundedBox key={i} args={[0.34, 0.022, 0.13]} radius={0.01} position={[i * 0.006, 0.012 + i * 0.022, i * 0.004]}>
             <meshStandardMaterial map={stripes} roughness={0.95} />
@@ -295,7 +337,7 @@ function useScallopTexture() {
 }
 
 export function TrophyCabinet() {
-  const walnut = useWoodTexture("#5a3b24", [1, 1.5], 21);
+  const walnut = useSurface("walnut", [1, 1.5], 0.6);
   const scallop = useScallopTexture();
   return (
     <Hotspot
@@ -315,10 +357,10 @@ export function TrophyCabinet() {
       {SLOTS.map((x) => (
         <mesh key={x} position={[x, SCALLOP_TOP - SCALLOP_H / 2, BACK_Z + 0.002]} raycast={noHit}>
           <planeGeometry args={[SPACING, SCALLOP_H]} />
-          <meshBasicMaterial map={scallop} color="#ffd29a" transparent opacity={0.28} blending={AdditiveBlending} depthWrite={false} />
+          <meshBasicMaterial map={scallop} color="#ffd29a" transparent opacity={0.14} blending={AdditiveBlending} depthWrite={false} />
         </mesh>
       ))}
-      <Sign text="PROJECTS" width={1.16} height={0.22} position={[0, H + 0.16, D / 2 - 0.06]} />
+      <Sign text="PROJECTS" width={1.22} height={0.235} primary position={[0, H + 0.16, D / 2 - 0.06]} />
       <LowerShelf />
 
       {projects.map((p, i) => (

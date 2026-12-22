@@ -22,7 +22,8 @@ const SWAY = 0.1;
 // than that point drift the other way on screen, by up to a quarter of the sway
 // (camera at z 6.6-8.5, looking at z -2.8). Fitting that much extra means the
 // pointer at either edge can't push the board or its RESUME sign out of view.
-const FIT_HALF_WIDTH = 4.8 + SWAY * 0.25;
+// a touch inside the walls, so the overview is the room, not its ceiling and empty floor
+const FIT_HALF_WIDTH = 4.4 + SWAY * 0.25;
 const FIT_DEPTH = -0.5;
 const MAX_Z = 8.5; // stay inside the room (its front edge is at z = 9)
 // FocusCard: 380px wide + 32px margin, on screens 768px and up.
@@ -66,13 +67,29 @@ export function CameraRig() {
       const z = Math.min(Math.max(homeView.position[2], FIT_DEPTH + dist), MAX_Z);
       pos.set(homeView.position[0], homeView.position[1] + (z - homeView.position[2]) * 0.12, z);
       look.set(...homeView.look);
+      // Tall phone screens: the header covers the top third and the bottom was
+      // empty floor, so tilt up and let the room sit lower in the frame.
+      if (aspect < 0.75) look.y += 0.55 * (0.75 - aspect) / 0.29;
       const visibleHalf = (z - FIT_DEPTH) * tanHalf * aspect;
       const pan = Math.max(0, FIT_HALF_WIDTH - visibleHalf);
       if (!prefersReducedMotion()) look.x += Math.sin(state.clock.elapsedTime * 0.15) * pan;
     }
 
-    // A hint of parallax from the mouse, just enough to feel alive.
+    // A broadcast camera never sits dead still: a slow, barely-there drift
+    // (a few centimetres, out-of-phase waves so it never visibly repeats).
+    // Much smaller in close-ups, where lettering has to stay steady.
     const reduced = prefersReducedMotion();
+    // (held still for automated browsers, whose tests aim at objects on screen)
+    if (!reduced && !navigator.webdriver) {
+      const e = state.clock.elapsedTime;
+      const k = station ? 0.2 : 1;
+      pos.x += (Math.sin(e * 0.23) * 0.022 + Math.sin(e * 0.071 + 1.3) * 0.014) * k;
+      pos.y += (Math.sin(e * 0.17 + 0.6) * 0.01 + Math.sin(e * 0.053) * 0.006) * k;
+      look.x += Math.sin(e * 0.11 + 2.1) * 0.03 * k;
+      look.y += Math.sin(e * 0.13 + 0.4) * 0.012 * k;
+    }
+
+    // A hint of parallax from the mouse, just enough to feel alive.
     const sway = reduced ? 0 : station ? 0.015 : SWAY;
     pos.x += pointer.x * sway;
     pos.y += pointer.y * sway * 0.3;
