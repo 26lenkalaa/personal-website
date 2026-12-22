@@ -15,7 +15,7 @@ from common import *
 import numpy as np
 
 reset()
-M = int(os.environ.get("M", "18"))  # boundary samples per panel edge
+M = int(os.environ.get("M", "16"))  # boundary samples per panel edge
 AMP = 0.085                         # sideways swing of the S-curve edges
 DEPTH = 0.013                       # seam groove depth (ball radius 1)
 DIMPLE = 0.03                       # dimple spacing
@@ -98,7 +98,7 @@ img.pixels.foreach_set(pix.astype(np.float32).ravel())
 img.file_format = "PNG"
 img.pack()
 
-def add_dimples(m, strength=0.6):
+def add_dimples(m, strength=0.35):
     nt = m.node_tree
     tex = nt.nodes.new("ShaderNodeTexImage")
     tex.image = img
@@ -122,7 +122,7 @@ for a, b, c in F:
     C = unit(A + B + Cv)
     L = np.arccos(np.clip(P @ C, -1, 1))      # arc from outline to centre, per sample
     w = 0.15 * np.tile(swoosh(s), 3)          # navy swoosh, one per edge
-    g = 0.024 * np.tile(swoosh(s) ** 0.5, 3)  # gold pinstripe on its inner edge
+    g = 0.036 * np.tile(swoosh(s) ** 0.5, 3)  # gold pinstripe on its inner edge
     g = np.where(w > 1e-6, g, 0.0)
     m0 = 0.05                                 # white margin between seam and swoosh
     din = m0 + w + g

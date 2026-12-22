@@ -11,8 +11,9 @@ import { useGLB } from "./loaders";
 import { Optional } from "./Optional";
 
 /**
- * The match ball, modelled in Blender (public/models/ball.glb): navy
- * pentagons, white hexagons and pressed-in seams. A plain sphere stands in for
+ * The match ball, modelled in Blender (blender/ball_v2.py, public/models/ball.glb):
+ * 20 thermally bonded panels with recessed seams, an original navy-and-gold
+ * swirl graphic and a dimpled finish. A plain sphere stands in for
  * the moment it takes to load.
  */
 export function MiniBall({ radius = 0.11, castShadow = true }: { radius?: number; castShadow?: boolean }) {

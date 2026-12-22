@@ -138,6 +138,9 @@ function crispMask(shader: { fragmentShader: string }) {
 
 /** The initials in a centre circle, woven into the carpet a shade lighter than it (bright painted lines read as a game lobby). Drawn as a mask, so the edges filter cleanly. */
 function Crest() {
+  // The club crest, inlaid in brass: an outer ring with the club's name around
+  // it, and a shield with three reeds rising through it ("a thinking reed") and
+  // the initials. Strokes are kept heavy enough to read from across the room.
   const mask = useCanvasMask(
     1024,
     1024,
@@ -145,25 +148,91 @@ function Crest() {
       const c = w / 2;
       ctx.strokeStyle = "#fff";
       ctx.fillStyle = "#fff";
-      ctx.lineWidth = 8;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      // rings
+      ctx.lineWidth = 10;
       ctx.beginPath();
-      ctx.arc(c, c, 490, 0, Math.PI * 2);
+      ctx.arc(c, c, 492, 0, Math.PI * 2);
       ctx.stroke();
-      // a touch heavier than before, so the far side of the ring doesn't break up
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 5;
       ctx.beginPath();
-      ctx.arc(c, c, 360, 0, Math.PI * 2);
+      ctx.arc(c, c, 388, 0, Math.PI * 2);
       ctx.stroke();
+      // the name around the ring, top and bottom
+      ctx.font = display(58, 700);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.font = display(250);
-      ctx.fillText(site.initials, c, c + 10);
+      const around = (text: string, start: number, dir: 1 | -1) => {
+        const spacing = 0.085;
+        const span = (text.length - 1) * spacing;
+        [...text].forEach((ch, k) => {
+          const a = start - (dir * span) / 2 + dir * k * spacing;
+          ctx.save();
+          ctx.translate(c + Math.cos(a) * 440, c + Math.sin(a) * 440);
+          ctx.rotate(a + (dir > 0 ? Math.PI / 2 : -Math.PI / 2));
+          ctx.fillText(ch, 0, 0);
+          ctx.restore();
+        });
+      };
+      around("ABHI'S CLUBHOUSE", -Math.PI / 2, 1);
+      around("EST 2026", Math.PI / 2, -1);
+      // two stars where the words meet
+      for (const sx of [-1, 1]) {
+        ctx.save();
+        ctx.translate(c + sx * 440, c);
+        ctx.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const r = k % 2 ? 9 : 22;
+          const a = -Math.PI / 2 + (k * Math.PI) / 5;
+          ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      // the shield
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.moveTo(c - 210, c - 250);
+      ctx.lineTo(c + 210, c - 250);
+      ctx.lineTo(c + 210, c - 20);
+      ctx.bezierCurveTo(c + 210, c + 170, c + 90, c + 250, c, c + 300);
+      ctx.bezierCurveTo(c - 90, c + 250, c - 210, c + 170, c - 210, c - 20);
+      ctx.closePath();
+      ctx.stroke();
+      // three reeds rising through the shield, bending a little, each with a seed head
+      ctx.lineWidth = 9;
+      for (const [x0, bend, top] of [[-60, -40, -300], [0, 12, -340], [60, 46, -290]] as const) {
+        ctx.beginPath();
+        ctx.moveTo(c + x0 * 0.4, c + 250);
+        ctx.quadraticCurveTo(c + x0, c, c + x0 + bend, c + top);
+        ctx.stroke();
+        ctx.save();
+        ctx.translate(c + x0 + bend, c + top + 34);
+        ctx.rotate(bend / 260);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 13, 40, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        // a leaf off each stem
+        ctx.beginPath();
+        ctx.moveTo(c + x0 * 0.7, c + 90);
+        ctx.quadraticCurveTo(c + x0 * 0.7 + (x0 >= 0 ? 70 : -70), c + 40, c + x0 * 0.7 + (x0 >= 0 ? 110 : -110), c - 30);
+        ctx.stroke();
+      }
+      // the initials across the lower shield, on a cleared band so the reeds pass behind them
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.fillRect(c - 170, c + 82, 340, 136);
+      ctx.globalCompositeOperation = "source-over";
+      ctx.font = display(150, 800);
+      ctx.fillText(site.initials, c, c + 150);
     },
     1.5,
   );
   return (
     <mesh rotation-x={-Math.PI / 2} position={[0, 0.004, -0.6]}>
-      <planeGeometry args={[2.2, 2.2]} />
+      <planeGeometry args={[2.4, 2.4]} />
       <meshStandardMaterial
         color={LOOK.floor === "polished" ? "#d9b166" : "#4a5fa8"}
         alphaMap={mask}
