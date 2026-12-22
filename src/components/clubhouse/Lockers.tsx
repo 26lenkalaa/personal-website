@@ -25,6 +25,8 @@ const LH = 2.2;
 const LD = 0.5;
 const GAP = 0.02;
 const MINE = 2;
+// light oak for the locker frames in the timber look (a modern club dressing room's joinery)
+const TIMBER = "#c39a6c";
 // Spurs legends either side of me, each in the number they made famous.
 const MY_NAME = site.name.split(" ").slice(-1)[0];
 const PLAYERS: { number: number; name: string }[] = [
@@ -52,6 +54,24 @@ function Nameplate({ number, name, mine }: { number: number; name: string; mine:
   // Big, bold, navy on ivory: the number and the name share the plate, and
   // both keep clear of the frame's lip.
   const tex = useCanvasTexture(128 * PLATE_ASPECT, 128, (ctx, w, h) => {
+    if (LOOK.lockers === "timber") {
+      // a backlit club-navy panel with the number and name in white, left-aligned
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, "#2a4aa8");
+      g.addColorStop(1, "#16296e");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+      const family = getComputedStyle(document.documentElement).getPropertyValue("--font-barlow").trim() || "sans-serif";
+      ctx.fillStyle = "#ffffff";
+      ctx.textBaseline = "middle";
+      ctx.font = `700 76px ${family}`;
+      ctx.fillText(String(number), 26, h / 2 + 4);
+      const numW = ctx.measureText(String(number)).width;
+      ctx.font = `600 58px ${family}`;
+      ctx.letterSpacing = "2px";
+      ctx.fillText(name.toUpperCase(), 26 + numW + 26, h / 2 + 4, w - numW - 80);
+      return;
+    }
     ctx.fillStyle = "#eeebe3";
     ctx.fillRect(0, 0, w, h);
     // number and name centred together as one group, so short names don't leave a hole
@@ -333,7 +353,7 @@ function LockerModel({ index, oak, vinyl, back, mine }: { index: number; oak: Su
       return new MeshStandardMaterial({ map: tex, roughness: 0.6 });
     }
     if (mat.name === "Oak") return surfaceMaterial(oak, { color: OAK, roughness: 0.5, varnish: 0.45 });
-    if (mat.name === "Navy" && mat instanceof MeshStandardMaterial) return lacquer(mat);
+    if (mat.name === "Navy" && mat instanceof MeshStandardMaterial) return LOOK.lockers === "timber" ? surfaceMaterial(oak, { color: TIMBER, roughness: 0.48, varnish: 0.4 }) : lacquer(mat);
     if ((mat.name === "Cushion" || mat.name === "Piping") && mat instanceof MeshStandardMaterial) return grained(mat, vinyl);
     if (mat.name === "Downlight") {
       mesh.castShadow = false;
@@ -350,7 +370,16 @@ function LockerModel({ index, oak, vinyl, back, mine }: { index: number; oak: Su
 preloadModel("locker.glb");
 
 function LockerEnds() {
-  return <primitive object={useModel("locker-ends.glb", (_, mat) => (mat.name === "Navy" && mat instanceof MeshStandardMaterial ? lacquer(mat) : undefined), { merge: true, light: "locker-ends" })} />;
+  const oak = useSurface("oak", [1, 2.4], 0.7);
+  return (
+    <primitive
+      object={useModel(
+        "locker-ends.glb",
+        (_, mat) => (mat.name === "Navy" && mat instanceof MeshStandardMaterial ? (LOOK.lockers === "timber" ? surfaceMaterial(oak, { color: TIMBER, roughness: 0.48, varnish: 0.4 }) : lacquer(mat)) : undefined),
+        { merge: true, light: "locker-ends" },
+      )}
+    />
+  );
 }
 preloadModel("locker-ends.glb");
 
@@ -415,7 +444,8 @@ function Clutter() {
     const bench = LD / 2 + 0.3;
     const place: [string, [number, number, number], [number, number, number]][] = [
       ["TowelFolded", [1.42, 0.521, bench - 0.02], [0, -0.32, 0]],
-      ["Bottle", [1.74, 0.521, bench + 0.08], [0, 0.4, 0]],
+      // a water bottle at every place, like a matchday dressing room
+      ...[0, 1, 2, 3, 4].map((i): [string, [number, number, number], [number, number, number]] => ["Bottle", [lockerX(i) + 0.33, 0.521, bench - 0.1], [0, 0.4 + i * 0.7, 0]]),
       ["KitBag", [2.2, 0, bench + 0.62], [0, -0.42, 0]],
     ];
     return place.map(([name, position, rotation], i) => {

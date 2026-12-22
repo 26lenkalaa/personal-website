@@ -389,6 +389,8 @@ def build_upper(B, mat):
         u = k / N
         base_s.append(0.45 * u + 0.55 * (0.5 - 0.5 * math.cos(math.pi * u)))
     base_s += P.get("extra_s", []) + [0.004, 0.992, 0.997]
+    if P.get("slot"):  # a well-rounded throat at the front of the lace slot
+        base_s += [P["slot"][1] - d for d in (0.028, 0.018, 0.011, 0.006, 0.0025)]
     base_f = [-1 + 2 * k / P.get("nf", 44) for k in range(P.get("nf", 44) + 1)]
     rg, cg = [], []
     for gi, g in enumerate(G):
@@ -594,7 +596,7 @@ def build_counter(B, mat):
     t_end = P["hc_end"]
     off = P.get("hc_off", 0.0012)
     rows = [t_end * (k / 16) ** 1.15 for k in range(17)]
-    cols = [-1 + 2 * k / 22 for k in range(23)]
+    cols = [-1 + 2 * k / 30 for k in range(31)]
     g = P.get("hc_groove")
     roles = {}
     if g:
@@ -608,10 +610,12 @@ def build_counter(B, mat):
         row = []
         zt = B.zpt(t) + B.fhc(t)
         aT = {1: B.a_for_z(t, zt, 1), -1: B.a_for_z(t, zt, -1)}
-        for g in cols:
+        for j, g in enumerate(cols):
             sd = 1 if g >= 0 else -1
             a = sd * abs(aT[sd]) * abs(g) ** 0.7
             p = B.surf(t, a) + B.snormal(max(t, 0.004), a) * off
+            if 0.3 < abs(g) < 0.8 and not roles.get(round(g, 5)):  # moulded ribs across the counter
+                p += B.snormal(max(t, 0.004), a) * (0.00045 if j % 2 else 0.0)
             w = roles.get(round(g, 5), 0)
             if w:
                 p -= B.snormal(max(t, 0.004), a) * 0.0005 * w
@@ -748,7 +752,7 @@ def build_lining(B, mat):
     return obj_from_bmesh(bm, "Collar", mat)
 
 
-def lace_rows(B, n, t0, t1, ins=0.0042):
+def lace_rows(B, n, t0, t1, ins=0.0046):
     rows = []
     for k in range(n):
         t = t0 + (t1 - t0) * k / (n - 1)
@@ -767,7 +771,7 @@ def build_eyelets(B, mat, rows):
             X = (B.surf(t + 0.004, a) - B.surf(t - 0.004, a)).normalized()
             X = (X - n * X.dot(n)).normalized()
             Y = n.cross(X)
-            R, r = 0.0021, 0.00062
+            R, r = 0.0026, 0.0007
             secs = []
             for i in range(8):
                 u = math.tau * i / 8
@@ -796,11 +800,11 @@ def lace_path(B, t0, q0, t1, q1, h, lift, ns=7):
 
 def build_laces(B, mat, rows, prof, h):
     objs = []
-    segs = [(rows[0][0], rows[0][1], rows[0][0], rows[0][2], 0.0)]
+    segs = [(rows[-1][0], rows[-1][1], rows[-1][0], rows[-1][2], 0.0)]
     for k in range(len(rows) - 1):
         tA, mA, lA = rows[k]
         tB, mB, lB = rows[k + 1]
-        segs.append((tA, lA, tB, mB, 0.0009))
+        segs.append((tA, lA, tB, mB, 0.0015))
         segs.append((tA, mA, tB, lB, 0.0))
     for t0, q0, t1, q1, lift in segs:
         path, ups = lace_path(B, t0, q0, t1, q1, h, lift)
@@ -950,6 +954,251 @@ def build_tab(B, mat, anchor, width=0.009, height=0.014):
     return obj_from_bmesh(bm, "Accent", mat)
 
 
+
+# ------------------------------------------------------------------ detail parts (v2)
+def build_bow(B, mat, row, prof, hb):
+    """A tied bow at the top eyelets: a knot, two loops and two loose ends draping over the sides."""
+    t0, qM, qL = row
+    tk = t0 + 0.005
+    qc = B.fqc(tk)
+    objs = []
+    def P(t, q, h):
+        a = aq(q)
+        n = B.snormal(t, a)
+        return B.surf(t, a) + n * h, n
+    # lace ends from the top eyelets up into the knot
+    for q0 in (qM, qL):
+        path, ups = [], []
+        for k in range(6):
+            w = k / 5
+            p, n = P(t0 + (tk - t0) * w, q0 + (qc - q0) * w, 0.0012 + (hb - 0.0012) * sstep(w, 0, 1))
+            path.append(p); ups.append(n)
+        bm = sweep(path, prof, ups)
+        objs.append(obj_from_bmesh(bm, "Laces", mat))
+    # the knot: a short, fat wrap across the laces
+    path, ups = [], []
+    for k in range(5):
+        p, n = P(tk, qc - 0.022 + 0.044 * k / 4, hb + 0.0004)
+        path.append(p); ups.append(n)
+    kprof = [(0.0032 * math.cos(math.tau * k / 8), 0.0022 * math.sin(math.tau * k / 8)) for k in range(8)]
+    bm = sweep(path, kprof, ups, [0.7, 1.0, 1.05, 1.0, 0.7])
+    objs.append(obj_from_bmesh(bm, "Laces", mat))
+    # two loops, fanned out and flopping over the instep
+    for sd, dt, rq, rt in ((1, 0.034, 0.095, 0.017), (-1, 0.024, 0.085, 0.016)):
+        path, ups = [], []
+        N = 16
+        for k in range(N + 1):
+            th = math.tau * k / N
+            u = (1 - math.cos(th)) / 2
+            q = qc + sd * (0.012 + rq * u)
+            t = tk + rt * math.sin(th) * (0.4 + 0.6 * u) + dt * u
+            p, n = P(t, q, hb + 0.0004 * math.sin(math.pi * u) + 0.0007 * math.sin(th))
+            path.append(p); ups.append(n)
+        bm = sweep(path, prof, ups)
+        objs.append(obj_from_bmesh(bm, "Laces", mat))
+    # loose ends hanging down the sides, with aglets
+    for sd, dt, q1 in ((1, 0.075, 0.25), (-1, 0.060, 0.22)):
+        path, ups, sc = [], [], []
+        N = 12
+        for k in range(N + 1):
+            w = k / N
+            q = qc + sd * (0.008 + (q1 - 0.008) * w)
+            t = tk + dt * w ** 0.8
+            h = 0.0011 + (hb - 0.0011) * (1 - sstep(w, 0.25, 0.75))
+            p, n = P(t, q, h)
+            path.append(p); ups.append(n)
+            sc.append(1.2 if w > 0.88 else 1.0)
+        bm = sweep(path, prof, ups, sc)
+        objs.append(obj_from_bmesh(bm, "Laces", mat))
+    for o in objs:
+        bm = bmesh.new(); bm.from_mesh(o.data)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(o.data); bm.free()
+    return objs
+
+
+def uv_project(B, bm):
+    y0, y1, z0, z1 = B.uvinfo
+    uv = bm.loops.layers.uv.new("UVMap")
+    for f in bm.faces:
+        for l in f.loops:
+            l[uv].uv = ((l.vert.co.y - y0) / (y1 - y0), (l.vert.co.z - z0) / (z1 - z0))
+
+def build_ribs(B, mat, t0, t1, step, qa, qb, dt):
+    """A ribbed zone on the lateral forefoot, in the Upper material (projected UVs, so it takes the colourway)."""
+    bm = bmesh.new()
+    prof = [(0.0011, -0.0002), (0.0005, 0.00045), (-0.0005, 0.00045), (-0.0011, -0.0002)]
+    t = t0
+    while t < t1:
+        path, ups = [], []
+        for k in range(5):
+            u = k / 4
+            a = aq(qa + (qb - qa) * u)
+            tt = t + dt * u
+            n = B.snormal(tt, a)
+            path.append(B.surf(tt, a)); ups.append(n)
+        b2 = sweep(path, prof, ups, [(0.75, 0.25), 1.0, 1.0, 1.0, (0.75, 0.25)])
+        me = bpy.data.meshes.new("tmp"); b2.to_mesh(me); b2.free()
+        bm.from_mesh(me); bpy.data.meshes.remove(me)
+        t += step
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    uv_project(B, bm)
+    return obj_from_bmesh(bm, "UpperRibs", mat)
+
+
+def build_band(B, mat, pts_ta, width, h=0.00042):
+    """An original side graphic: one constant-width band that runs forward and kinks up to the laces (lateral side)."""
+    dense = []
+    for (ta, aa), (tb, ab) in zip(pts_ta, pts_ta[1:]):
+        for k in range(10):
+            u = k / 10
+            dense.append((ta + (tb - ta) * u, aa + (ab - aa) * u))
+    dense.append(pts_ta[-1])
+    path, ups = [], []
+    for t, a in dense:
+        path.append(B.surf(t, a)); ups.append(B.snormal(t, a))
+    w = width / 2
+    prof = [(w, -0.0002), (w - 0.0004, h), (-w + 0.0004, h), (-w, -0.0002)]
+    sc = [1.0] * len(path)
+    sc[0] = sc[-1] = (0.92, 0.6)
+    bm = sweep(path, prof, ups, sc)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return obj_from_bmesh(bm, "Band", mat)
+
+
+def build_insole(B, mat):
+    """The sockliner seen inside the opening, with its edge curling up the walls."""
+    bm = bmesh.new()
+    grid = []
+    for i in range(14):
+        t = 0.015 + 0.6 * i / 13
+        row = []
+        cols = [-0.42, -0.36] + [-0.3 + 0.6 * k / 8 for k in range(9)] + [0.36, 0.42]
+        for a in cols:
+            n = B.snormal(t, a)
+            if abs(a) <= 0.3:
+                p = B.surf(t, a) + Vector((0, 0, 0.0045))
+            else:
+                p = B.surf(t, a) - n * 0.0024 + Vector((0, 0, 0.0015 if abs(a) < 0.4 else 0.0))
+            row.append(bm.verts.new(p))
+        grid.append(row)
+    for i in range(len(grid) - 1):
+        for j in range(len(grid[0]) - 1):
+            new_face(bm, (grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    orient_out(bm, lambda f: Vector((0, 0, 1)) if abs(f.normal.z) > 0.7 else None)
+    return obj_from_bmesh(bm, "Insole", mat)
+
+
+def build_shank(B, mat):
+    """A sculpted midfoot shank on the plate underside, with a raised spine."""
+    t0, t1 = 0.34, 0.55
+    def ty(y):
+        return (y - B.Y0) / (B.Y1 - B.Y0)
+    def zat(x, y):
+        t = clamp(ty(y))
+        xc = B.params(t)[0]
+        e = clamp((x - xc) / 0.036, -1, 1)
+        return B.zpb(t) + B.arch(t) * (1 - e ** 4)
+    objs = []
+    for hw, ring in ((0.0125, [(1.12, 0.0006), (1.0, -0.0002), (0.95, -0.0011), (0.88, -0.0014)]),
+                     (0.0028, [(1.4, -0.0010), (1.0, -0.0022), (0.55, -0.0027)])):
+        ya, yb = B.y_of(t0, 0.01), B.y_of(t1, 0.01)
+        xa, xb = B.params(t0)[0], B.params(t1)[0]
+        poly = [(xa, ya + (0.004 if hw < 0.01 else 0)), (xb, yb - (0.004 if hw < 0.01 else 0))]
+        outl = thick_poly(poly, hw, ncap=6)
+        cx = sum(p[0] for p in outl) / len(outl); cy = sum(p[1] for p in outl) / len(outl)
+        secs = []
+        for sc, dz in ring:
+            sec = []
+            for x, y in outl:
+                px, py = cx + (x - cx) * sc, cy + (y - cy) * (1 - (1 - sc) * 0.3)
+                sec.append(Vector((px, py, zat(px, py) + dz)))
+            secs.append(sec)
+        bm = bmesh.new()
+        loft(bm, secs, True, False, True)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        objs.append(obj_from_bmesh(bm, "Shank", mat))
+    return objs
+
+
+def stitch_row(bm, pts, nrms, dash=0.0023, gap=0.0013, w=0.00042, h=0.00034):
+    L = [0.0]
+    for a, b in zip(pts, pts[1:]):
+        L.append(L[-1] + (b - a).length)
+    tot = L[-1]
+    def at(d):
+        i = min(max(bisect.bisect_right(L, d) - 1, 0), len(pts) - 2)
+        u = (d - L[i]) / max(L[i + 1] - L[i], 1e-12)
+        return pts[i].lerp(pts[i + 1], u), nrms[i].lerp(nrms[i + 1], u).normalized()
+    d = gap / 2
+    while d + dash < tot:
+        p0, n = at(d)
+        p1, _ = at(d + dash)
+        T = (p1 - p0).normalized()
+        S = T.cross(n).normalized()
+        ring = lambda p: [bm.verts.new(p + S * w - n * 0.0001), bm.verts.new(p + n * h), bm.verts.new(p - S * w - n * 0.0001)]
+        A, Bv = ring(p0), ring(p1)
+        for j in range(3):
+            new_face(bm, (A[j], A[(j + 1) % 3], Bv[(j + 1) % 3], Bv[j]))
+        new_face(bm, A[::-1]); new_face(bm, Bv)
+        d += dash + gap
+
+def build_stitching(B, mat, kind):
+    """Rows of raised stitches along the eyestays, the collar, the heel counter and the panel seams."""
+    P = B.P
+    bm = bmesh.new()
+    tce = B.collar_end()
+    def row(ta_list, off=0.00008):
+        pts, ns = [], []
+        for t, a in ta_list:
+            n = B.snormal(t, a)
+            pts.append(B.surf(t, a) + n * off); ns.append(n)
+        stitch_row(bm, pts, ns)
+    # eyestays: one row between the edge and the eyelets, one outside the eyelets
+    t1 = P["slot"][1] - 0.04
+    for d in (0.0016, 0.0073):
+        for sd in (1, -1):
+            ta = []
+            for k in range(40):
+                t = tce + 0.004 + (t1 - tce - 0.004) * k / 39
+                hp = B.halfper(t)
+                q = B.fqc(t) + sd * (B.slot_g(t) + d / hp)
+                ta.append((t, aq(q)))
+            row(ta)
+    # heel counter: a row just under its top edge
+    off = P.get("hc_off", 0.0012)
+    for sd in (1, -1):
+        ta = []
+        for k in range(30):
+            t = 0.003 + (P["hc_end"] - 0.03) * k / 29
+            ta.append((t, B.a_for_z(t, B.zpt(t) + B.fhc(t) - 0.0026, sd)))
+        row(ta, off + 0.0001)
+    # collar: a row a few millimetres under the opening
+    for sd in (1, -1):
+        ta = []
+        for k in range(36):
+            t = 0.004 + (tce - 0.016) * k / 35
+            aM, aL, _ = B.edges(t)
+            a = aL if sd > 0 else aM
+            z = B.surf(t, a).z - (0.0065 if kind == "classic" else 0.0045)
+            ta.append((t, B.a_for_z(t, z, sd)))
+        row(ta)
+    # panel seams
+    if kind == "classic":
+        for sd in (1, -1):
+            row([(0.28 + 0.66 * k / 59, sd * 0.49) for k in range(60)])
+        ta = []
+        for f in [-0.45 - 0.55 * k / 19 for k in range(20)] + [1 - 0.55 * k / 19 for k in range(20)]:
+            ta.append((B.warp(0.672, f), f))
+        row(ta)
+    elif kind == "speed":
+        for sd in (1, -1):
+            row([(0.27 + 0.6 * k / 49, sd * 0.47) for k in range(50)])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return obj_from_bmesh(bm, "Stitching", mat)
+
+
 # ------------------------------------------------------------------ the three designs
 COMMON_H = [(0, 0.094), (0.1, 0.099), (0.22, 0.095), (0.32, 0.083), (0.42, 0.069), (0.52, 0.058), (0.62, 0.05),
             (0.72, 0.044), (0.82, 0.038), (0.9, 0.033), (1.0, 0.028)]
@@ -958,12 +1207,12 @@ SPEED = dict(
     name="speed", stud_len=0.013, thick=0.0026, spring=0.012, arch=0.0016, narrow=0.33, wscale=0.97,
     H=[(t, h * (0.95 if t > 0.5 else 1.0)) for t, h in COMMON_H],
     zedge=[(0, 0.062), (0.05, 0.060), (0.13, 0.049), (0.22, 0.047), (0.29, 0.055), (0.34, 0.068), (0.37, 0.10)], tcf=0.37,
-    extra_s=[0.31, 0.33, 0.35, 0.36, 0.375],
+    extra_s=[0.31, 0.33, 0.35, 0.36, 0.375, 0.58, 0.595, 0.61],
     rim=[(0, 0.0085), (0.12, 0.007), (0.25, 0.0036), (0.42, 0.0052), (0.55, 0.0032), (0.8, 0.0036), (0.93, 0.0065), (1, 0.0095)], nose=0.0085,
     hc=[(0, 0.042), (0.07, 0.038), (0.15, 0.022), (0.22, 0.008)], hc_end=0.225, hc_off=0.0014,
     sock=dict(ztop=0.110, ax=0.0265, ay=0.030, dy=0.006, tilt=0.011, rib=0.0005),
-    grooves=[dict(kind="col", f=0.86, tr=(0.37, 0.665), depth=0.0007),
-             dict(kind="ring", s=0.665, fr=(0.86, 1.0), depth=0.0007),
+    slot=(0.32, 0.61, 0.0068),
+    grooves=[dict(kind="col", f=0.94, tr=(0.33, 0.575), depth=0.0005),
              dict(kind="col", f=0.44, tr=(0.24, 0.88), depth=0.0005)],
     edge_th=0.0012, nf=44, ns=40,
     studs=[(0.60, -0.80, "chevron", 18), (0.73, -0.86, "chevron", 10), (0.855, -0.62, "chevron", -8),
@@ -981,7 +1230,7 @@ CONTROL = dict(
     rim=[(0, 0.0095), (0.12, 0.008), (0.25, 0.0048), (0.5, 0.0045), (0.8, 0.0048), (0.95, 0.0065), (1, 0.0075)],
     hc=[(0, 0.054), (0.1, 0.047), (0.2, 0.027), (0.27, 0.009)], hc_end=0.275, hc_off=0.0013,
     sock=dict(ztop=0.096, ax=0.0275, ay=0.031, dy=0.005, tilt=0.008, rows=8, rib=0.00045),
-    grooves=[dict(kind="col", f=0.94, tr=(0.28, 0.62), depth=0.0006)],
+    grooves=[dict(kind="col", f=0.94, tr=(0.28, 0.565), depth=0.0006)],
     edge_th=0.0016, nf=40, ns=34,
     cone_r=0.0058,
     studs=[(0.70, -0.42, "cone", 0), (0.885, -0.22, "cone", 0),
@@ -1002,7 +1251,7 @@ CLASSIC = dict(
     hc=[(0, 0.060), (0.1, 0.054), (0.2, 0.034), (0.29, 0.010)], hc_end=0.30, hc_off=0.0013, hc_groove=0.86,
     grooves=[dict(kind="ring", s=s, fr=(0.42, 1.0), depth=0.00055) for s in (0.715, 0.755, 0.795, 0.835, 0.875, 0.915)]
             + [dict(kind="ring", s=0.665, fr=(0.42, 1.0), depth=0.0008),
-               dict(kind="col", f=0.93, tr=(0.28, 0.645), depth=0.0006),
+               dict(kind="col", f=0.93, tr=(0.28, 0.585), depth=0.0006),
                dict(kind="col", f=0.46, tr=(0.06, 0.96), depth=0.0006)],
     edge_th=0.0019, nf=36, ns=30,
     cone_r=0.0062,
@@ -1014,7 +1263,7 @@ CLASSIC = dict(
 
 def make_mats(names):
     rough = dict(Upper=0.5, Collar=0.9, Tongue=0.55, Laces=0.8, Soleplate=0.35, Studs=0.4, Heel=0.45,
-                 Grip=0.6, Accent=0.5)
+                 Grip=0.6, Accent=0.5, Lining=0.85, Stitching=0.7)
     return {n: material(n, srgb("#c4c6c9"), 0.0, rough[n]) for n in names}
 
 
@@ -1039,8 +1288,7 @@ def build(P):
     reset()
     B = Boot(P)
     kind = P["name"]
-    names = ["Upper", "Collar", "Laces", "Soleplate", "Studs", "Heel", "Accent"]
-    if kind != "speed": names.append("Tongue")
+    names = ["Upper", "Collar", "Laces", "Soleplate", "Studs", "Heel", "Accent", "Tongue", "Lining", "Stitching"]
     if kind == "control": names.append("Grip")
     M = make_mats(names)
     if kind == "speed":
@@ -1050,7 +1298,7 @@ def build(P):
     if kind == "classic":
         M["Collar"].node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.6
         M["Heel"].node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.55
-    if kind == "control":
+    if kind != "classic":
         M["Tongue"].node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.9
 
     build_upper(B, M["Upper"])
@@ -1059,28 +1307,44 @@ def build(P):
     build_counter(B, M["Heel"])
     tce = B.collar_end()
     print("collar end t", round(tce, 4))
+    flat = [(-0.0021, 0.0), (-0.0017, 0.00068), (0.0017, 0.00068), (0.0021, 0.0), (0.0017, -0.00068), (-0.0017, -0.00068)]
+    rnd = [(0.0017 * math.cos(math.tau * k / 6), 0.0017 * math.sin(math.tau * k / 6)) for k in range(6)]
     if kind == "speed":
-        build_sock(B, M["Collar"], False)
-        build_flat_bars(B, M["Laces"], [0.405 + 0.044 * k for k in range(6)], 0.105)
+        build_sock(B, M["Collar"], True)
+        build_tongue(B, M["Tongue"], None)
+        rows = lace_rows(B, 6, tce + 0.016, P["slot"][1] - 0.045, ins=0.0040)
+        build_eyelets(B, M["Accent"], rows)
+        build_laces(B, M["Laces"], rows, flat, 0.0024)
+        build_bow(B, M["Laces"], rows[0], flat, 0.0034)
         build_tab(B, M["Accent"], B.sock_top_back + Vector((0, 0.0022, 0.0)), width=0.013, height=0.009)
+        build_ribs(B, M["Upper"], 0.60, 0.845, 0.0078, 0.23, 0.50, 0.03)
+        build_band(B, M["Accent"], [(0.21, 0.68), (0.40, 0.655), (0.60, 0.595), (0.80, 0.545)], 0.0050)
     elif kind == "control":
         build_sock(B, M["Collar"], True)
         build_tongue(B, M["Tongue"], None)
         rows = lace_rows(B, 6, tce + 0.018, P["slot"][1] - 0.045)
         build_eyelets(B, M["Accent"], rows)
-        flat = [(-0.0019, 0.0), (-0.0015, 0.00055), (0.0015, 0.00055), (0.0019, 0.0), (0.0015, -0.00055), (-0.0015, -0.00055)]
-        build_laces(B, M["Laces"], rows, flat, 0.0016)
+        build_laces(B, M["Laces"], rows, flat, 0.0024)
+        build_bow(B, M["Laces"], rows[0], flat, 0.0034)
         build_grip(B, M["Grip"])
         build_tab(B, M["Accent"], B.sock_top_back + Vector((0, 0.0022, 0.0)), width=0.012, height=0.009)
+        build_ribs(B, M["Upper"], 0.57, 0.80, 0.008, 0.30, 0.52, 0.035)
+        build_band(B, M["Accent"], [(0.25, 0.66), (0.38, 0.65), (0.50, 0.60), (0.56, 0.55)], 0.0068)
     else:
         build_padded_rim(B, M["Collar"])
-        build_lining(B, M["Collar"])
-        build_tongue(B, M["Tongue"], dict(rise=0.010, len=0.19, th=0.0019))
+        build_lining(B, M["Lining"])
+        flap = 0.085
+        build_tongue(B, M["Tongue"], dict(rise=0.010, len=flap, th=0.0019))
         rows = lace_rows(B, 7, tce + 0.016, P["slot"][1] - 0.045)
         build_eyelets(B, M["Accent"], rows)
-        rnd = [(0.00135 * math.cos(math.tau * k / 6), 0.00135 * math.sin(math.tau * k / 6)) for k in range(6)]
-        build_laces(B, M["Laces"], rows, rnd, 0.0019)
+        build_laces(B, M["Laces"], rows, rnd, 0.0028)
+        kb = next(i for i, r in enumerate(rows) if r[0] > tce + flap + 0.012)
+        build_bow(B, M["Laces"], rows[kb], rnd, 0.0040)
         build_tab(B, M["Accent"], B.rim_back + Vector((0, 0.002, -0.002)), width=0.011, height=0.009)
+        build_band(B, M["Accent"], [(0.30, 0.64), (0.45, 0.62), (0.62, 0.575)], 0.0036)
+    build_insole(B, M["Lining"])
+    build_shank(B, M["Accent"])
+    build_stitching(B, M["Stitching"], kind)
 
     for o in bpy.context.scene.objects:
         if o.type == "MESH" and o.modifiers:
@@ -1127,7 +1391,8 @@ def colourway(kind, mats):
         nm = m.name.split(".")[0].rsplit("_", 1)[0]
         if kind == "speed":
             c = dict(Upper="#d8ff1e", Collar="#ff2f8e", Laces="#d8ff1e", Soleplate="#ff3d96", Studs="#ff5aa6",
-                     Heel="#e8237c", Accent="#d8ff1e").get(nm, "#888888")
+                     Heel="#e8237c", Accent="#d8ff1e", Tongue="#ff2f8e",
+                     Lining="#3a1028", Stitching="#d8ff1e").get(nm, "#888888")
             b = setp(m, c, coat=0.3 if nm in ("Upper", "Heel") else 0.0, trans=0.25 if nm == "Soleplate" else 0.0)
             if nm == "Upper":  # volt toe fading to pink heel, with a fine dark speckle
                 nt = m.node_tree
@@ -1160,11 +1425,13 @@ def colourway(kind, mats):
                 nt.links.new(mix.outputs[2], b.inputs["Base Color"])
         elif kind == "control":
             c = dict(Upper="#121214", Collar="#1a1a1c", Tongue="#1a1a1c", Laces="#16161a", Soleplate="#141416",
-                     Studs="#c9a248", Heel="#0e0e10", Grip="#b8923f", Accent="#d4ad55").get(nm, "#888888")
+                     Studs="#c9a248", Heel="#0e0e10", Grip="#b8923f", Accent="#d4ad55",
+                     Lining="#3a3222", Stitching="#d4ad55").get(nm, "#888888")
             setp(m, c, metal=0.6 if nm in ("Accent", "Studs") else 0.0, coat=0.2 if nm == "Heel" else 0.0)
         else:
             c = dict(Upper="#141414", Collar="#1c1c1c", Tongue="#161616", Laces="#f2f2f2", Soleplate="#151515",
-                     Studs="#1a1a1a", Heel="#f4f4f2", Accent="#f4f4f2").get(nm, "#888888")
+                     Studs="#1a1a1a", Heel="#f4f4f2", Accent="#f4f4f2",
+                     Lining="#b89a72", Stitching="#e8e8e4").get(nm, "#888888")
             setp(m, c, rough=0.45 if nm == "Upper" else None)
 
 def render_preview():
@@ -1230,6 +1497,8 @@ def render_preview():
         views = [("close", (0.33 + 0.06, -0.48, 0.20), (0.33, 0, 0.045), 1100, 700),
                  ("close2", (-0.33 + 0.10, -0.46, 0.24), (-0.33, 0, 0.045), 1100, 700),
                  ("close3", (0.12, -0.42, 0.26), (0.0, 0, 0.045), 1100, 700)]
+        for nm_, cx in (("laces_speed", -0.33), ("laces_control", 0.0), ("laces_classic", 0.33)):
+            views.append((nm_, (cx + 0.07, -0.19, 0.23), (cx - 0.004, -0.005, 0.068), 1100, 760))
     for name, loc, tgt, w, h in views:
         if name == "dbg_sole":
             fl.hide_render = True

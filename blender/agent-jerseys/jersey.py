@@ -473,8 +473,11 @@ M_CHROME = material("Chrome", srgb("#e8ebf0"), 1.0, 0.12)
 
 bpts, bsegs, bdense = boundary(62)
 fpts, fsegs, fdense = boundary(96)
-b_int = panel_points(bpts, bdense, float(os.environ.get("LAT_B", "12.5")))
-f_int = panel_points(fpts, fdense, 18.0)
+# Lattice spacing in canvas px (1 px = 1.29 mm). The gravity folds are only 24-36 mm
+# wide, so a coarser lattice under-samples them and the shading goes blobby; 9 px
+# (11.6 mm) keeps every fold round on the front, which turns to face the camera on About.
+b_int = panel_points(bpts, bdense, float(os.environ.get("LAT_B", "10")))
+f_int = panel_points(fpts, fdense, float(os.environ.get("LAT_F", "9")))
 bv, bfaces, bnb = triangulate(bpts, b_int)
 fv, ffaces, fnb = triangulate(fpts, f_int)
 print("panel verts back", len(bv), "front", len(fv), "tris", len(bfaces), len(ffaces))

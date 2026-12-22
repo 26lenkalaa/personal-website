@@ -234,13 +234,13 @@ function Crest() {
     <mesh rotation-x={-Math.PI / 2} position={[0, 0.004, -0.6]}>
       <planeGeometry args={[2.4, 2.4]} />
       <meshStandardMaterial
-        color={LOOK.floor === "polished" ? "#d9b166" : "#4a5fa8"}
+        color={LOOK.floor === "polished" ? "#d9b166" : LOOK.bake ? "#c9a55a" : "#4a5fa8"}
         alphaMap={mask}
-        opacity={LOOK.floor === "polished" ? 1 : 0.45}
+        opacity={LOOK.floor === "polished" ? 1 : LOOK.bake ? 0.9 : 0.45}
         transparent
         metalness={LOOK.floor === "polished" ? 0.85 : 0}
-        roughness={LOOK.floor === "polished" ? 0.28 : 0.6}
-        emissive={LOOK.floor === "polished" ? "#6a4c1c" : "#000000"}
+        roughness={LOOK.floor === "polished" ? 0.28 : 0.9}
+        emissive={LOOK.floor === "polished" ? "#6a4c1c" : LOOK.bake ? "#2a1e0a" : "#000000"}
         depthWrite={false}
         onBeforeCompile={crispMask}
       />
@@ -694,7 +694,7 @@ export function Room() {
     512,
     512,
     (ctx, w, h) => {
-      const base = LOOK.ceiling === "acoustic" ? "#525c76" : "#5a6482";
+      const base = LOOK.ceiling === "acoustic" ? "#b8bcc6" : "#5a6482";
       ctx.fillStyle = base;
       ctx.fillRect(0, 0, w, h);
       const r = rng(5);

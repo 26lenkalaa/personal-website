@@ -38,6 +38,8 @@ export type Look = {
   ceiling?: "acoustic";
   /** "satin": painted walls with a soft sheen that catches the lights and reflections */
   walls?: "satin";
+  /** "timber": warm light-oak locker frames instead of navy lacquer, like a modern club dressing room */
+  lockers?: "timber";
   /** halo-lit motto letters */
   halo?: boolean;
   /** warm LED strips under each locker's shelf, washing down the slats */
@@ -80,14 +82,16 @@ export const LOOKS: Record<string, Look> = {
     shell: 0.72,
     props: 0.88,
     spots: 1.45,
-    fill: 0.9,
+    fill: 1.15,
     key: "#ffe2bd",
     warm: "#ffc47e",
     warmth: 0.75,
     strips: 0.55,
     sky: "#05070f",
     fog: [12, 34],
-    floor: "polished",
+    floor: "carpet",
+    floorTint: "#5c6068",
+    lockers: "timber",
     backlight: true,
     halo: true,
     bake: "matchday",

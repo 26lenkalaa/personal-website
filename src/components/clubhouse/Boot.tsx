@@ -266,6 +266,9 @@ function BootModel({ style }: { style: BootStyle }) {
           Heel: upper2,
           Grip: upper2,
           Accent: style.accent,
+          // the sockliner inside, and contrast stitching in the lace colour
+          Lining: "#e9e6df",
+          Stitching: style.laces ?? style.accent,
         }
       : { Upper: style.upper, Sole: style.sole, Accent: style.accent };
     const copies = new Map<Material, MeshStandardMaterial>();
