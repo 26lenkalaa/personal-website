@@ -29,7 +29,7 @@ import { surfaceMaterial, tintFor, useSurface, type Surface } from "./surfaces";
 import { assetUrl } from "@/lib/assets";
 import { LightmapLoader } from "./loaders";
 import { Optional } from "./Optional";
-import { Coffer, Downlights, Soffit, useCeilingGeometry, usePlasterboard } from "./Ceiling";
+import { Downlights, Soffit, useCeilingGeometry, usePlasterboard } from "./Ceiling";
 
 /** Lifts the baked light on the new pale plasterboard so it reads light, as in the reference. */
 const CEILING_GAIN = 1.45;
@@ -362,17 +362,7 @@ function getPanelTexture() {
       g.addColorStop(1, "rgba(255,255,255,0)");
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 512, 1024);
-      // the joint at the panel edge
-      ctx.fillStyle = "rgba(40,38,36,0.55)";
-      ctx.fillRect(0, 0, 5, 1024);
-      ctx.fillStyle = "rgba(255,255,255,0.35)";
-      ctx.fillRect(5, 0, 2, 1024);
-      // the reveal at door-head height (2.3 m of the 3.4 m wall)
-      const y = Math.round((1 - 2.3 / ROOM.H) * 1024);
-      ctx.fillStyle = "rgba(40,38,36,0.5)";
-      ctx.fillRect(0, y, 512, 4);
-      ctx.fillStyle = "rgba(255,255,255,0.3)";
-      ctx.fillRect(0, y + 4, 512, 2);
+      // seamless: no joints or reveals (the panel grid read as bathroom tile)
     });
     panelTexture.wrapS = RepeatWrapping;
   }
@@ -459,7 +449,6 @@ function CeilingLights() {
       </Optional>
       <Downlights />
       <Soffit />
-      <Coffer />
     </>
   );
 }

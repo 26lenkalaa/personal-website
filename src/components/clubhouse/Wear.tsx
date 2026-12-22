@@ -142,10 +142,10 @@ function CarpetBorder({ light }: { light: Texture }) {
 }
 
 // The club crest woven into the carpet, centred in the open floor between the
-// bench and the overview camera: about 2.2 m across.
-const CREST = { width: 2.2, z: 0.6 };
+// bench and the overview camera: about 1.6 m across, so it sits in the carpet rather than shouting.
+const CREST = { width: 1.6, z: 0.6 };
 // dyed a shade darker than full brightness: muted, so it reads as tufted pile, not a decal
-const CREST_DYE = 0.55;
+const CREST_DYE = 0.42;
 
 /**
  * The club crest woven into the carpet (navy shield, gold rim and reeds, the
@@ -348,8 +348,6 @@ export function Wear() {
       <Contact x={-4.3} z={-2.2} w={1.85} d={0.48} ry={Math.PI / 2 - 0.25} opacity={0.63} />
       {/* tactics board's castors */}
       <Contact x={4.35} z={-1.3} w={1.9} d={0.55} ry={-(Math.PI / 2 - 0.25)} opacity={0.33} />
-      {/* the kit bag by the bench */}
-      <Contact x={2.2} z={lockersZ + 1.17} w={0.6} d={0.3} ry={-0.42} opacity={0.8} />
     </>
   );
 }

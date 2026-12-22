@@ -15,7 +15,6 @@ import { Sign, nineSlice } from "./Sign";
 import { ROOM } from "./Room";
 import { Shirt, drawKitName, drawKitNumber } from "./Shirt";
 import { Boot, COLOURWAYS, type BootStyle } from "./Boot";
-import { Honour } from "./Honours";
 import { crispOnCompile, preloadModel, useModel } from "./useModel";
 import { Optional } from "./Optional";
 import { Cap, ShelfHeadphones, ShelfShinPads } from "./LockerKit";
@@ -401,7 +400,6 @@ function Locker({ index, oak, vinyl, back }: { index: number; oak: Surface; viny
           <group position={[0, 1.38, -LD / 2 + 0.14]}>
             <Shirt number={PLAYERS[index].number} name={PLAYERS[index].name} sharpness={1.5} />
           </group>
-          <Honour player={PLAYERS[index].name} />
         </>
       )}
       <Boots style={BOOTS[index]} />
@@ -437,7 +435,6 @@ function Clutter() {
       ["TowelFolded", [1.42, 0.521, bench - 0.02], [0, -0.32, 0]],
       // a water bottle at every place, like a matchday dressing room
       ...[0, 1, 2, 3, 4].map((i): [string, [number, number, number], [number, number, number]] => ["Bottle", [lockerX(i) + 0.33, 0.521, bench - 0.1], [0, 0.4 + i * 0.7, 0]]),
-      ["KitBag", [2.2, 0, bench + 0.62], [0, -0.42, 0]],
     ];
     return place.map(([name, position, rotation], i) => {
       const o = get(name).clone();

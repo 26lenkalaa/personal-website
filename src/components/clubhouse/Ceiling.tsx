@@ -40,6 +40,8 @@ const DEPTH = FRONT - BACK;
 const MID_Z = (FRONT + BACK) / 2;
 
 /** The recessed tray: its footprint on the ceiling and how deep it goes. */
+/** Whether the ceiling has the recessed coffer (off: a flat painted ceiling, like the references). */
+export const WITH_COFFER = false;
 export const COFFER = { x0: -2.2, x1: 2.2, z0: -3.0, z1: 1.6, depth: 0.16 };
 
 /** A texture drawn once from a 2D draw function (module-level, shared). */
@@ -159,7 +161,8 @@ export function useCeilingGeometry() {
     hole.lineTo(COFFER.x1, y1);
     hole.lineTo(COFFER.x1, y0);
     hole.closePath();
-    shape.holes.push(hole);
+    // the coffer was taken out (the owner found it odd): a flat ceiling, so no opening
+    if (WITH_COFFER) shape.holes.push(hole);
     const geo = new ShapeGeometry(shape);
     const pos = geo.attributes.position;
     const uv = new Float32Array(pos.count * 2);
