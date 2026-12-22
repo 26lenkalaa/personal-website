@@ -6,7 +6,12 @@ import { LOOK } from "./looks";
 // should read darker than the floor, as in a real room lit from above.
 // Looks with their own bake (LOOK.bake) bring their own scale and gains.
 const BAKES: Record<string, { scale: number; gain: Partial<Record<string, number>> }> = {
-  // LOOK=matchday blender/bake_room.py (PROPS=1), smoothed into public/lightmaps/matchday
+  // LOOK=matchday blender/bake_room.py (PROPS=1), smoothed into public/lightmaps/matchday.
+  // Each is smooth_lightmaps.py's stretch, scaled so the surface's light before its
+  // ambient occlusion matches the previous bake's level: the AO only darkens (contact,
+  // cavities, corners), and the room stays as bright. The ceiling sits ~11% under its
+  // match: without the old bake's spot streak it lit evenly, and a touch lower keeps
+  // it receding above the lit room.
   matchday: {
     scale: 0.27843,
     gain: {

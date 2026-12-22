@@ -3,7 +3,7 @@
 bake_room.py calls this at the end of a bake. Run it on its own (plain Python, numpy
 only) to re-mix the .npy files a bake left, without baking again:
 
-    python3 blender/compose_lightmaps.py <bake-out-dir> [--strength 1.5]
+    python3 blender/compose_lightmaps.py <bake-out-dir> [--strength 1.6]
 
 then smooth_lightmaps.py (shell) and convert_prop_lightmaps.py (props) as usual.
 The light is multiplied by AO ** k, where k = strength * AO_MIX[surface]: the AO
@@ -14,6 +14,8 @@ and props in LIFT are scaled by that factor.
 import json, os, struct, sys, zlib
 import numpy as np
 
+# the shipped mix: AO ** 1.6 (AO ** 2 sank the About view's lockers and bench ~7% darker)
+STRENGTH = 1.6
 # how hard the AO bites on each surface (its exponent, times the strength; default 1):
 # the pale ceiling's fittings would ring it with grime at full strength, and the
 # floor's wider AO (AO_DIST_FLOOR) would sink the whole strip in front of the bench
@@ -49,7 +51,7 @@ def blur5(px):
     return px
 
 
-def compose(name, light, ao, scale, strength=1.0):
+def compose(name, light, ao, scale, strength=STRENGTH):
     """Light (h, w, 3) and AO (h, w), Blender's bottom-up rows -> sRGB uint8, top row first."""
     k = strength * AO_MIX.get(name, 1.0)
     kind = name.rsplit("-", 1)[0] if name.rsplit("-", 1)[-1].isdigit() else name
@@ -66,7 +68,7 @@ def compose(name, light, ao, scale, strength=1.0):
     return np.clip(v * 255 + 0.5, 0, 255).astype(np.uint8)[::-1]
 
 
-def compose_dir(d, scale, strength=1.0):
+def compose_dir(d, scale, strength=STRENGTH):
     for f in sorted(os.listdir(d)):
         if not f.endswith(".light.npy"):
             continue
@@ -79,7 +81,7 @@ def compose_dir(d, scale, strength=1.0):
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:]]
-    strength = 1.0
+    strength = STRENGTH
     if "--strength" in args:
         i = args.index("--strength")
         strength = float(args[i + 1])

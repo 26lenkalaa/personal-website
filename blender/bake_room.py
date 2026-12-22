@@ -38,7 +38,7 @@ ONLY = set(filter(None, os.environ.get("ONLY", "").split(",")))
 SPOT_RADIUS = float(os.environ.get("SPOT_RADIUS", "0.12"))
 # how much of the AO is multiplied into the light (1 = all of it, times each surface's
 # share in compose_lightmaps.AO_MIX)
-AO_STRENGTH = float(os.environ.get("AO_STRENGTH", "1"))
+AO_STRENGTH = float(os.environ.get("AO_STRENGTH", compose_lightmaps.STRENGTH))
 PROPS = os.environ.get("PROPS") == "1" or os.environ.get("ONLY_PROPS") == "1"
 ONLY_PROPS = os.environ.get("ONLY_PROPS") == "1"
 FIXED_SCALE = float(os.environ["FIXED_SCALE"]) if os.environ.get("FIXED_SCALE") else None
