@@ -78,15 +78,10 @@ function SignModel({ width, height, tex, glow }: { width: number; height: number
       softenNormals(mesh.geometry);
       // satin, not mirror-polished (that reads as black here), and glowing a
       // little with the lettering, as the painted brass edge used to
-      return new MeshStandardMaterial({
-        color: mat.color,
-        metalness: 1,
-        roughness: 0.34,
-        envMapIntensity: 2,
-        emissive: mat.color,
-        emissiveIntensity: glow * 0.5,
-      });
+      // brushed steel edge, no glow: a fixture, not a menu button
+      return new MeshStandardMaterial({ color: "#a7afbb", metalness: 1, roughness: 0.38, envMapIntensity: 2 });
     }
+    if (mat.name === "SignNavy") return new MeshStandardMaterial({ color: "#2a313c", metalness: 0.7, roughness: 0.5 });
   }, { merge: true });
   return <primitive object={object} />;
 }
@@ -103,7 +98,7 @@ export function Sign({
   height = 0.16,
   position,
   rotation = [0, 0, 0],
-  glow = 0.6,
+  glow = 0.25,
 }: {
   text: string;
   width: number;
@@ -124,7 +119,8 @@ export function Sign({
     W,
     H,
     (ctx, w, h) => {
-      ctx.fillStyle = C.navy;
+      // dark gunmetal, like an engraved metal plate (navy enamel read as game UI)
+      ctx.fillStyle = "#1b212b";
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = C.lily;
       ctx.font = display(h * 0.5 * k, 800);

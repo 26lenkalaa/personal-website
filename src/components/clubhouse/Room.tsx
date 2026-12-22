@@ -91,7 +91,7 @@ function crispMask(shader: { fragmentShader: string }) {
     .replace("#include <alphamap_fragment>", "#ifdef USE_ALPHAMAP\n\tdiffuseColor.a *= sharpMask( alphaMap, vAlphaMapUv );\n#endif");
 }
 
-/** The initials in a centre circle, painted on the carpet. Drawn as a mask, so the edges filter cleanly. */
+/** The initials in a centre circle, woven into the carpet a shade lighter than it (bright painted lines read as a game lobby). Drawn as a mask, so the edges filter cleanly. */
 function Crest() {
   const mask = useCanvasMask(
     1024,
@@ -120,9 +120,9 @@ function Crest() {
     <mesh rotation-x={-Math.PI / 2} position={[0, 0.004, -0.6]}>
       <planeGeometry args={[2.2, 2.2]} />
       <meshStandardMaterial
-        color={C.lily}
+        color="#4a5fa8"
         alphaMap={mask}
-        opacity={0.6}
+        opacity={0.45}
         transparent
         roughness={0.6}
         depthWrite={false}
