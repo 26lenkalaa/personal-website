@@ -11,11 +11,11 @@ const BAKES: Record<string, { scale: number; gain: Partial<Record<string, number
     scale: 0.27843,
     gain: {
       "shell-floor": 0.9809,
-      "shell-ceiling": 1.0226,
-      // stored gains 1.3084 / 1.2986, trimmed 30% so the scallops don't blow out
-      "shell-wall-left": 1.869,
-      "shell-wall-right": 1.855,
-      "shell-wall-back-left": 12.0862,
+      "shell-ceiling": 1.0227,
+      // stored gains 1.3117 / 1.3026, trimmed 30% so the scallops don't blow out
+      "shell-wall-left": 1.874,
+      "shell-wall-right": 1.861,
+      "shell-wall-back-left": 12.0477,
       // stored gain 0.98, trimmed 25%: the downlights behind the motto ran hot
       "shell-wall-back-right": 1.307,
     },
@@ -53,6 +53,6 @@ export const lightmapIntensity = (name: LightmapName) => (((Math.PI / SCALE) * E
 // instance in public/lightmaps/props. A group draws with baked light only once
 // it's listed here; until then it keeps live lighting (and the scene export
 // for the bake sees it that way).
-export const BAKED_PROPS = new Set<string>(["locker-0", "locker-1", "locker-2", "locker-3", "locker-4", "locker-ends", "bench", "cabinet", "bookshelf", "whiteboard", "tunnel"]);
+export const BAKED_PROPS = new Set<string>(["locker-0", "locker-1", "locker-2", "locker-3", "locker-4", "locker-ends", "bench", "cabinet", "whiteboard", "tunnel"]);
 const PROP_EXPOSURE = 1.15;
 export const PROP_LIGHT = (Math.PI / SCALE) * PROP_EXPOSURE * LOOK.props;

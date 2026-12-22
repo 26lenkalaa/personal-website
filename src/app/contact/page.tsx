@@ -23,7 +23,7 @@ export default function Contact() {
             href={l.href}
             target="_blank"
             rel="noreferrer"
-            className="rounded-full border border-navy/20 px-4 py-1.5 text-sm font-semibold text-navy transition hover:bg-navy hover:text-lily"
+            className="rounded-[3px] border border-navy/20 px-4 py-1.5 text-sm font-semibold text-navy transition hover:bg-navy hover:text-lily"
           >
             {l.label} <Arrow dir="out" />
           </a>

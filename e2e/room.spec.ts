@@ -27,7 +27,7 @@ test.describe("the 3D room", () => {
     });
   }
 
-  // Each post is a book on the shelf; its label is the post's title.
+  // Each post is a clipping on the boot-room board; its label is the post's title.
   for (const post of posts) {
     test(`clicking the ${post.title} book opens the post`, async ({ page, isMobile }) => {
       test.skip(isMobile, "desktop only");
@@ -57,7 +57,7 @@ test.describe("the 3D room", () => {
   const objects = [
     { label: "my locker", path: "about", heading: /about/i },
     { label: "tactics board", path: "resume", heading: /resume/i },
-    { label: "the bookshelf", path: "blog", heading: /blog/i },
+    { label: "the boot room", path: "blog", heading: /blog/i },
     { label: "the tunnel", path: "contact", heading: /contact|talk/i },
     { label: "the trophy cabinet", path: "projects", heading: /projects|trophy/i },
   ];

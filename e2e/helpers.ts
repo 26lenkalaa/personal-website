@@ -16,15 +16,16 @@ export async function waitForRoom(page: Page) {
 export async function objectPoint(page: Page, label: string) {
   const note = page.locator("span", { hasText: new RegExp(`^${label}$`) }).first();
   await expect(note).toBeAttached();
-  let last = "";
+  // The overview camera drifts very slowly (a broadcast-camera feel), so
+  // "settled" means moving less than a few pixels between checks.
+  let last: { x: number; y: number } | null = null;
   for (let i = 0; i < 40; i++) {
     const box = await note.boundingBox();
-    const key = box ? `${Math.round(box.x)},${Math.round(box.y)}` : "";
-    if (box && key === last) {
+    if (box && last && Math.abs(box.x - last.x) < 3 && Math.abs(box.y - last.y) < 3) {
       // span, then a 2px gap and the 28px arrow; aim a little past its tip
       return { x: box.x + box.width / 2, y: box.y + box.height + 2 + 28 + 14 };
     }
-    last = key;
+    last = box ? { x: box.x, y: box.y } : null;
     await page.waitForTimeout(250);
   }
   throw new Error(`label "${label}" never settled`);

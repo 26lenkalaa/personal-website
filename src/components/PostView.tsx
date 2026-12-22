@@ -24,7 +24,7 @@ function ReedRule() {
 
 /**
  * A blog post, opened like a book: a page over the dimmed room, sized for
- * reading. Escape goes back to the shelf, and the arrow keys don't flip around
+ * reading. Escape goes back to the board, and the arrow keys don't flip around
  * the room while you read.
  */
 export function PostView({ post, number }: { post: Post; number: number }) {
@@ -48,7 +48,7 @@ export function PostView({ post, number }: { post: Post; number: number }) {
   }, [router]);
 
   const signoff = post.signoff ?? [];
-  const link = "inline-flex items-center gap-1.5 rounded-full text-sm font-semibold text-navy/70 transition hover:text-navy";
+  const link = "inline-flex items-center gap-1.5 rounded-[3px] text-sm font-semibold text-navy/70 transition hover:text-navy";
 
   return (
     <div ref={scroller} tabIndex={-1} className="fixed inset-0 z-40 overflow-y-auto bg-night/75 outline-none">
@@ -57,7 +57,7 @@ export function PostView({ post, number }: { post: Post; number: number }) {
         animate={{ opacity: 1, y: 0 }}
         // a beat for the camera to reach the shelf, then the page opens
         transition={{ duration: 0.55, delay: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="relative mx-auto min-h-full max-w-[720px] overflow-hidden bg-lily px-6 pb-14 pt-7 text-navy shadow-[0_40px_80px_-30px_rgba(0,0,0,0.8)] [--focus-ring:var(--navy)] md:my-12 md:min-h-0 md:rounded-3xl md:px-16 md:pb-16 md:pt-10"
+        className="relative mx-auto min-h-full max-w-[720px] overflow-hidden bg-paper px-6 pb-14 pt-7 text-navy shadow-[0_40px_80px_-30px_rgba(0,0,0,0.8)] [--focus-ring:var(--navy)] md:my-12 md:min-h-0 md:rounded-3xl md:px-16 md:pb-16 md:pt-10"
       >
         {/* faint paper grain, like the cards */}
         <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.05] mix-blend-multiply">
@@ -70,15 +70,15 @@ export function PostView({ post, number }: { post: Post; number: number }) {
         <div className="relative">
           <div className="flex items-center justify-between gap-4">
             <Link href="/blog" className={link}>
-              <Arrow dir="left" /> Back to the shelf
+              <Arrow dir="left" /> Back to the board
             </Link>
             <Link
               href="/"
               aria-label="Back to the room"
               title="Back to the room"
-              className="-mr-2 grid h-9 w-9 place-items-center rounded-full text-navy/50 transition hover:bg-navy/5 hover:text-navy"
+              className="-mr-2 grid h-9 w-9 place-items-center rounded-[3px] text-navy/50 transition hover:bg-navy/5 hover:text-navy"
             >
-              ✕
+              <Arrow dir="close" className="h-3.5 w-3.5" />
             </Link>
           </div>
 
@@ -122,7 +122,7 @@ export function PostView({ post, number }: { post: Post; number: number }) {
             <Link href="/blog" className={link}>
               <Arrow dir="left" /> All posts
             </Link>
-            <Link href="/" className="inline-flex items-center gap-1.5 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-lily transition hover:bg-navy-deep">
+            <Link href="/" className="inline-flex items-center gap-1.5 rounded-[3px] bg-navy px-4 py-2 text-sm font-semibold text-lily transition hover:bg-navy-deep">
               Back to the room <Arrow />
             </Link>
           </nav>

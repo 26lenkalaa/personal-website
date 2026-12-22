@@ -73,7 +73,7 @@ export function FocusCard({
           default: { type: "spring", stiffness: 210, damping: 20, delay: 0.8 },
           layout: { type: "spring", stiffness: 260, damping: 28 },
         }}
-        className={`pointer-events-auto relative flex max-h-[70vh] w-full [--focus-ring:var(--navy)] flex-col overflow-hidden rounded-3xl bg-lily text-navy shadow-[0_30px_60px_-24px_rgba(8,16,48,0.7),0_2px_8px_rgba(8,16,48,0.18)] md:max-h-[82vh] ${
+        className={`pointer-events-auto relative flex max-h-[70vh] w-full [--focus-ring:var(--navy)] flex-col overflow-hidden rounded-[4px] border-t-[3px] border-navy bg-paper text-navy shadow-[0_18px_40px_-20px_rgba(4,8,24,0.75)] md:max-h-[82vh] ${
           expanded ? "md:w-[540px]" : "md:w-[380px]"
         }`}
       >
@@ -86,17 +86,17 @@ export function FocusCard({
         </svg>
         <div className="relative overflow-y-auto p-6 md:p-7">
           <div className="flex items-start justify-between gap-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-navy/50">{eyebrow}</p>
+            <p className="font-label text-[14px] font-semibold uppercase tracking-[0.12em] text-[#765a22]">{eyebrow}</p>
             <Link
               href={back.href}
               aria-label={back.label}
               title={`${back.label} (Esc)`}
-              className="-mr-2 -mt-2 grid h-8 w-8 shrink-0 place-items-center rounded-full text-navy/50 transition hover:bg-navy/5 hover:text-navy"
+              className="-mr-2 -mt-2 grid h-8 w-8 shrink-0 place-items-center rounded-[3px] text-navy/50 transition hover:bg-navy/5 hover:text-navy"
             >
-              ✕
+              <Arrow dir="close" className="h-3.5 w-3.5" />
             </Link>
           </div>
-          <h1 className="mt-2 font-display text-[28px] font-extrabold leading-tight tracking-tight">
+          <h1 className="mt-1 font-display text-[34px] font-bold leading-[1.05]">
             {title}
           </h1>
           <div className="mt-3 text-[15px] leading-relaxed text-navy/75">{children}</div>
@@ -124,7 +124,7 @@ export function FocusCard({
             {more ? (
               <button
                 onClick={() => setExpanded((v) => !v)}
-                className="rounded-full bg-navy px-4 py-2 text-sm font-semibold text-lily transition duration-300 [transition-timing-function:cubic-bezier(.34,1.56,.64,1)] hover:-translate-y-0.5 hover:bg-navy-deep active:translate-y-0"
+                className="rounded-[3px] bg-navy px-4 py-2 font-label text-[15px] font-semibold tracking-[0.04em] text-lily transition-colors hover:bg-navy-deep"
               >
                 {expanded ? "Show less" : moreLabel}
               </button>
@@ -139,7 +139,7 @@ export function FocusCard({
                       key={link.href}
                       href={link.href}
                       title={link.label}
-                      className="grid h-9 w-9 place-items-center rounded-full border border-navy/15 text-navy transition hover:bg-navy hover:text-lily"
+                      className="grid h-9 w-9 place-items-center rounded-[3px] border border-navy/15 text-navy transition hover:bg-navy hover:text-lily"
                     >
                       <Arrow dir={i === 0 ? "left" : "right"} />
                     </Link>

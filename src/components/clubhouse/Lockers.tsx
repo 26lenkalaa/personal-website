@@ -40,9 +40,9 @@ export const lockerX = (i: number) => (i - (N - 1) / 2) * (LW + GAP);
 // Nameplates fill most of the header (0.94 x 0.2 m) so they read from the
 // home view: 4.5:1, with the modelled frame 9-sliced around them. Mine is a
 // little bigger; the header's height is what caps it.
-const PLATE_ASPECT = 4.5;
+const PLATE_ASPECT = 4.3;
 const plateSize = (mine: boolean): [number, number] => {
-  const h = mine ? 0.18 : 0.172;
+  const h = mine ? 0.205 : 0.2;
   return [h * PLATE_ASPECT, h];
 };
 // the face as modelled in locker.glb, whose frame's lip overlaps it by 6 mm
@@ -54,8 +54,14 @@ function Nameplate({ number, name, mine }: { number: number; name: string; mine:
   const tex = useCanvasTexture(128 * PLATE_ASPECT, 128, (ctx, w, h) => {
     ctx.fillStyle = "#eeebe3";
     ctx.fillRect(0, 0, w, h);
-    drawKitNumber(ctx, String(number), w * 0.15, h / 2, 84, 124);
-    drawKitName(ctx, name, w * 0.615, h / 2, w * 0.6, { capHeight: 59, tracking: 0.03, stretch: "semi-condensed", pinline: false });
+    // number and name centred together as one group, so short names don't leave a hole
+    const nameStyle = { capHeight: 64, tracking: 0.06, stretch: "semi-condensed" as CanvasFontStretch, pinline: false };
+    const numW = drawKitNumber(ctx, String(number), 0, 0, 90, 150, true);
+    const nameW = drawKitName(ctx, name, 0, 0, w * 0.64, { ...nameStyle, measure: true });
+    const gap = 34;
+    const left = (w - (numW + gap + nameW)) / 2;
+    drawKitNumber(ctx, String(number), left + numW / 2, h / 2, 90, 150);
+    drawKitName(ctx, name, left + numW + gap + nameW / 2, h / 2, w * 0.64, nameStyle);
   });
   return (
     <mesh position={[0, LH - 0.1, LD / 2 + 0.022]}>
@@ -82,10 +88,10 @@ function Nameplate({ number, name, mine }: { number: number; name: string; mine:
 // Every player's boots are different: colours, and how they were left.
 const BOOTS: BootStyle[] = [
   { upper: "#0b0f1a", accent: "#f5f7fb", sole: "#f5f7fb", pose: "neat" },
-  { upper: "#f5f7fb", accent: "#132257", sole: "#132257", pose: "angled" },
+  { upper: "#f5f7fb", accent: "#132257", sole: "#132257", pose: "angled", mud: true },
   { upper: "#132257", accent: "#c9a55a", sole: "#c9a55a", pose: "neat" }, // mine
   { upper: "#7fb2ff", accent: "#0c1636", sole: "#0c1636", pose: "tipped" },
-  { upper: "#c9d1de", accent: "#132257", sole: "#2a2f3a", pose: "apart" },
+  { upper: "#c9d1de", accent: "#132257", sole: "#2a2f3a", pose: "apart", mud: true },
 ];
 
 function Boots({ style }: { style: BootStyle }) {
@@ -393,8 +399,8 @@ function BenchModel({ oak, vinyl }: { oak: Surface; vinyl: Surface }) {
 preloadModel("bench.glb");
 
 /**
- * What a squad leaves behind: a towel slung over the bench, another folded
- * on it, water bottles and a kit bag (modelled in Blender, clutter.glb).
+ * What a squad leaves behind, kept to a few things: a folded towel and a
+ * water bottle on the bench and a kit bag by it (modelled in Blender, clutter.glb).
  * Each prop is placed by hand, a little off square, so it reads as lived in.
  */
 function Clutter() {
@@ -405,10 +411,8 @@ function Clutter() {
     // towel's fold line (model y 0.2433, z 0.0766)
     const bench = LD / 2 + 0.3;
     const place: [string, [number, number, number], [number, number, number]][] = [
-      ["TowelDraped", [-1.38, 0.277, bench + 0.143], [0, 0.06, 0]],
       ["TowelFolded", [1.42, 0.521, bench - 0.02], [0, -0.32, 0]],
       ["Bottle", [1.74, 0.521, bench + 0.08], [0, 0.4, 0]],
-      ["Bottle", [-0.62, 0.0375, bench + 0.5], [0, 0.9, Math.PI / 2]],
       ["KitBag", [2.2, 0, bench + 0.62], [0, -0.42, 0]],
     ];
     return place.map(([name, position, rotation], i) => {

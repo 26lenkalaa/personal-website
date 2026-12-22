@@ -1,13 +1,22 @@
 "use client";
 
 import { useMemo } from "react";
-import { type Material, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
+import { Color, type Material, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
 import { assetUrl } from "@/lib/assets";
 import { useGLB } from "./loaders";
 import { mergeByMaterial } from "./useModel";
 import { Optional } from "./Optional";
 
-export type BootStyle = { upper: string; accent: string; sole: string; pose: "neat" | "angled" | "tipped" | "apart" };
+export type BootStyle = {
+  upper: string;
+  accent: string;
+  sole: string;
+  pose: "neat" | "angled" | "tipped" | "apart";
+  /** worn in: mud caked on the soles and studs, the upper dulled */
+  mud?: boolean;
+};
+
+const MUD = new Color("#4a3b2b");
 
 const FILE = assetUrl("/models/cleat.glb");
 
@@ -38,6 +47,11 @@ function BootModel({ style }: { style: BootStyle }) {
       if (!mat) {
         mat = source.clone();
         if (colour[mat.name]) mat.color.set(colour[mat.name]);
+        if (style.mud) {
+          if (mat.name === "Sole") mat.color.lerp(MUD, 0.75);
+          if (mat.name === "Upper" || mat.name === "Accent") mat.color.lerp(MUD, 0.18).multiplyScalar(0.85);
+          mat.roughness = Math.min(1, mat.roughness + 0.3);
+        }
         copies.set(source, mat);
       }
       mesh.material = mat;

@@ -30,7 +30,7 @@ export function Zoomable({
         {children}
         <span
           aria-hidden
-          className="pointer-events-none absolute right-2 top-2 rounded-full bg-navy/80 px-2 py-0.5 text-[11px] font-semibold text-lily opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+          className="pointer-events-none absolute right-2 top-2 rounded-[3px] bg-navy/80 px-2 py-0.5 text-[11px] font-semibold text-lily opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
         >
           Enlarge
         </span>
@@ -52,7 +52,7 @@ export function Zoomable({
         <button
           type="button"
           onClick={() => ref.current?.close()}
-          className="mx-auto mt-3 block rounded-full bg-lily px-4 py-1.5 text-sm font-semibold text-navy"
+          className="mx-auto mt-3 block rounded-[3px] bg-lily px-4 py-1.5 text-sm font-semibold text-navy"
         >
           Close
         </button>

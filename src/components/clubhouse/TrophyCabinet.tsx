@@ -9,7 +9,6 @@ import { RoundedBox } from "@react-three/drei";
 import { useGLB } from "./loaders";
 import { springOut, prefersReducedMotion, C, smooth, useCanvasTexture, useEased, useIsAt } from "./helpers";
 import { surfaceMaterial, useSurface, type Surface } from "./surfaces";
-import { MiniBall } from "./Props";
 import { preloadModel, useModel } from "./useModel";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
@@ -159,7 +158,17 @@ function CabinetModel({ walnut }: { walnut: Surface }) {
 preloadModel("cabinet.glb");
 
 /** One project's trophy. Clickable from anywhere: it opens that project and lifts out. */
+// Each trophy its own size and a slight turn, so the row reads as collected over
+// time rather than one cup copied four times.
+const VARIETY: { size: number; turn: number }[] = [
+  { size: 1.0, turn: 0.15 },
+  { size: 0.86, turn: -0.3 },
+  { size: 0.93, turn: 0.45 },
+  { size: 0.8, turn: -0.1 },
+];
+
 function Trophy({ index, slug }: { index: number; slug: string }) {
+  const variety = VARIETY[index % VARIETY.length];
   const pathname = usePath();
   const selected = pathname === `/projects/${slug}`;
   const t = useEased(selected, 3);
@@ -182,8 +191,8 @@ function Trophy({ index, slug }: { index: number; slug: string }) {
       (out[2] - home[2]) * k,
     );
     spin.current = selected && !still ? spin.current + dt * 0.8 : spin.current * (1 - Math.min(dt * 3, 1));
-    g.rotation.y = spin.current;
-    g.scale.setScalar(SIZE + k * 0.5);
+    g.rotation.y = spin.current + variety.turn * (1 - k);
+    g.scale.setScalar(SIZE * (variety.size + (1 - variety.size) * k) + k * 0.5);
   });
 
   return (
@@ -212,8 +221,8 @@ function Trophy({ index, slug }: { index: number; slug: string }) {
 const LOWER_SHELF_Y = 0.78;
 
 /**
- * The lower shelf, so the cabinet isn't half empty: a match ball on a brass
- * stand and a folded club scarf.
+ * The lower shelf: a folded club scarf. (Every trophy above is a real
+ * project, so nothing here pretends to be one.)
  */
 function LowerShelf() {
   const stripes = useCanvasTexture(256, 64, (ctx, w, h) => {
@@ -224,18 +233,8 @@ function LowerShelf() {
   });
   return (
     <group position={[0, LOWER_SHELF_Y - 0.0025, 0]}>
-      {/* match ball on a brass stand */}
-      <group position={[-0.34, 0, 0.02]}>
-        <mesh position={[0, 0.02, 0]}>
-          <cylinderGeometry args={[0.07, 0.085, 0.04, 32]} />
-          <meshStandardMaterial color={C.gold} metalness={1} roughness={0.32} envMapIntensity={2} />
-        </mesh>
-        <group position={[0, 0.04 + 0.11, 0]} rotation={[0.4, 0.6, 0]}>
-          <MiniBall radius={0.11} />
-        </group>
-      </group>
       {/* folded scarf: three soft layers */}
-      <group position={[0.3, 0, 0.02]} rotation-y={-0.25}>
+      <group position={[0, 0, 0.02]} rotation-y={-0.12}>
         {[0, 1, 2].map((i) => (
           <RoundedBox key={i} args={[0.34, 0.022, 0.13]} radius={0.01} position={[i * 0.006, 0.012 + i * 0.022, i * 0.004]}>
             <meshStandardMaterial map={stripes} roughness={0.95} />
@@ -316,7 +315,7 @@ export function TrophyCabinet() {
       {SLOTS.map((x) => (
         <mesh key={x} position={[x, SCALLOP_TOP - SCALLOP_H / 2, BACK_Z + 0.002]} raycast={noHit}>
           <planeGeometry args={[SPACING, SCALLOP_H]} />
-          <meshBasicMaterial map={scallop} color="#ffd29a" transparent opacity={0.28} blending={AdditiveBlending} depthWrite={false} />
+          <meshBasicMaterial map={scallop} color="#ffd29a" transparent opacity={0.14} blending={AdditiveBlending} depthWrite={false} />
         </mesh>
       ))}
       <Sign text="PROJECTS" width={1.16} height={0.22} position={[0, H + 0.16, D / 2 - 0.06]} />

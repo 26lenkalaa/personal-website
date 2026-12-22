@@ -53,6 +53,17 @@ def moving(o):
 for o in [o for o in s.objects if moving(o)]:
     bpy.data.objects.remove(o)
 
+# --- NO_TV=1: the wall TV above the trophy cabinet was taken out of the room; drop it from
+# the scene so its shadow isn't baked onto the wall (anything mounted high over the cabinet)
+if os.environ.get("NO_TV") == "1":
+    gone = 0
+    for o in [o for o in s.objects if o.type == "MESH"]:
+        c = o.matrix_world @ (sum((Vector(v) for v in o.bound_box), Vector()) / 8)
+        if 3.0 < c.x < 4.5 and c.y > 4.4 and c.z > 2.5:
+            bpy.data.objects.remove(o)
+            gone += 1
+    print("removed TV parts:", gone)
+
 # --- clean up: see-through things don't block light; unlit fixtures become real emitters
 removed = emit = 0
 for o in list(s.objects):

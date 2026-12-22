@@ -101,17 +101,17 @@ export const projects: Project[] = [
     title: "Abhi's Clubhouse",
     short: "This site",
     summary:
-      "This website: a 3D soccer locker room you explore, built with Next.js and React Three Fiber.",
-    tags: ["Next.js", "React Three Fiber", "Three.js", "Tailwind", "GitHub Pages"],
+      "This website: a 3D soccer locker room you explore, modelled in Blender and built with Next.js and React Three Fiber.",
+    tags: ["Blender", "Next.js", "React Three Fiber", "Three.js", "Tailwind", "GitHub Pages"],
     links: [
       { label: "GitHub", href: "https://github.com/26lenkalaa/personal-website" },
       { label: "Live site", href: "https://26lenkalaa.github.io/personal-website/" },
     ],
     // TODO(Abhinav): edit this in your own words, especially how you describe your role.
     body: [
-      "The whole room is built in code: lockers, shirts, trophies, signs and the tactics board are procedural 3D geometry with canvas-drawn textures, no imported models. Clicking an object glides the camera to it and opens a small card, like moving between presents in a game lobby.",
-      "Most of the work was making it feel good. I cut the cost of each frame roughly in half (5.9 ms to 2.9 ms) by replacing a reflective floor and expensive post-processing, moved shader compilation off the main thread so the page doesn't freeze while loading, and hunted down flicker from overlapping surfaces.",
-      "It's a static export on GitHub Pages, with a plain simple view, a fallback for browsers without WebGL, and reduced-motion support.",
+      "The furniture and props are modelled in Blender from Python scripts (lockers, bench, trophy cabinet, the boot-room wall, the tunnel, shirts and boots) and loaded as compressed glTF. The lighting is baked in Blender's Cycles renderer into light maps, so the walls, lockers and furniture carry real bounced light and soft shadows, and the floodlit stadium at the end of the tunnel is a Cycles render too.",
+      "In the browser it's React Three Fiber: photographic CC0 textures from Poly Haven, a polished floor with live reflections, the room captured once as its own environment for reflections on metal and lacquer, depth of field in close-ups and a warm film-style grade. Clicking an object moves the camera to it and opens a card.",
+      "Most of the work was keeping it fast and calm: baking light instead of computing it every frame, shader compilation off the main thread so the page doesn't freeze while loading, and lighter paths for phones (no mirror, no depth of field). It's a static export on GitHub Pages, with a plain simple view, a fallback for browsers without WebGL, and reduced-motion support.",
       "I built it with Claude Code as an AI pair programmer: I set the concept and design direction, reviewed every change in the browser, and decided what shipped.",
     ],
   },

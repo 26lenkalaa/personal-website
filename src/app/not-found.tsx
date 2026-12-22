@@ -14,13 +14,13 @@ export default function NotFound() {
       <div className="mt-4 flex flex-wrap gap-2">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-lily transition hover:bg-navy-deep"
+          className="inline-flex items-center gap-1.5 rounded-[3px] bg-navy px-4 py-2 text-sm font-semibold text-lily transition hover:bg-navy-deep"
         >
           <Arrow dir="left" /> Back to the room
         </Link>
         <Link
           href="/simple"
-          className="inline-flex items-center gap-1.5 rounded-full border border-navy/20 px-4 py-2 text-sm font-semibold text-navy transition hover:bg-navy hover:text-lily"
+          className="inline-flex items-center gap-1.5 rounded-[3px] border border-navy/20 px-4 py-2 text-sm font-semibold text-navy transition hover:bg-navy hover:text-lily"
         >
           Quick portfolio view <Arrow />
         </Link>

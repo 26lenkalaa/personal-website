@@ -12,13 +12,15 @@ import { PMREMGenerator, Vector3, type SpotLight, type Texture, type WebGLRender
 import { homeView, stationIndex } from "@/content/stations";
 import { LOOK } from "./looks";
 import { PrintEffect } from "./PrintEffect";
+import { WarmthEffect } from "./WarmthEffect";
 import { Ball } from "./Ball";
-import { Bookshelf } from "./Bookshelf";
+import { BootRoom } from "./BootRoom";
 import { CameraRig } from "./CameraRig";
 import { Lockers } from "./Lockers";
 import { Personal } from "./Personal";
 import { Props } from "./Props";
 import { Room } from "./Room";
+import { Wear } from "./Wear";
 import { TrophyCabinet } from "./TrophyCabinet";
 import { Tunnel } from "./Tunnel";
 import { Whiteboard } from "./Whiteboard";
@@ -162,7 +164,7 @@ function Lights({ bounce }: { bounce: boolean }) {
       {/* warm pools on the lockers and the cabinet */}
       <Spot position={[0, 3.3, -1.2]} target={LOCKER_TARGET} angle={0.75} intensity={30 * LOOK.spots} color={LOOK.warm} />
       <Spot position={[3.75, 3.3, -1.8]} target={CABINET_TARGET} angle={0.5} intensity={17 * LOOK.spots} color={LOOK.warm} />
-      {/* soft pools on the bookshelf and the tactics board, so they aren't left in the dark */}
+      {/* soft pools on the boot room and the tactics board, so they aren't left in the dark */}
       <Spot position={[-3.2, 3.3, -0.6]} target={SHELF_TARGET} angle={0.7} intensity={10 * LOOK.spots} color={LOOK.warm} />
       <Spot position={[3.2, 3.3, 0.4]} target={BOARD_TARGET} angle={0.7} intensity={10 * LOOK.spots} color={LOOK.key} />
       {/* cool fill along the side walls */}
@@ -195,7 +197,7 @@ function FocusPuller({ effect, station }: { effect: React.RefObject<DepthOfField
     if (!dof) return;
     since.current += delta;
     // wait for the camera move (about a second) before blurring
-    const want = station >= 0 && since.current > 0.9 ? 2.2 : 0;
+    const want = station >= 0 && since.current > 0.9 ? 1.6 : 0;
     pullFocus(dof, want, Math.min(1, delta * (want ? 2.5 : 8)), station >= 0 ? FOCUS[station] : null);
   });
   return null;
@@ -248,9 +250,10 @@ export default function Scene({ software = false }: { software?: boolean }) {
             <Suspense fallback={null}>
         <Lights bounce={bounce} />
         <Room />
+        <Wear />
         <Lockers />
         <TrophyCabinet />
-        <Bookshelf />
+        <BootRoom />
         <Whiteboard />
         <Tunnel />
         <Props />
@@ -276,7 +279,7 @@ export default function Scene({ software = false }: { software?: boolean }) {
       <EffectComposer multisampling={lite || software ? 0 : 4} enableNormalPass={false}>
         {/* Close-ups get a soft background, like a real lens (desktop only: phones keep their frame time) */}
         {/* mounted only in close-ups: the pass costs about 5 ms a frame even when nothing blurs */}
-        {!lite && !software && focused ? <DepthOfField ref={dof} focusDistance={FOCUS[station]} focusRange={1.6} bokehScale={0} /> : null}
+        {!lite && !software && focused ? <DepthOfField ref={dof} focusDistance={FOCUS[station]} focusRange={2.6} bokehScale={0} /> : null}
         {/* The composer switches the renderer's tone mapping off, so without this the
             room had none: highlights clipped flat (the white light strips) and the
             pale walls washed out. Neutral rolls highlights off gently while keeping
@@ -288,6 +291,7 @@ export default function Scene({ software = false }: { software?: boolean }) {
             turned the navy grey). */}
         <HueSaturation saturation={LOOK.saturation} />
         <BrightnessContrast contrast={LOOK.contrast} brightness={LOOK.brightness} />
+        {LOOK.warmth ? <WarmthEffect warmth={LOOK.warmth} /> : null}
         {LOOK.post === "print" ? <PrintEffect /> : null}
         <Vignette offset={0.32} darkness={LOOK.vignette} />
         {/* SMAA softens small lettering, so only phones (no MSAA) use it */}

@@ -8,6 +8,8 @@
   --mist: #c9d1de;
   --sky: #7fb2ff;
   --gold: #c9a55a;
+  /* matchday-programme stock for cards and pages */
+  --paper: #f3f0e8;
 }
 
 @theme inline {
@@ -18,15 +20,25 @@
   --color-mist: var(--mist);
   --color-sky: var(--sky);
   --color-gold: var(--gold);
-  --font-display: var(--font-archivo);
-  --font-sans: var(--font-inter);
+  --color-paper: var(--paper);
+  /* headings in the motto's serif, labels in the league face, body in Plex */
+  --font-display: var(--font-cormorant);
+  --font-label: var(--font-barlow);
+  --font-sans: var(--font-cormorant);
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 5px;
+  --radius-2xl: 5px;
+  --radius-3xl: 6px;
   --font-marker: var(--nf-marker);
-  --font-varsity: var(--nf-varsity);
 }
 
 html,
 body {
   height: 100%;
+  /* Cormorant's small x-height reads tiny at body sizes: scale it to a normal one */
+  font-size-adjust: 0.5;
   overflow: hidden;
   background: var(--night);
   color: var(--lily);
@@ -53,9 +65,10 @@ body {
   color: var(--navy-deep);
 }
 
-/* Wide, heavy headings */
+/* Serif headings: a touch tighter, and never synthesised bolder than the cut */
 .font-display {
-  font-stretch: 112%;
+  letter-spacing: -0.005em;
+  font-synthesis: none;
 }
 
 /* Loading ball: falls with gravity (ease-in), bounces back up (ease-out).

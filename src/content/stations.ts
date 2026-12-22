@@ -41,7 +41,7 @@ export const stations = [
   },
   {
     href: "/blog",
-    label: "Bookshelf",
+    label: "Boot room",
     section: "Blog",
     view: { position: [-1.0, 1.55, -1.36], look: [-4.3, 1.35, -2.2] },
   },

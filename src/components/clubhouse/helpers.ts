@@ -28,14 +28,14 @@ function cssFont(variable: string, fallback: string) {
 }
 /** Canvas font strings using the page's fonts. */
 export const display = (size: number, weight = 800) =>
-  `${weight} ${size}px ${cssFont("--font-archivo", "Helvetica, sans-serif")}`;
+  `${weight} ${size}px ${cssFont("--font-barlow", "Helvetica, sans-serif")}`;
 /** Canvas font string for one of the room's lettering roles (TYPE in looks.ts). */
 export const face = (role: keyof Type, size: number) => {
   const f = TYPE[role];
   return `${f.weight} ${size}px ${cssFont(f.family, "Helvetica, sans-serif")}`;
 };
 export const text = (size: number, weight = 500) =>
-  `${weight} ${size}px ${cssFont("--font-inter", "Helvetica, sans-serif")}`;
+  `${weight} ${size}px ${cssFont("--font-barlow", "Helvetica, sans-serif")}`;
 
 // Lettered textures are drawn at a multiple of their nominal size so text stays
 // crisp up close and on high-density screens. Phones get a smaller boost.

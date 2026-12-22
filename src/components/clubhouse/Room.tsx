@@ -78,8 +78,9 @@ function Floor({ light }: { light: Texture }) {
 function PolishedFloor({ light }: { light: Texture }) {
   const depth = ROOM.FRONT - ROOM.BACK;
   const plaster = useSurface("plaster", [(ROOM.HALF * 2) / 2.4, depth / 2.4]);
-  // phones skip the second render a mirror costs: the room's captured reflections give the sheen
-  const [lite] = useState(() => window.matchMedia("(max-width: 767px)").matches);
+  // phones and tablets skip the second render a mirror costs (the room's captured reflections
+  // give the sheen); judged by touch, not width, so a narrow desktop window keeps the mirror
+  const [lite] = useState(() => window.matchMedia("(pointer: coarse)").matches);
   if (lite) {
     return (
       <mesh name="shell-floor" rotation-x={-Math.PI / 2} position={[0, 0, (ROOM.FRONT + ROOM.BACK) / 2]} receiveShadow>
@@ -94,16 +95,16 @@ function PolishedFloor({ light }: { light: Texture }) {
       <MeshReflectorMaterial
         map={plaster.map}
         color="#3a3f4c"
-        roughness={0.55}
+        roughness={0.4}
         metalness={0}
         lightMap={light}
         lightMapIntensity={lightmapIntensity("shell-floor") * 0.35}
-        resolution={512}
-        blur={[450, 160]}
-        mixBlur={1.4}
-        mixStrength={1.5}
+        resolution={1024}
+        blur={[420, 160]}
+        mixBlur={1.3}
+        mixStrength={0.6}
         distortionMap={plaster.map}
-        distortion={0.05}
+        distortion={0.015}
         mixContrast={1}
         depthScale={0}
         mirror={0}
@@ -163,12 +164,13 @@ function Crest() {
     <mesh rotation-x={-Math.PI / 2} position={[0, 0.004, -0.6]}>
       <planeGeometry args={[2.2, 2.2]} />
       <meshStandardMaterial
-        color={LOOK.floor === "polished" ? "#b8914f" : "#4a5fa8"}
+        color={LOOK.floor === "polished" ? "#d9b166" : "#4a5fa8"}
         alphaMap={mask}
-        opacity={LOOK.floor === "polished" ? 0.85 : 0.45}
+        opacity={LOOK.floor === "polished" ? 1 : 0.45}
         transparent
-        metalness={LOOK.floor === "polished" ? 0.9 : 0}
-        roughness={LOOK.floor === "polished" ? 0.32 : 0.6}
+        metalness={LOOK.floor === "polished" ? 0.85 : 0}
+        roughness={LOOK.floor === "polished" ? 0.28 : 0.6}
+        emissive={LOOK.floor === "polished" ? "#6a4c1c" : "#000000"}
         depthWrite={false}
         onBeforeCompile={crispMask}
       />
@@ -200,7 +202,14 @@ function drawMotto(ctx: CanvasRenderingContext2D, w: number, h: number, blur = 0
     ctx.shadowOffsetX = far * ctx.getTransform().a;
     ctx.fillText(line, -far, 0);
     ctx.fillText(line, -far, 0);
-  } else ctx.fillText(line, 0, 0);
+  } else {
+    // the serif's hairlines broke up from across the room: a same-colour outline thickens them
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 5;
+    ctx.lineJoin = "round";
+    ctx.strokeText(line, 0, 0);
+    ctx.fillText(line, 0, 0);
+  }
 }
 
 function Motto() {
@@ -218,7 +227,7 @@ function Motto() {
   );
 }
 
-/** Halo-lit letters: a warm glow on the wall behind them and a soft shadow below, so they stand off it. */
+/** Halo-lit letters: a warm glow on the wall behind them, so they stand off it. */
 function MottoHalo() {
   // the motto's width at half resolution, with room above and below for the glow to spread
   const glow = useCanvasMask(1170, 160, (ctx) => {
@@ -227,13 +236,9 @@ function MottoHalo() {
   }, 1);
   return (
     <>
-      <mesh position={[0, 2.875 - 0.012, ROOM.BACK + 0.008]}>
-        <planeGeometry args={[MOTTO.width, MOTTO.height * (320 / 224)]} />
-        <meshBasicMaterial color="#02040c" alphaMap={glow} transparent opacity={0.35} depthWrite={false} />
-      </mesh>
       <mesh position={[0, 2.88, ROOM.BACK + 0.01]}>
         <planeGeometry args={[MOTTO.width, MOTTO.height * (320 / 224)]} />
-        <meshBasicMaterial color="#ffc27a" alphaMap={glow} transparent opacity={0.55} blending={AdditiveBlending} depthWrite={false} />
+        <meshBasicMaterial color="#ffc27a" alphaMap={glow} transparent opacity={0.38} blending={AdditiveBlending} depthWrite={false} />
       </mesh>
     </>
   );
@@ -428,7 +433,21 @@ function Wall({
     <group position={position} rotation={rotation}>
       <mesh name={`shell-wall-${name}`} position={[0, H / 2, 0]}>
         <planeGeometry args={[length, H]} />
-        <meshBasicMaterial map={plaster.map} color={tint} lightMap={light} lightMapIntensity={lightmapIntensity(`shell-wall-${name}` as LightmapName)} />
+        {LOOK.walls === "satin" ? (
+          // satin paint: the same baked light, plus a soft sheen from the spots and
+          // the room's own reflections (flat unlit plaster read as chalky)
+          <meshStandardMaterial
+            map={plaster.map}
+            color={tint}
+            roughness={0.42}
+            metalness={0}
+            envMapIntensity={0.55}
+            lightMap={light}
+            lightMapIntensity={lightmapIntensity(`shell-wall-${name}` as LightmapName) * 0.88}
+          />
+        ) : (
+          <meshBasicMaterial map={plaster.map} color={tint} lightMap={light} lightMapIntensity={lightmapIntensity(`shell-wall-${name}` as LightmapName)} />
+        )}
       </mesh>
       {/* slats on felt, oak rail and cove light: modelled in Blender */}
       <Optional>
@@ -561,7 +580,7 @@ export function Room() {
     512,
     512,
     (ctx, w, h) => {
-      const base = LOOK.ceiling === "acoustic" ? "#3a4256" : "#5a6482";
+      const base = LOOK.ceiling === "acoustic" ? "#525c76" : "#5a6482";
       ctx.fillStyle = base;
       ctx.fillRect(0, 0, w, h);
       const r = rng(5);

@@ -34,12 +34,16 @@ function usePitchTexture() {
     ctx.fillStyle = "#f4f6f8";
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = C.navy;
-    ctx.font = display(48);
+    ctx.font = display(52, 700);
     ctx.textBaseline = "middle";
+    ctx.letterSpacing = "2px";
     ctx.fillText("4-3-3", w * PITCH.x, h * 0.05);
-    ctx.font = text(30, 500);
-    ctx.fillStyle = "rgba(19,34,87,0.55)";
-    ctx.fillText("Starting XI · the tools I use most", w * PITCH.x + 170, h * 0.05 + 2);
+    // big and dark enough to read from across the room
+    ctx.font = display(40, 600);
+    ctx.letterSpacing = "3px";
+    ctx.fillStyle = "rgba(19,34,87,0.85)";
+    ctx.fillText("STARTING XI · THE TOOLS I USE MOST", w * PITCH.x + 150, h * 0.05 + 2);
+    ctx.letterSpacing = "0px";
 
     const px = w * PITCH.x;
     const py = h * PITCH.y;
@@ -77,23 +81,108 @@ function usePitchTexture() {
       ctx.stroke();
     }
 
-    // marker run, drawn by hand in white
-    ctx.setLineDash([22, 16]);
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = "rgba(255,255,255,0.95)";
+    // ---- the coach's markings, in navy dry-wipe marker ----
+    const at = (name: string): [number, number] => {
+      const i = site.skills.indexOf(name);
+      const [fx, fy] = FORMATION[Math.max(0, i)];
+      return [px + pw * fx, py + ph * fy];
+    };
+    const marker = "rgba(14,24,62,0.88)";
+    const head = (x: number, y: number, angle: number, size = 26) => {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - size * Math.cos(angle - 0.45), y - size * Math.sin(angle - 0.45));
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - size * Math.cos(angle + 0.45), y - size * Math.sin(angle + 0.45));
+      ctx.stroke();
+    };
+    // a hand-drawn line between two points, bowed a little, stopping short of the magnets
+    const lane = (a: [number, number], b: [number, number], bow: number, dashed: boolean) => {
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const len = Math.hypot(dx, dy);
+      const ux = dx / len;
+      const uy = dy / len;
+      const s0: [number, number] = [a[0] + ux * 46, a[1] + uy * 46];
+      const s1: [number, number] = [b[0] - ux * 50, b[1] - uy * 50];
+      const cx = (s0[0] + s1[0]) / 2 - uy * bow;
+      const cy = (s0[1] + s1[1]) / 2 + ux * bow;
+      ctx.setLineDash(dashed ? [18, 14] : []);
+      ctx.beginPath();
+      ctx.moveTo(s0[0], s0[1]);
+      ctx.quadraticCurveTo(cx, cy, s1[0], s1[1]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      head(s1[0], s1[1], Math.atan2(s1[1] - cy, s1[0] - cx));
+    };
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    // the press: a shaded zone high up the pitch
+    ctx.save();
+    const zx = px + pw * 0.62;
+    const zy = py + ph * 0.08;
+    const zw = pw * 0.33;
+    const zh = ph * 0.84;
+    ctx.fillStyle = "rgba(201,165,90,0.22)";
+    ctx.fillRect(zx, zy, zw, zh);
     ctx.beginPath();
-    ctx.moveTo(px + pw * 0.46, py + ph * 0.73);
-    ctx.bezierCurveTo(px + pw * 0.56, py + ph * 0.95, px + pw * 0.7, py + ph * 0.9, px + pw * 0.76, py + ph * 0.6);
-    ctx.stroke();
+    ctx.rect(zx, zy, zw, zh);
+    ctx.clip();
+    ctx.strokeStyle = "rgba(201,165,90,0.4)";
+    ctx.lineWidth = 3;
+    for (let k = -zh; k < zw; k += 26) {
+      ctx.beginPath();
+      ctx.moveTo(zx + k, zy);
+      ctx.lineTo(zx + k + zh, zy + zh);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle = "rgba(160,120,40,0.85)";
+    ctx.lineWidth = 4;
+    ctx.setLineDash([14, 10]);
+    ctx.strokeRect(zx, zy, zw, zh);
     ctx.setLineDash([]);
-    const ax = px + pw * 0.76;
-    const ay = py + ph * 0.6;
-    ctx.beginPath();
-    ctx.moveTo(ax, ay);
-    ctx.lineTo(ax - 26, ay + 18);
-    ctx.moveTo(ax, ay);
-    ctx.lineTo(ax + 6, ay + 30);
-    ctx.stroke();
+    // the opposition, as marker crosses in their half
+    ctx.strokeStyle = marker;
+    ctx.lineWidth = 6;
+    for (const [fx, fy] of [[0.6, 0.38], [0.6, 0.62], [0.66, 0.5], [0.86, 0.3], [0.86, 0.7], [0.9, 0.5]] as const) {
+      const x = px + pw * fx;
+      const y = py + ph * fy;
+      ctx.beginPath();
+      ctx.moveTo(x - 13, y - 13);
+      ctx.lineTo(x + 13, y + 13);
+      ctx.moveTo(x + 13, y - 13);
+      ctx.lineTo(x - 13, y + 13);
+      ctx.stroke();
+    }
+    // passing lanes: the data's route from the back to the product
+    ctx.strokeStyle = marker;
+    ctx.lineWidth = 6;
+    lane(at("PostgreSQL"), at("pandas"), 30, false);
+    lane(at("SQL"), at("Python"), -26, false);
+    lane(at("pandas"), at("FastAPI"), 24, false);
+    lane(at("Python"), at("React"), -30, true);
+    lane(at("FastAPI"), at("Next.js"), -40, false);
+    // the full-back's overlapping run down the wing
+    ctx.lineWidth = 6;
+    lane(at("GitHub Actions"), [px + pw * 0.56, py + ph * 0.93], -40, true);
+    // the coach's notes, in marker
+    ctx.fillStyle = marker;
+    ctx.font = `400 40px ${getComputedStyle(document.documentElement).getPropertyValue("--nf-marker").trim() || "cursive"}`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.save();
+    ctx.translate(zx + 20, zy + 52);
+    ctx.rotate(-0.04);
+    ctx.fillText("PRESS HIGH", 0, 0);
+    ctx.restore();
+    ctx.save();
+    // in the white margin under the pitch, where marker reads best
+    ctx.translate(px + pw * 0.2, h * 0.988);
+    ctx.rotate(-0.02);
+    ctx.font = ctx.font.replace("40px", "34px");
+    ctx.fillText("build from the back: data → model → product", 0, 0);
+    ctx.restore();
 
     // skill labels under each magnet
     ctx.textAlign = "center";
@@ -106,7 +195,7 @@ function usePitchTexture() {
       const tw = ctx.measureText(label).width + 22;
       ctx.fillStyle = "rgba(8,20,48,0.72)";
       ctx.beginPath();
-      ctx.roundRect(x - tw / 2, y - 18, tw, 36, 18);
+      ctx.roundRect(x - tw / 2, y - 18, tw, 36, 5);
       ctx.fill();
       ctx.fillStyle = "#fff";
       ctx.fillText(label, x, y + 1);

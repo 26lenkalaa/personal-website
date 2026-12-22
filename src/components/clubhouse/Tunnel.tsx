@@ -180,12 +180,11 @@ function LightSpill() {
   });
   return (
     <>
-      {[1.2, 2.6, 3.8].map((z) => (
-        <mesh key={z} position={[0, TUNNEL.height / 2, -z]}>
-          <planeGeometry args={[TUNNEL.width, TUNNEL.height]} />
-          <meshBasicMaterial map={tex} transparent blending={AdditiveBlending} depthWrite={false} opacity={0.14} />
-        </mesh>
-      ))}
+      {/* one veil, near the pitch end: three stacked veils turned the whole corridor milky */}
+      <mesh position={[0, TUNNEL.height / 2, -4.1]}>
+        <planeGeometry args={[TUNNEL.width, TUNNEL.height]} />
+        <meshBasicMaterial map={tex} transparent blending={AdditiveBlending} depthWrite={false} opacity={0.12} />
+      </mesh>
     </>
   );
 }

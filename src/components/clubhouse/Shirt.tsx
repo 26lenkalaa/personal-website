@@ -73,7 +73,8 @@ export function drawKitNumber(
   cy: number,
   height: number,
   maxWidth: number,
-) {
+  measure = false,
+): number {
   ctx.save();
   ctx.fontStretch = "condensed";
   ctx.font = face("number", height * 1.38);
@@ -85,6 +86,10 @@ export function drawKitNumber(
   // Fit to the box: same height for every number, squeezed if it's too wide.
   const sy = height / glyphH;
   const sx = Math.min(sy, maxWidth / m.width);
+  if (measure) {
+    ctx.restore();
+    return m.width * sx;
+  }
   ctx.translate(cx, cy);
   ctx.scale(sx, sy);
   const y = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
@@ -98,6 +103,7 @@ export function drawKitNumber(
   ctx.fillStyle = C.navy;
   ctx.fillText(value, 0, y);
   ctx.restore();
+  return m.width * sx;
 }
 
 /**
@@ -117,8 +123,9 @@ export function drawKitName(
     tracking = 0.06,
     stretch = "condensed",
     pinline = true,
-  }: { capHeight?: number; tracking?: number; stretch?: CanvasFontStretch; pinline?: boolean } = {},
-) {
+    measure = false,
+  }: { capHeight?: number; tracking?: number; stretch?: CanvasFontStretch; pinline?: boolean; measure?: boolean } = {},
+): number {
   ctx.save();
   const label = name.toUpperCase();
   // Setting the font resets the stretch, so it's always set second.
@@ -142,6 +149,11 @@ export function drawKitName(
   }
   const sx = Math.max(0.88, Math.min(1, maxWidth / width));
   const fit = Math.min(1, maxWidth / (width * sx));
+  const drawn = width * sx * fit;
+  if (measure) {
+    ctx.restore();
+    return drawn;
+  }
   ctx.translate(cx, cy);
   ctx.scale(sx * fit, fit);
   ctx.textAlign = "center";
@@ -165,6 +177,7 @@ export function drawKitName(
   ctx.fillStyle = C.navy;
   ctx.fillText(label, x, y);
   ctx.restore();
+  return drawn;
 }
 
 // The back's number is this tall; the name's capitals are 0.29 of it, as on

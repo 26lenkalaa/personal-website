@@ -39,7 +39,7 @@ function webGLSupport(): "none" | "software" | "gpu" {
 function loadRoomFonts() {
   const root = getComputedStyle(document.documentElement);
   const face = (v: string) => root.getPropertyValue(v).trim();
-  const wanted = [`800 64px ${face("--font-archivo")}`, `500 64px ${face("--font-inter")}`, `400 64px ${face("--nf-marker")}`];
+  const wanted = [`700 64px ${face("--font-barlow")}`, `500 64px ${face("--font-barlow")}`, `700 64px ${face("--font-cormorant")}`, `400 64px ${face("--nf-marker")}`];
   for (const f of Object.values(TYPE)) wanted.push(`${f.weight} 64px ${face(f.family)}`);
   return Promise.all(wanted.map((f) => document.fonts.load(f).catch(() => []))).then(() => document.fonts.ready);
 }
@@ -57,13 +57,13 @@ function NoWebGL({
       <p className="max-w-sm text-lily/80">{message}</p>
       <div className="flex flex-wrap justify-center gap-3">
         {retry && (
-          <button type="button" onClick={() => window.location.reload()} className="rounded-full bg-lily px-5 py-2.5 font-semibold text-navy">
+          <button type="button" onClick={() => window.location.reload()} className="rounded-[3px] bg-lily px-5 py-2.5 font-semibold text-navy">
             Reload the room
           </button>
         )}
         <Link
           href="/simple"
-          className={retry ? "rounded-full border border-lily/40 px-5 py-2.5 font-semibold text-lily" : "rounded-full bg-lily px-5 py-2.5 font-semibold text-navy"}
+          className={retry ? "rounded-[3px] border border-lily/40 px-5 py-2.5 font-semibold text-lily" : "rounded-[3px] bg-lily px-5 py-2.5 font-semibold text-navy"}
         >
           Open the simple view
         </Link>

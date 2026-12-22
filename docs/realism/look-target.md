@@ -1,5 +1,23 @@
 # Look target
 
+## The standard (set 2026-12-22)
+
+**Goal:** stepping into the site should feel like stepping into a real, premium football dressing room, the kind EA Sports FC (FIFA) shows in a menu or a pre-match cutscene. **FIFA / EA FC dressing-room quality is the gold standard.** The test for every change is "would this pass as a frame from EA FC?"
+
+It must also be:
+- **Clear at a glance:** no small text; every sign and label reads instantly, on desktop and phone.
+- **Calm:** no glare, shimmer, specks or busy clutter.
+- **Human-designed:** a recognisable point of view, not templated or AI-generic.
+
+Fixed choices:
+- Navy, white and warm gold, and no red.
+- Warm, bright lighting.
+- Floor reflections at 25%; the floor stays pristine, and wear goes on the kit.
+- Two typefaces: Cormorant Garamond and Barlow Condensed.
+- The motto stays.
+- Only a few pieces of clutter.
+
+
 What "closer to a modern football game's menus" means for this room,
 part by part, so each phase can be judged against it. Baseline screenshots of
 today's room are in `baseline/` (desktop, 1440x900, overlays hidden).

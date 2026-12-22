@@ -36,10 +36,14 @@ export type Look = {
   bake?: "matchday";
   /** "acoustic": a dark seamless ceiling instead of office tiles */
   ceiling?: "acoustic";
+  /** "satin": painted walls with a soft sheen that catches the lights and reflections */
+  walls?: "satin";
   /** halo-lit motto letters */
   halo?: boolean;
   /** warm LED strips under each locker's shelf, washing down the slats */
   backlight?: boolean;
+  /** white balance towards warm gold (0 = neutral) */
+  warmth?: number;
   /** a stylised pass over the whole frame */
   post?: "print";
 };
@@ -69,24 +73,26 @@ export const LOOKS: Record<string, Look> = {
   // polished floor that picks up the lockers.
   matchday: {
     ...current,
-    exposure: 1.6,
-    saturation: -0.3,
-    contrast: 0.12,
-    vignette: 0.7,
+    exposure: 1.85,
+    saturation: -0.22,
+    contrast: 0.08,
+    vignette: 0.42,
     shell: 0.72,
     props: 0.88,
     spots: 1.45,
-    fill: 0.5,
-    key: "#ffe9cf",
-    warm: "#ffcf96",
+    fill: 0.9,
+    key: "#ffe2bd",
+    warm: "#ffc47e",
+    warmth: 0.75,
     strips: 0.55,
     sky: "#05070f",
-    fog: [8, 26],
+    fog: [12, 34],
     floor: "polished",
     backlight: true,
     halo: true,
     bake: "matchday",
     ceiling: "acoustic",
+    walls: "satin",
   },
   // Morning at the training ground: high key, soft and neutral, like a
   // photograph of a real modern dressing room.
@@ -130,37 +136,13 @@ export const LOOK: Look = pick();
 // Typefaces for the room's lettering, by role, chosen with ?type=<name>.
 export type Face = { family: string; weight: number; tracking?: number };
 export type Type = { kit: Face; number: Face; sign: Face; motto: Face };
-const archivo = (weight: number): Face => ({ family: "--font-archivo", weight });
 export const TYPES: Record<string, Type> = {
-  // as shipped: Archivo ExtraBold everywhere
-  archivo: { kit: archivo(800), number: archivo(800), sign: archivo(800), motto: archivo(900) },
-  // broadcast graphics: one clean condensed family throughout
-  broadcast: {
-    kit: { family: "--font-barlow", weight: 700 },
-    number: { family: "--font-barlow", weight: 700 },
-    sign: { family: "--font-barlow", weight: 600, tracking: 0.22 },
-    motto: { family: "--font-barlow", weight: 700, tracking: 0.12 },
-  },
-  // stadium: condensed signage for kits and signs, a classical serif for Pascal
-  terrace: {
-    kit: { family: "--font-shoulders", weight: 800 },
-    number: { family: "--font-shoulders", weight: 800 },
-    sign: { family: "--font-barlow", weight: 600, tracking: 0.24 },
-    motto: { family: "--font-cormorant", weight: 600, tracking: 0.14 },
-  },
-  // editorial: condensed kits, serif signs and motto, like a club museum
-  editorial: {
-    kit: { family: "--font-barlow", weight: 700 },
-    number: { family: "--font-barlow", weight: 700 },
-    sign: { family: "--font-cormorant", weight: 700, tracking: 0.18 },
-    motto: { family: "--font-cormorant", weight: 600, tracking: 0.14 },
-  },
-  // the chosen set: stadium-signage numerals, a clean condensed league face for
-  // names and signs, and a classical serif for Pascal's line
+  // two typefaces: Barlow Condensed for everything structural (kit names and
+  // numbers, signs), Cormorant Garamond for Pascal's line
   clubhouse: {
     kit: { family: "--font-barlow", weight: 700 },
-    number: { family: "--font-shoulders", weight: 800 },
-    sign: { family: "--font-barlow", weight: 600, tracking: 0.24 },
+    number: { family: "--font-barlow", weight: 700 },
+    sign: { family: "--font-barlow", weight: 700, tracking: 0.17 },
     motto: { family: "--font-cormorant", weight: 700, tracking: 0.1 },
   },
 };

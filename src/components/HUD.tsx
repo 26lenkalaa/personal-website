@@ -10,6 +10,7 @@ import { Clipboard } from "@/components/Clipboard";
 import { site } from "@/content/site";
 import { stationIndex, stations } from "@/content/stations";
 import { Arrow } from "@/components/Arrow";
+import { Gamepad } from "@/components/Gamepad";
 import { KICK_BALL } from "@/lib/events";
 
 /**
@@ -21,7 +22,7 @@ export function HUD() {
   const pathname = usePath();
   const router = useRouter();
   const roomReady = useRoomReady();
-  // "Abhi's Clubhouse" -> ABHI'S large and CLUBHOUSE small, both in varsity lettering
+  // "Abhi's Clubhouse" -> ABHI'S large and CLUBHOUSE small, in the league face
   const words = site.brand.split(" ");
   const brandLead = words.slice(0, -1).join(" ");
   const brandTail = words[words.length - 1].toLowerCase();
@@ -50,6 +51,7 @@ export function HUD() {
 
   return (
     <>
+      <Gamepad />
       <AnimatePresence mode="wait" initial={false}>
         {focused ? (
           // Zoomed in: the corner becomes an obvious way back out.
@@ -62,12 +64,15 @@ export function HUD() {
           >
             <Link
               href="/"
-              className="group flex items-center gap-2 rounded-full bg-lily py-2.5 pl-3 pr-5 text-sm font-semibold text-navy shadow-[0_10px_30px_-10px_rgba(0,0,0,0.6)] transition hover:bg-white"
+              aria-label="Back to the room"
+              className="group flex items-center gap-2 rounded-[3px] bg-lily py-2 pl-2 pr-3.5 font-label text-[16px] font-semibold tracking-[0.03em] text-navy transition hover:bg-white md:py-2.5 md:pl-3 md:pr-5"
             >
-              <span className="grid h-6 w-6 place-items-center rounded-full bg-navy text-lily transition group-hover:-translate-x-0.5">
+              <span className="grid h-6 w-6 place-items-center rounded-[3px] bg-navy text-lily transition group-hover:-translate-x-0.5">
                 <Arrow dir="left" className="h-3.5 w-3.5" />
               </span>
-              Back to the room
+              {/* short on phones, where the full label covered the station signs */}
+              <span className="md:hidden">Back</span>
+              <span className="hidden md:inline">Back to the room</span>
               <kbd className="ml-1 hidden rounded border border-navy/15 px-1.5 text-[10px] font-medium text-navy/50 md:inline">
                 Esc
               </kbd>
@@ -92,8 +97,8 @@ export function HUD() {
             <div className="[text-shadow:0_2px_14px_rgba(7,11,26,0.9)]">
               {/* a white focus ring here: gold would blend into the logo's gold */}
               <Link href="/" className="block w-fit [--focus-ring:var(--lily)]">
-                <span className="block font-varsity text-[40px] uppercase leading-[0.9] tracking-[0.02em]">{brandLead}</span>
-                <span className="mt-2 flex w-fit items-center gap-2.5 font-varsity text-[15px] uppercase leading-none tracking-[0.32em] text-gold">
+                <span className="block font-label text-[46px] font-bold uppercase leading-[0.9] tracking-[0.06em]">{brandLead}</span>
+                <span className="mt-2 flex w-fit items-center gap-2.5 font-label text-[15px] font-semibold uppercase leading-none tracking-[0.32em] text-gold">
                   <span aria-hidden className="h-[2px] w-5 bg-gold" />
                   {brandTail}
                   <span aria-hidden className="-ml-1.5 h-[2px] w-5 bg-gold" />
@@ -137,7 +142,7 @@ export function HUD() {
               {/* The fast path for recruiters: everything on one plain page. */}
               <Link
                 href="/simple"
-                className="mt-4 hidden items-center gap-2 rounded-full bg-lily px-4 py-2 text-sm font-semibold text-navy shadow-[0_10px_30px_-10px_rgba(0,0,0,0.6)] transition [text-shadow:none] hover:bg-white md:inline-flex"
+                className="mt-4 hidden items-center gap-2 rounded-[3px] bg-lily px-4 py-2 text-sm font-semibold text-navy transition [text-shadow:none] hover:bg-white md:inline-flex"
               >
                 Quick portfolio view <Arrow />
               </Link>
@@ -154,26 +159,26 @@ export function HUD() {
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 12 }}
-              className="pointer-events-auto flex items-center gap-1 rounded-full bg-navy-deep/80 p-1.5 text-sm backdrop-blur"
+              className="pointer-events-auto flex items-stretch rounded-[3px] border border-lily/10 bg-navy-deep font-label text-[16px] tracking-[0.04em]"
             >
-              <Link href={prev.href} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-lily/70 transition hover:bg-lily/10 hover:text-lily">
+              <Link href={prev.href} className="inline-flex items-center gap-1.5 px-4 py-2.5 text-lily/65 transition-colors hover:text-lily">
                 <Arrow dir="left" /> {prev.section}
               </Link>
               {/* The current spot: plain text on its own page; from a sub-page
                   (one project) it leads back to that section's main view. */}
               {pathname === stations[index].href ? (
-                <span aria-current="page" className="rounded-full bg-lily px-4 py-2 font-semibold text-navy">
+                <span aria-current="page" className="border-x border-lily/10 px-5 py-2.5 font-semibold text-lily shadow-[inset_0_-3px_0_var(--gold)]">
                   {stations[index].section}
                 </span>
               ) : (
                 <Link
                   href={stations[index].href}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-lily px-4 py-2 font-semibold text-navy transition hover:bg-white"
+                  className="inline-flex items-center gap-1.5 border-x border-lily/10 px-5 py-2.5 font-semibold text-lily shadow-[inset_0_-3px_0_var(--gold)] transition-colors hover:bg-lily/5"
                 >
                   <Arrow dir="left" /> All {stations[index].section.toLowerCase()}
                 </Link>
               )}
-              <Link href={next.href} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-lily/70 transition hover:bg-lily/10 hover:text-lily">
+              <Link href={next.href} className="inline-flex items-center gap-1.5 px-4 py-2.5 text-lily/65 transition-colors hover:text-lily">
                 {next.section} <Arrow />
               </Link>
             </m.nav>
@@ -188,13 +193,13 @@ export function HUD() {
               {/* Only over the room itself, once it's on screen: not on a "not found"
                   page (its card sits here) or where the room couldn't load. */}
               {pathname === "/" && roomReady && <p className="text-xs text-lily/60">Click anything in the room</p>}
-              <nav className="pointer-events-auto flex flex-wrap justify-center gap-1 rounded-full bg-navy-deep/80 p-1.5 text-sm backdrop-blur">
+              <nav className="pointer-events-auto flex flex-wrap justify-center rounded-[3px] border border-lily/10 bg-navy-deep font-label text-[15px] tracking-[0.03em]">
                 {stations.map((s) => (
                   <Link
                     key={s.href}
                     href={s.href}
                     // Narrow enough for all five on one row on a 375px-wide phone.
-                    className="rounded-full px-2.5 py-2 text-[13px] text-lily/80 transition hover:bg-lily hover:text-navy"
+                    className="px-2.5 py-2.5 text-lily/80 transition-colors hover:text-lily hover:shadow-[inset_0_-3px_0_var(--gold)]"
                   >
                     {s.section}
                   </Link>
@@ -212,7 +217,7 @@ export function HUD() {
         <button
           type="button"
           onClick={() => window.dispatchEvent(new Event(KICK_BALL))}
-          className="sr-only rounded-full bg-lily text-sm font-semibold text-navy shadow-[0_10px_30px_-10px_rgba(0,0,0,0.6)] focus:not-sr-only focus:fixed focus:bottom-6 focus:left-1/2 focus:z-30 focus:-translate-x-1/2 focus:px-4 focus:py-2"
+          className="sr-only rounded-[3px] bg-lily text-sm font-semibold text-navy focus:not-sr-only focus:fixed focus:bottom-6 focus:left-1/2 focus:z-30 focus:-translate-x-1/2 focus:px-4 focus:py-2"
         >
           Kick the ball
         </button>
