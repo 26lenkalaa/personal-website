@@ -330,6 +330,67 @@ function BenchGlow() {
   );
 }
 
+/**
+ * The shape of the light on the carpet: brighter pools under the main spot and
+ * the wall downlights, falling off between them and into the corners and the
+ * front of the room, so the floor isn't one even grey (multiplied over the
+ * baked light, so it only ever darkens; the pools are where it lets the light through).
+ */
+const POOLS: [number, number, number][] = [
+  // x, z, radius (m)
+  [0, 0.6, 3.0],
+  [0, -2.6, 2.2],
+  [3.75, -3.4, 1.3],
+  [-3.6, -2.2, 1.4],
+  [3.6, -0.8, 1.3],
+  ...[-1, 1].flatMap((s) => [-3.2, -1.2, 0.8, 2.8].map((z) => [s * 4.15, z, 1.0] as [number, number, number])),
+];
+const SHADE = 0.74;
+function LightShape() {
+  const W = ROOM.HALF * 2;
+  const tex = useMemo(() => {
+    const c = document.createElement("canvas");
+    const w = (c.width = 256);
+    const h = (c.height = Math.round((256 * DEPTH) / W));
+    const ctx = c.getContext("2d")!;
+    {
+      const px = w / W;
+      const v = Math.round(255 * SHADE);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalCompositeOperation = "lighter";
+      for (const [x, z, r] of POOLS) {
+        const cx = (x + ROOM.HALF) * px;
+        const cy = (z - ROOM.BACK) * px;
+        const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * px);
+        const add = 255 - v;
+        g.addColorStop(0, `rgba(${add},${add},${add},1)`);
+        g.addColorStop(0.45, `rgba(${add},${add},${add},0.6)`);
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      }
+      // the front of the room, nearest the lens, falls into shade
+      ctx.globalCompositeOperation = "multiply";
+      const f = ctx.createLinearGradient(0, ((ROOM.FRONT - 6) - ROOM.BACK) * px, 0, h);
+      f.addColorStop(0, "#ffffff");
+      f.addColorStop(1, "#b8b8b8");
+      ctx.fillStyle = f;
+      ctx.fillRect(0, 0, w, h);
+    }
+    const t = new CanvasTexture(c);
+    // the grey levels are the shade factors themselves, not sRGB colours
+    t.colorSpace = NoColorSpace;
+    return t;
+  }, [W]);
+  return (
+    <mesh position={[0, 0.0065, (ROOM.BACK + ROOM.FRONT) / 2]} rotation-x={-Math.PI / 2} renderOrder={4}>
+      <planeGeometry args={[W, DEPTH]} />
+      <meshBasicMaterial map={tex} transparent premultipliedAlpha blending={MultiplyBlending} depthWrite={false} toneMapped={false} fog={false} polygonOffset polygonOffsetFactor={-4} />
+    </mesh>
+  );
+}
+
 export function Wear() {
   const lockersZ = ROOM.BACK + 0.25 + 0.06;
   const light = useFloorLight();
@@ -339,6 +400,7 @@ export function Wear() {
       <FloorCrest light={light} />
       <CarpetPile />
       <BenchGlow />
+      <LightShape />
       {/* the locker run and the bench in front of it */}
       <Contact x={0} z={lockersZ + 0.05} w={4.8} d={0.6} opacity={0.52} />
       <Contact x={0} z={lockersZ + 0.55} w={4.75} d={0.5} opacity={0.45} />

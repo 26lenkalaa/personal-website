@@ -31,8 +31,8 @@ import { LightmapLoader } from "./loaders";
 import { Optional } from "./Optional";
 import { Downlights, Soffit, useCeilingGeometry, usePlasterboard } from "./Ceiling";
 
-/** Lifts the baked light on the new pale plasterboard so it reads light, as in the reference. */
-const CEILING_GAIN = 1.45;
+/** The baked light on the pale plasterboard, held down so the ceiling sits below the walls rather than glowing white. */
+const CEILING_GAIN = 0.55;
 
 export const ROOM = { H: 3.4, BACK: -5, FRONT: 9, HALF: 4.9 };
 // The tunnel opening in the back wall
@@ -315,10 +315,10 @@ function Wall({
           <meshPhysicalMaterial
             map={panels}
             color={tint}
-            roughness={0.38}
+            roughness={0.46}
             metalness={0}
-            clearcoat={0.55}
-            clearcoatRoughness={0.22}
+            clearcoat={0.32}
+            clearcoatRoughness={0.3}
             envMapIntensity={0.6}
             lightMap={light}
             lightMapIntensity={lightmapIntensity(`shell-wall-${name}` as LightmapName) * 0.86}

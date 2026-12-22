@@ -246,14 +246,14 @@ function getDownlightParts() {
       lens: new CylinderGeometry(0.057, 0.057, 0.002, 40, 1, false),
       lensMat: new MeshBasicMaterial({
         map: lensTex,
-        color: new Color(1.0, 0.95, 0.86).multiplyScalar(1.35),
+        color: new Color(1.0, 0.95, 0.86).multiplyScalar(2.4),
         toneMapped: false,
       }),
       haloMat: new MeshBasicMaterial({
         map: haloTexture(),
         color: "#fff0d8",
         transparent: true,
-        opacity: 0.09,
+        opacity: 0.16,
         blending: AdditiveBlending,
         depthWrite: false,
       }),

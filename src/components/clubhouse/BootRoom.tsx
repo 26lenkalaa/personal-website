@@ -2,7 +2,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { AdditiveBlending, CanvasTexture, Color, DoubleSide, Euler, Matrix4, MeshBasicMaterial, MeshStandardMaterial, SRGBColorSpace, Vector3, type Group } from "three";
+import { AdditiveBlending, CanvasTexture, Color, DoubleSide, Euler, Matrix4, MeshBasicMaterial, MeshStandardMaterial, MultiplyBlending, NoColorSpace, SRGBColorSpace, Vector3, type Group } from "three";
 import { posts, type Post } from "@/content/posts";
 import { postDate } from "@/lib/postFormat";
 import { springOut, C, rng, useCanvasTexture, useEased, useIsAt } from "./helpers";
@@ -433,6 +433,87 @@ function CubbyBoots() {
   );
 }
 
+let cubbyShade: { back: CanvasTexture; floor: CanvasTexture } | null = null;
+/**
+ * The shade inside each cubby, as light baked into a box would fall: the back
+ * darkens into its corners and under the shelf above, and the floor darkens
+ * towards the back. Multiplied over the live light, so the boots sit in the
+ * unit rather than in front of it.
+ */
+function getCubbyShade() {
+  if (!cubbyShade) {
+    const make = (draw: (ctx: CanvasRenderingContext2D) => void) => {
+      const c = document.createElement("canvas");
+      c.width = c.height = 128;
+      const ctx = c.getContext("2d")!;
+      draw(ctx);
+      const t = new CanvasTexture(c);
+      // the grey levels are the shade factors themselves, not sRGB colours
+      t.colorSpace = NoColorSpace;
+      return t;
+    };
+    const back = make((ctx) => {
+      ctx.fillStyle = "#8a8a8a";
+      ctx.fillRect(0, 0, 128, 128);
+      // lighter towards the open bottom middle, where the room's light reaches in
+      const g = ctx.createRadialGradient(64, 104, 0, 64, 104, 90);
+      g.addColorStop(0, "rgba(255,255,255,0.75)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+      // and darkest right under the shelf above and into the side corners
+      const top = ctx.createLinearGradient(0, 0, 0, 40);
+      top.addColorStop(0, "rgba(0,0,0,0.45)");
+      top.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = top;
+      ctx.fillRect(0, 0, 128, 40);
+      for (const [x0, x1] of [[0, 18], [128, 110]]) {
+        const side = ctx.createLinearGradient(x0, 0, x1, 0);
+        side.addColorStop(0, "rgba(0,0,0,0.35)");
+        side.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = side;
+        ctx.fillRect(Math.min(x0, x1), 0, 18, 128);
+      }
+    });
+    const floor = make((ctx) => {
+      // v runs from the back (top of the canvas) to the front
+      const g = ctx.createLinearGradient(0, 0, 0, 128);
+      g.addColorStop(0, "#7a7a7a");
+      g.addColorStop(0.7, "#e4e4e4");
+      g.addColorStop(1, "#ffffff");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+    });
+    cubbyShade = { back, floor };
+  }
+  return cubbyShade;
+}
+
+function CubbyShade() {
+  const { back, floor } = getCubbyShade();
+  const mat = (map: CanvasTexture) => (
+    <meshBasicMaterial map={map} transparent premultipliedAlpha blending={MultiplyBlending} depthWrite={false} toneMapped={false} polygonOffset polygonOffsetFactor={-2} />
+  );
+  return (
+    <>
+      {CUBBY_FLOOR.flatMap((y) =>
+        CUBBY_X.map((x) => (
+          <group key={`${x}:${y}`} position={[x, y, 0]}>
+            <mesh position={[0, 0.205, -0.199]}>
+              <planeGeometry args={[0.41, 0.41]} />
+              {mat(back)}
+            </mesh>
+            <mesh position={[0, 0.001, -0.02]} rotation-x={-Math.PI / 2}>
+              <planeGeometry args={[0.41, 0.36]} />
+              {mat(floor)}
+            </mesh>
+          </group>
+        )),
+      )}
+    </>
+  );
+}
+
 let washTexture: CanvasTexture | null = null;
 /** The picture light's wash: brightest under the bar, falling off down the board. */
 function getWash() {
@@ -612,7 +693,7 @@ export function BootRoom() {
         <meshBasicMaterial map={getWash()} color="#ffd9a6" transparent opacity={0.22} blending={AdditiveBlending} depthWrite={false} />
       </mesh>
       {/* square to the unit, standing on its crown (the bottom edge clears it by a centimetre) */}
-      <Sign text="BLOG" width={0.86} height={0.22} position={[0, H + 0.01 + 0.11, 0]} />
+      <Sign text="BLOG" width={0.98} height={0.245} position={[0, H + 0.01 + 0.1225, 0]} />
 
       {ordered.map((post, i) => (
         <Clipping key={post.slug} post={post} index={i} />
@@ -621,6 +702,7 @@ export function BootRoom() {
       <Note />
       <Polaroid />
 
+      <CubbyShade />
       <CubbyBoots />
       <KitDetail />
 

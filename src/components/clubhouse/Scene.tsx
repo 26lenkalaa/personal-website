@@ -161,7 +161,7 @@ function Lights({ bounce }: { bounce: boolean }) {
           reflections are captured, and in software rendering, the fill stays
           at its old strength and the generated environment below stands in. */}
       <ambientLight intensity={(bounce ? 0.06 : 0.18) * LOOK.fill} color="#c3ccec" />
-      <hemisphereLight args={["#f1f2f6", "#161a28", (bounce ? 0.25 : 0.6) * LOOK.fill]} />
+      <hemisphereLight args={["#f1f2f6", "#0d1019", (bounce ? 0.25 : 0.6) * LOOK.fill]} />
       {/* main overhead light, the only one that casts shadows */}
       <Spot position={[0, 3.3, 1.2]} target={FLOOR_TARGET} angle={1.1} intensity={34 * LOOK.spots} color={LOOK.key} castShadow />
       {/* warm pools on the lockers and the cabinet */}

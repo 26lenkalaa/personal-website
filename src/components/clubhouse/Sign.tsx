@@ -94,6 +94,7 @@ export function Sign({
   position,
   rotation = [0, 0, 0],
   glow = 0.25,
+  primary = false,
 }: {
   text: string;
   width: number;
@@ -102,6 +103,8 @@ export function Sign({
   rotation?: [number, number, number];
   /** How much the lettering glows, so it stays readable from across the room. */
   glow?: number;
+  /** The two main stations (About me, Projects) get a thin gold keyline inside the plate. */
+  primary?: boolean;
 }) {
   const width = nominalWidth * SIGN_SCALE;
   const height = nominalHeight * SIGN_SCALE;
@@ -121,6 +124,12 @@ export function Sign({
       // dark gunmetal, like an engraved metal plate (navy enamel read as game UI)
       ctx.fillStyle = "#1b212b";
       ctx.fillRect(0, 0, w, h);
+      if (primary) {
+        ctx.strokeStyle = "#c9a45c";
+        ctx.lineWidth = h * 0.035;
+        const m = h * 0.09;
+        ctx.strokeRect(m, m, w - 2 * m, h - 2 * m);
+      }
       ctx.fillStyle = C.lily;
       const size = h * 0.5 * k;
       ctx.font = face("sign", size);

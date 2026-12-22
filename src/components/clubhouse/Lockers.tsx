@@ -26,7 +26,8 @@ const LD = 0.5;
 const GAP = 0.02;
 const MINE = 2;
 // light oak for the locker frames in the timber look (a modern club dressing room's joinery)
-const TIMBER = "#c39a6c";
+// honey oak, a touch less orange than raw timber
+const TIMBER = "#c2a07a";
 // Spurs legends either side of me, each in the number they made famous.
 const MY_NAME = site.name.split(" ").slice(-1)[0];
 const PLAYERS: { number: number; name: string }[] = [
@@ -61,8 +62,14 @@ function Nameplate({ number, name, mine }: { number: number; name: string; mine:
       g.addColorStop(1, "#16296e");
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
+      if (mine) {
+        // the captain's plate: a gold keyline and a gold number, so locker 19 reads as his from across the room
+        ctx.strokeStyle = "#e2b867";
+        ctx.lineWidth = 9;
+        ctx.strokeRect(9, 9, w - 18, h - 18);
+      }
       const family = getComputedStyle(document.documentElement).getPropertyValue("--font-barlow").trim() || "sans-serif";
-      ctx.fillStyle = "#ffffff";
+      ctx.fillStyle = mine ? "#f1cf86" : "#ffffff";
       ctx.textBaseline = "middle";
       // 1.4x the old lettering, so it reads from the room view; the caps
       // (about 0.7 em) keep a ~20% margin top and bottom inside the plate
@@ -70,6 +77,7 @@ function Nameplate({ number, name, mine }: { number: number; name: string; mine:
       ctx.font = `700 106px ${family}`;
       ctx.fillText(String(number), pad, h / 2 + 5);
       const numW = ctx.measureText(String(number)).width;
+      ctx.fillStyle = "#ffffff";
       ctx.font = `600 81px ${family}`;
       ctx.letterSpacing = "3px";
       ctx.fillText(name.toUpperCase(), pad + numW + 30, h / 2 + 5, w - numW - pad * 2 - 30);
@@ -151,6 +159,15 @@ function Boots({ style }: { style: BootStyle }) {
 
 
 /** A walnut hanger with a chrome hook, modelled in Blender to sit inside the shirt. */
+// each shirt's drop (m), turn and lean (radians), so the row isn't five copies
+const HANG: [number, number, number][] = [
+  [-0.012, 0.05, 0.03],
+  [0.008, -0.07, -0.02],
+  [0, 0, 0],
+  [-0.015, 0.09, -0.035],
+  [0.006, -0.04, 0.025],
+];
+
 function Hanger() {
   const object = useModel("hanger.glb", undefined, { merge: true });
   return <primitive object={object} position={[0, 1.38, -LD / 2 + 0.14]} />;
@@ -341,7 +358,7 @@ function LockerModel({ index, oak, vinyl, back, mine }: { index: number; oak: Su
       return new MeshStandardMaterial({ map: tex, roughness: 0.6 });
     }
     if (mat.name === "Oak") return surfaceMaterial(oak, { color: OAK, roughness: 0.5, varnish: 0.45 });
-    if (mat.name === "Navy" && mat instanceof MeshStandardMaterial) return LOOK.lockers === "timber" ? surfaceMaterial(oak, { color: TIMBER, roughness: 0.48, varnish: 0.4 }) : lacquer(mat);
+    if (mat.name === "Navy" && mat instanceof MeshStandardMaterial) return LOOK.lockers === "timber" ? surfaceMaterial(oak, { color: TIMBER, roughness: 0.5, varnish: 0.3 }) : lacquer(mat);
     if (mat.name === "Cushion" && mat instanceof MeshStandardMaterial) return leather(mat, vinyl);
     if (mat.name === "Piping" && mat instanceof MeshStandardMaterial) return grained(mat, vinyl);
     if (mat.name === "Downlight") {
@@ -364,7 +381,7 @@ function LockerEnds() {
     <primitive
       object={useModel(
         "locker-ends.glb",
-        (_, mat) => (mat.name === "Navy" && mat instanceof MeshStandardMaterial ? (LOOK.lockers === "timber" ? surfaceMaterial(oak, { color: TIMBER, roughness: 0.48, varnish: 0.4 }) : lacquer(mat)) : undefined),
+        (_, mat) => (mat.name === "Navy" && mat instanceof MeshStandardMaterial ? (LOOK.lockers === "timber" ? surfaceMaterial(oak, { color: TIMBER, roughness: 0.5, varnish: 0.3 }) : lacquer(mat)) : undefined),
         { merge: true, light: "locker-ends" },
       )}
     />
@@ -393,11 +410,13 @@ function Locker({ index, oak, vinyl, back }: { index: number; oak: Surface; viny
         <>
           <MyShirt />
           {/* low and in front, so it lights the shirt without blowing out the nameplate */}
-          <pointLight position={[0, 1.5, 0.45]} intensity={0.35} distance={2} color="#e8efff" />
+          {/* his bay alone gets a warm key, like a player's spot in a club's matchday dressing */}
+          <pointLight position={[0, 1.55, 0.5]} intensity={0.75} distance={2.2} decay={1.6} color="#ffd9a6" />
         </>
       ) : (
         <>
-          <group position={[0, 1.38, -LD / 2 + 0.14]}>
+          {/* hung by hand: each a touch off square and at its own height on the rail */}
+          <group position={[0, 1.38 + HANG[index][0], -LD / 2 + 0.14]} rotation={[0, HANG[index][1], HANG[index][2]]}>
             <Shirt number={PLAYERS[index].number} name={PLAYERS[index].name} sharpness={1.5} />
           </group>
         </>
@@ -424,6 +443,15 @@ preloadModel("bench.glb");
  * water bottle on the bench and a kit bag by it (modelled in Blender, clutter.glb).
  * Each prop is placed by hand, a little off square, so it reads as lived in.
  */
+// locker, x and z offset (m), turn: not one per seat on a grid
+const BOTTLES: [number, number, number, number][] = [
+  [0, 0.36, -0.12, 0.4],
+  [1, -0.28, -0.05, 1.9],
+  [3, 0.22, -0.15, 2.6],
+  [3, 0.34, -0.06, 0.9],
+  [4, -0.31, -0.09, 3.7],
+];
+
 function Clutter() {
   const object = useModel("clutter.glb");
   const parts = useMemo(() => {
@@ -433,8 +461,8 @@ function Clutter() {
     const bench = LD / 2 + 0.3;
     const place: [string, [number, number, number], [number, number, number]][] = [
       ["TowelFolded", [1.42, 0.521, bench - 0.02], [0, -0.32, 0]],
-      // a water bottle at every place, like a matchday dressing room
-      ...[0, 1, 2, 3, 4].map((i): [string, [number, number, number], [number, number, number]] => ["Bottle", [lockerX(i) + 0.33, 0.521, bench - 0.1], [0, 0.4 + i * 0.7, 0]]),
+      // a water bottle at most places, each put down where its player left it
+      ...BOTTLES.map(([i, dx, dz, ry]): [string, [number, number, number], [number, number, number]] => ["Bottle", [lockerX(i) + dx, 0.521, bench + dz], [0, ry, 0]]),
     ];
     return place.map(([name, position, rotation], i) => {
       const o = get(name).clone();
@@ -496,7 +524,7 @@ export function Lockers() {
       <Optional>
         <LockerEnds />
       </Optional>
-      <Sign text="ABOUT ME" width={1.2} height={0.24} position={[lockerX(MINE), LH + 0.2, LD / 2 - 0.02]} />
+      <Sign text="ABOUT ME" width={1.26} height={0.24} primary position={[lockerX(MINE), LH + 0.2, LD / 2 - 0.02]} />
     </Hotspot>
   );
 }

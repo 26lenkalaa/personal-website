@@ -1,6 +1,6 @@
 "use client";
 
-import { Color, MeshPhysicalMaterial, type Texture } from "three";
+import { CanvasTexture, Color, MeshPhysicalMaterial, NoColorSpace, Vector2, type Texture } from "three";
 import { drawCrestBadge } from "@/lib/crest";
 import { C, face, useCanvasTexture } from "./helpers";
 import { crispMaps, preloadModel, useModel } from "./useModel";
@@ -420,11 +420,64 @@ function FrontedShirt({ back, number }: { back: Texture; number: number }) {
  * Printed fabric: matte, with a soft sheen that brightens the knit at grazing
  * angles (the folds and the shirt's edges), as polyester kit fabric does.
  */
+let drape: CanvasTexture | null = null;
+/**
+ * The drape of a shirt hanging from its shoulders, as a normal map: soft
+ * vertical folds that open out towards the hem, a sag under the hanger and a
+ * couple of diagonal creases, so the printed back isn't a flat card. A height
+ * field turned into normals, drawn once and shared by every shirt.
+ */
+function getDrape() {
+  if (drape) return drape;
+  const W = 256, H = 300;
+  const height = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) {
+    const v = y / H; // 0 at the collar, 1 at the hem
+    for (let x = 0; x < W; x++) {
+      const u = x / W;
+      // folds widen and deepen towards the hem
+      const folds =
+        Math.sin(u * Math.PI * (5 - 1.5 * v) + v * 1.3) * (0.25 + 0.75 * v) * 0.9 +
+        Math.sin(u * Math.PI * 11 + 2.1 + v * 3) * 0.22 * v;
+      // the sag between the hanger's shoulders
+      const sag = Math.exp(-((v - 0.16) ** 2) / 0.004) * Math.sin(u * Math.PI) * 0.6;
+      // two loose diagonal creases from the armpits
+      const crease =
+        Math.exp(-((u - 0.22 - v * 0.25) ** 2) / 0.0012) * 0.5 * Math.max(0, 0.75 - v) +
+        Math.exp(-((u - 0.78 + v * 0.22) ** 2) / 0.0012) * 0.45 * Math.max(0, 0.7 - v);
+      height[y * W + x] = folds + sag - crease;
+    }
+  }
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext("2d")!;
+  const img = ctx.createImageData(W, H);
+  const k = 6;
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const at = (xx: number, yy: number) => height[Math.min(H - 1, Math.max(0, yy)) * W + Math.min(W - 1, Math.max(0, xx))];
+      const dx = (at(x + 1, y) - at(x - 1, y)) * k;
+      const dy = (at(x, y + 1) - at(x, y - 1)) * k;
+      const len = Math.hypot(dx, dy, 1);
+      const i = (y * W + x) * 4;
+      img.data[i] = ((-dx / len) * 0.5 + 0.5) * 255;
+      img.data[i + 1] = ((dy / len) * 0.5 + 0.5) * 255;
+      img.data[i + 2] = ((1 / len) * 0.5 + 0.5) * 255;
+      img.data[i + 3] = 255;
+    }
+  ctx.putImageData(img, 0, 0);
+  drape = new CanvasTexture(c);
+  drape.colorSpace = NoColorSpace;
+  drape.flipY = false;
+  return drape;
+}
+
 function kitFabric(source: Texture) {
   const map = source.clone();
   map.flipY = false; // glTF UVs
   map.needsUpdate = true;
-  const mat = new MeshPhysicalMaterial({ map, roughness: 0.78, sheen: 0.55, sheenRoughness: 0.5, sheenColor: "#ffffff" });
+  const mat = new MeshPhysicalMaterial({ map, roughness: 0.78, sheen: 0.55, sheenRoughness: 0.5, sheenColor: "#ffffff", normalMap: getDrape(), normalScale: new Vector2(0.55, 0.55) });
   mat.color.copy(CLOTH);
   return crispMaps(mat);
 }

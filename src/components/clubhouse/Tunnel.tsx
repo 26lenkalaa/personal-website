@@ -207,6 +207,8 @@ function TunnelModel({ floorLight }: { floorLight: Texture }) {
     // same UVs as the old floor plane, so the canvas keeps its default flip
     if (mesh.name === "Floor") return new MeshBasicMaterial({ map: floorLight });
     // mirror-polished gold reflects the dark room and reads as black; satin reads as gold
+    // the padded walls and panels a less electric navy, nearer the room's own
+    if (mat.name === "Padding" || mat.name === "WallNavy") mat.color.lerp(new Color(0.034, 0.03, 0.03), 0.5);
     if (mat.name === "PortalGold") return new MeshStandardMaterial({ color: mat.color, metalness: 1, roughness: 0.34, envMapIntensity: 2 });
   }, { merge: true, light: "tunnel" });
   return <primitive object={object} />;
@@ -243,7 +245,7 @@ export function Tunnel() {
   return (
     <Hotspot href="/contact" label="the tunnel" position={[TUNNEL.x, 0, ROOM.BACK]} labelPosition={[0, h + 0.7, 0.4]}>
       {/* Inside the hotspot, like the other signs, so clicking it opens Contact too. */}
-      <Sign text="CONTACT" width={1.1} height={0.22} position={[0, 2.8, 0.03]} />
+      <Sign text="CONTACT" width={1.3} height={0.26} position={[0, 2.8, 0.03]} />
       {/* portal, trim, corridor, ribs and lights: modelled in Blender */}
       <Optional>
         <TunnelModel floorLight={floorLight} />

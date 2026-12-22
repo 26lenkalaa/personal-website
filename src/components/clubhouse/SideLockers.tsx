@@ -14,6 +14,8 @@ import {
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  MultiplyBlending,
+  NoColorSpace,
   Object3D,
   PlaneGeometry,
   SRGBColorSpace,
@@ -47,7 +49,8 @@ const LW = 0.94; // the model's frame, side to side
 const LD = 0.5;
 const LH = 2.2;
 const OAK = "#8c6a4b";
-const TIMBER = "#c39a6c";
+// honey oak, a touch less orange than raw timber
+const TIMBER = "#c2a07a";
 const PLATE: [number, number] = [0.86, 0.2];
 const MODEL_PLATE: [number, number] = [0.44, 0.11];
 // the plate on the narrow lockers either side of the named run
@@ -176,6 +179,38 @@ function useCubicleBack() {
   );
 }
 
+let shadeTexture: CanvasTexture | null = null;
+/**
+ * The shade on an empty cubicle's slatted back: darkest right under the shelf
+ * and into the side corners, as the baked named lockers have. Multiplied over
+ * the live light; the grey levels are the shade factors themselves.
+ */
+function getShadeTexture() {
+  if (!shadeTexture) {
+    const c = document.createElement("canvas");
+    c.width = 64;
+    c.height = 128;
+    const ctx = c.getContext("2d")!;
+    ctx.fillStyle = "#c4c4c4";
+    ctx.fillRect(0, 0, 64, 128);
+    const top = ctx.createLinearGradient(0, 0, 0, 48);
+    top.addColorStop(0, "rgba(0,0,0,0.55)");
+    top.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = top;
+    ctx.fillRect(0, 0, 64, 48);
+    for (const [x0, x1] of [[0, 12], [64, 52]]) {
+      const side = ctx.createLinearGradient(x0, 0, x1, 0);
+      side.addColorStop(0, "rgba(0,0,0,0.4)");
+      side.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = side;
+      ctx.fillRect(Math.min(x0, x1), 0, 12, 128);
+    }
+    shadeTexture = new CanvasTexture(c);
+    shadeTexture.colorSpace = NoColorSpace;
+  }
+  return shadeTexture;
+}
+
 let washTexture: CanvasTexture | null = null;
 /** The shelf LED's light, falling off down the slats and towards the sides (see Lockers.tsx). */
 function getWashTexture() {
@@ -241,12 +276,16 @@ function Run({ oak, vinyl, back, plate }: { oak: Surface; vinyl: Surface; back: 
       }
       if (mat.name === "Oak") return surfaceMaterial(oak, { color: OAK, roughness: 0.5, varnish: 0.45 });
       if (mat.name === "Navy" && mat instanceof MeshStandardMaterial)
-        return LOOK.lockers === "timber" ? surfaceMaterial(oak, { color: TIMBER, roughness: 0.48, varnish: 0.4 }) : lacquer(mat);
+        return LOOK.lockers === "timber" ? surfaceMaterial(oak, { color: TIMBER, roughness: 0.5, varnish: 0.3 }) : lacquer(mat);
       if (mat.name === "Cushion" && mat instanceof MeshStandardMaterial) return leather(mat, vinyl);
       if (mat.name === "Piping" && mat instanceof MeshStandardMaterial) return grained(mat, vinyl);
       if (mat.name === "Downlight") return new MeshBasicMaterial({ color: new Color(1, 1, 1.05), toneMapped: false });
     },
-    { merge: true },
+    // the end named locker's baked light, which is the same model, on the shelf
+    // and seat board. The frame stays live (its outer sides were baked against
+    // neighbours) and so does the back (it carries that locker's shirt's
+    // shadow); the back's shade is drawn over it instead (getShadeTexture).
+    { merge: true, light: "locker-0", only: /^Oak$/ },
   );
   const hanger = useModel("hanger.glb", undefined, { merge: true });
 
@@ -282,6 +321,19 @@ function Run({ oak, vinyl, back, plate }: { oak: Surface; vinyl: Surface; back: 
     plateMat.onBeforeCompile = crispOnCompile;
     const atPlate = new Matrix4().makeTranslation(0, LH - 0.1, LD / 2 + 0.022);
     for (const v of variants) g.add(instanced(plateGeometry(v.width), plateMat, v.slots.map((i) => all[i]), atPlate));
+
+    // the shade on the slatted back, under the shelf and into the corners
+    const shade = new MeshBasicMaterial({
+      map: getShadeTexture(),
+      transparent: true,
+      premultipliedAlpha: true,
+      blending: MultiplyBlending,
+      depthWrite: false,
+      toneMapped: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    g.add(instanced(new PlaneGeometry(LW - 0.06, 1.3), shade, narrowed, new Matrix4().makeTranslation(0, 1.85 - 0.65, -LD / 2 + 0.022)));
 
     if (LOOK.backlight) {
       // the warm LED strip under the shelf and its wash down the slats

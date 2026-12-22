@@ -51,10 +51,10 @@ function usePitchTexture() {
     const ph = h * PITCH.h;
     // mowed pitch
     for (let i = 0; i < 12; i++) {
-      ctx.fillStyle = i % 2 ? "#2f8f52" : "#348f55";
+      ctx.fillStyle = i % 2 ? "#3c7d55" : "#418358";
       ctx.fillRect(px + (pw * i) / 12, py, pw / 12 + 1, ph);
     }
-    ctx.fillStyle = "#3a9c5d";
+    ctx.fillStyle = "#468a5d";
     for (let i = 0; i < 12; i += 2) ctx.fillRect(px + (pw * i) / 12, py, pw / 12, ph);
 
     ctx.strokeStyle = "rgba(255,255,255,0.9)";
@@ -359,7 +359,7 @@ export function Whiteboard() {
         <Optional fallback={<Frame />}>
           <BoardModel tex={tex} />
         </Optional>
-        <Sign text="RESUME" width={0.96} height={0.22} position={[0, CENTER_Y + BH / 2 + 0.17, 0.02]} />
+        <Sign text="RESUME" width={0.86} height={0.2} position={[0, CENTER_Y + BH / 2 + 0.17, 0.02]} />
         <group position={[0, CENTER_Y, 0]}>
           {FORMATION.map(([fx, fy], i) => {
             const x = (PITCH.x + PITCH.w * fx - 0.5) * BW;

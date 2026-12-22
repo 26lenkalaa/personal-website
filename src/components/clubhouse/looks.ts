@@ -75,14 +75,15 @@ export const LOOKS: Record<string, Look> = {
   // polished floor that picks up the lockers.
   matchday: {
     ...current,
-    exposure: 1.95,
+    exposure: 1.85,
     saturation: -0.2,
-    contrast: 0.07,
+    contrast: 0.1,
     vignette: 0.26,
     shell: 0.72,
     props: 0.88,
-    spots: 1.3,
-    fill: 1.6,
+    spots: 1.35,
+    // a low fill, so shadows under the bench and in the cabinet go properly dark
+    fill: 1.1,
     // warm-neutral white, like a club's dressing room downlights, not tungsten
     key: "#ffe9d0",
     warm: "#ffd4a0",

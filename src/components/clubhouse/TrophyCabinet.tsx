@@ -360,7 +360,7 @@ export function TrophyCabinet() {
           <meshBasicMaterial map={scallop} color="#ffd29a" transparent opacity={0.14} blending={AdditiveBlending} depthWrite={false} />
         </mesh>
       ))}
-      <Sign text="PROJECTS" width={1.16} height={0.22} position={[0, H + 0.16, D / 2 - 0.06]} />
+      <Sign text="PROJECTS" width={1.22} height={0.235} primary position={[0, H + 0.16, D / 2 - 0.06]} />
       <LowerShelf />
 
       {projects.map((p, i) => (
