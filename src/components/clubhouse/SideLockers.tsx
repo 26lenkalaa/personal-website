@@ -70,7 +70,8 @@ const SLOTS: Slot[] = [
   // left wall: round the corner from the tunnel to the boot room (z -4.9 to -3.02),
   // then on from just in front of the boot room towards the camera
   ...run(-4.9, 2).map((z) => ({ x: -SIDE_X, z, ry: LEFT, w: LW })),
-  ...run(-1.25, 4).map((z) => ({ x: -SIDE_X, z, ry: LEFT, w: LW })),
+  // starting one locker further forward, so none hides the boot room's cork board from the room view
+  ...run(-1.25 + LW, 3).map((z) => ({ x: -SIDE_X, z, ry: LEFT, w: LW })),
   // right wall: one behind the tactics board, clear of the cabinet's right
   // door, which swings open through z -4.41 to -3.69 on the Projects page;
   // then on from just past the board's near foot

@@ -10,12 +10,12 @@ const BAKES: Record<string, { scale: number; gain: Partial<Record<string, number
   matchday: {
     scale: 0.27843,
     gain: {
-      "shell-floor": 0.9809,
-      "shell-ceiling": 1.0227,
-      // stored gains 1.3117 / 1.3026, trimmed 30% so the scallops don't blow out
-      "shell-wall-left": 1.874,
-      "shell-wall-right": 1.861,
-      "shell-wall-back-left": 12.0477,
+      "shell-floor": 0.9806,
+      "shell-ceiling": 1.1751,
+      // stored gains 1.1733 / 1.1627, trimmed 30% so the scallops don't blow out
+      "shell-wall-left": 1.676,
+      "shell-wall-right": 1.661,
+      "shell-wall-back-left": 15.6807,
       // stored gain 0.98, trimmed 25%: the downlights behind the motto ran hot
       "shell-wall-back-right": 1.307,
     },
