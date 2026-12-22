@@ -19,7 +19,7 @@ import {
 import { MeshReflectorMaterial } from "@react-three/drei";
 import { site } from "@/content/site";
 import { LOOK } from "./looks";
-import { LIGHTMAPS, lightmapIntensity, type LightmapName } from "./lightmaps";
+import { LIGHTMAP_DIR, LIGHTMAPS, lightmapIntensity, type LightmapName } from "./lightmaps";
 import { preloadModel, useModel } from "./useModel";
 import {
   C,
@@ -46,7 +46,7 @@ export const TUNNEL = { x: -3.75, width: 1.2, height: 2.5 };
  * lighting them every frame.
  */
 function useLightmaps(): Record<string, Texture> {
-  const urls = useMemo(() => LIGHTMAPS.map((n) => assetUrl(`/lightmaps/${n}.webp`)), []);
+  const urls = useMemo(() => LIGHTMAPS.map((n) => assetUrl(`${LIGHTMAP_DIR}/${n}.webp`)), []);
   // retried if a download fails; one that never loads is lit evenly (see loaders.ts)
   const list = useLoader(LightmapLoader, urls);
   return useMemo(() => Object.fromEntries(LIGHTMAPS.map((n, i) => [n, list[i]])), [list]);
@@ -152,11 +152,12 @@ function Crest() {
     <mesh rotation-x={-Math.PI / 2} position={[0, 0.004, -0.6]}>
       <planeGeometry args={[2.2, 2.2]} />
       <meshStandardMaterial
-        color="#4a5fa8"
+        color={LOOK.floor === "polished" ? "#b8914f" : "#4a5fa8"}
         alphaMap={mask}
-        opacity={0.45}
+        opacity={LOOK.floor === "polished" ? 0.85 : 0.45}
         transparent
-        roughness={0.6}
+        metalness={LOOK.floor === "polished" ? 0.9 : 0}
+        roughness={LOOK.floor === "polished" ? 0.32 : 0.6}
         depthWrite={false}
         onBeforeCompile={crispMask}
       />
@@ -167,28 +168,63 @@ function Crest() {
 // The motto's plane: 488 canvas units per metre, as before.
 const MOTTO = { width: 4.8, height: 0.46 };
 
+/** Pascal. Squeezed to fit if the line is wider than the wall space. */
+function drawMotto(ctx: CanvasRenderingContext2D, w: number, h: number, blur = 0) {
+  ctx.fillStyle = "#fff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  // 1.4x the old cap height and the heaviest weight, so it reads from the door
+  ctx.font = display(134, 900);
+  ctx.letterSpacing = "20px";
+  const line = "MAN IS BUT A THINKING REED";
+  const width = ctx.measureText(line).width;
+  ctx.translate(w / 2, h / 2);
+  if (width > w * 0.96) ctx.scale((w * 0.96) / width, 1);
+  if (blur) {
+    // only the blurred shadow lands on the canvas: the text itself is drawn far off to the left
+    // (shadow offsets and blur are in canvas pixels, outside the transform)
+    const far = w * 4;
+    ctx.shadowColor = "#fff";
+    ctx.shadowBlur = blur;
+    ctx.shadowOffsetX = far * ctx.getTransform().a;
+    ctx.fillText(line, -far, 0);
+    ctx.fillText(line, -far, 0);
+  } else ctx.fillText(line, 0, 0);
+}
+
 function Motto() {
-  const mask = useCanvasMask(2340, 224, (ctx, w, h) => {
-    ctx.fillStyle = "#fff";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    // 1.4x the old cap height and the heaviest weight, so it reads from the door
-    ctx.font = display(134, 900);
-    ctx.letterSpacing = "20px";
-    // Pascal. Squeezed to fit if the line is wider than the wall space.
-    const line = "MAN IS BUT A THINKING REED";
-    const width = ctx.measureText(line).width;
-    ctx.translate(w / 2, h / 2);
-    if (width > w * 0.96) ctx.scale((w * 0.96) / width, 1);
-    ctx.fillText(line, 0, 0);
-  });
+  const mask = useCanvasMask(2340, 224, (ctx, w, h) => drawMotto(ctx, w, h));
   return (
-    <mesh position={[0, 2.88, ROOM.BACK + 0.012]}>
-      <planeGeometry args={[MOTTO.width, MOTTO.height]} />
-      {/* Unlit deepest navy: lit paint went blue-grey against the pale wall and
-          lost its contrast. No depth write, so the cove glow still shows around the letters. */}
-      <meshBasicMaterial color={C.navyDeep} alphaMap={mask} transparent depthWrite={false} onBeforeCompile={crispMask} />
-    </mesh>
+    <>
+      <mesh position={[0, 2.88, ROOM.BACK + 0.012]}>
+        <planeGeometry args={[MOTTO.width, MOTTO.height]} />
+        {/* Unlit deepest navy: lit paint went blue-grey against the pale wall and
+            lost its contrast. No depth write, so the cove glow still shows around the letters. */}
+        <meshBasicMaterial color={C.navyDeep} alphaMap={mask} transparent depthWrite={false} onBeforeCompile={crispMask} />
+      </mesh>
+      {LOOK.halo ? <MottoHalo /> : null}
+    </>
+  );
+}
+
+/** Halo-lit letters: a warm glow on the wall behind them and a soft shadow below, so they stand off it. */
+function MottoHalo() {
+  // the motto's width at half resolution, with room above and below for the glow to spread
+  const glow = useCanvasMask(1170, 160, (ctx) => {
+    ctx.scale(0.5, 0.5);
+    drawMotto(ctx, 2340, 320, 22);
+  }, 1);
+  return (
+    <>
+      <mesh position={[0, 2.875 - 0.012, ROOM.BACK + 0.008]}>
+        <planeGeometry args={[MOTTO.width, MOTTO.height * (320 / 224)]} />
+        <meshBasicMaterial color="#02040c" alphaMap={glow} transparent opacity={0.35} depthWrite={false} />
+      </mesh>
+      <mesh position={[0, 2.88, ROOM.BACK + 0.01]}>
+        <planeGeometry args={[MOTTO.width, MOTTO.height * (320 / 224)]} />
+        <meshBasicMaterial color="#ffc27a" alphaMap={glow} transparent opacity={0.55} blending={AdditiveBlending} depthWrite={false} />
+      </mesh>
+    </>
   );
 }
 

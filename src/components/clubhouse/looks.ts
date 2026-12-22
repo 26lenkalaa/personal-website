@@ -32,6 +32,10 @@ export type Look = {
   floorTint?: string;
   /** the walls' paint */
   wall?: string;
+  /** light maps baked for this look (public/lightmaps/<bake>), instead of the shipped ones */
+  bake?: "matchday";
+  /** halo-lit motto letters */
+  halo?: boolean;
   /** warm LED strips under each locker's shelf, washing down the slats */
   backlight?: boolean;
   /** a stylised pass over the whole frame */
@@ -67,8 +71,8 @@ export const LOOKS: Record<string, Look> = {
     saturation: -0.3,
     contrast: 0.12,
     vignette: 0.7,
-    shell: 0.62,
-    props: 0.85,
+    shell: 0.72,
+    props: 0.88,
     spots: 1.45,
     fill: 0.5,
     key: "#ffe9cf",
@@ -78,6 +82,8 @@ export const LOOKS: Record<string, Look> = {
     fog: [8, 26],
     floor: "polished",
     backlight: true,
+    halo: true,
+    bake: "matchday",
   },
   // Morning at the training ground: high key, soft and neutral, like a
   // photograph of a real modern dressing room.
@@ -106,10 +112,13 @@ export const LOOKS: Record<string, Look> = {
 // A matchday programme: navy ink on cream stock, a fine halftone, gold as a spot colour.
 LOOKS.programme = { ...current, exposure: 1.5, saturation: 0, contrast: 0.08, vignette: 0.3, post: "print" };
 
+// The direction being developed on this branch; ?look=current shows the room as shipped.
+const DEFAULT = "matchday";
+
 function pick(): Look {
-  if (typeof window === "undefined") return current;
+  if (typeof window === "undefined") return LOOKS[DEFAULT];
   const name = new URLSearchParams(window.location.search).get("look");
-  return (name && LOOKS[name]) || current;
+  return (name && LOOKS[name]) || LOOKS[DEFAULT];
 }
 
 /** The look for this page load. */

@@ -5,7 +5,7 @@ import { useLoader } from "@react-three/fiber";
 import { type BufferGeometry, type Material, Matrix4, Mesh, MeshBasicMaterial, type MeshStandardMaterial, type Object3D, type Texture } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { assetUrl } from "@/lib/assets";
-import { BAKED_PROPS, PROP_LIGHT } from "./lightmaps";
+import { BAKED_PROPS, LIGHTMAP_DIR, PROP_LIGHT } from "./lightmaps";
 import { PropLightmapLoader, useGLB } from "./loaders";
 
 /**
@@ -28,7 +28,7 @@ export function useModel(
   { merge = false, light }: { merge?: boolean; light?: string } = {},
 ) {
   const { scene } = useGLB(assetUrl(`/models/${file}`));
-  const [lightMap] = useLoader(PropLightmapLoader, light && BAKED_PROPS.has(light) ? [assetUrl(`/lightmaps/props/${light}.webp`)] : []);
+  const [lightMap] = useLoader(PropLightmapLoader, light && BAKED_PROPS.has(light) ? [assetUrl(`${LIGHTMAP_DIR}/props/${light}.webp`)] : []);
   return useMemo(() => {
     const o = scene.clone(true);
     if (light) o.name = `bake:${light}`;

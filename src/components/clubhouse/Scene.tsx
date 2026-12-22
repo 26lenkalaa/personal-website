@@ -172,7 +172,7 @@ function Lights({ bounce }: { bounce: boolean }) {
 
 // How far each station's subject sits from its camera (About, Projects, Resume,
 // Blog, Contact), for the close-ups' depth of field.
-const FOCUS = [4.1, 4.3, 3.1, 3.3, 2.4];
+const FOCUS = [4.1, 4.3, 3.1, 3.3, 6.5];
 
 /**
  * Pulls focus like a camera operator: in a close-up the station's subject is

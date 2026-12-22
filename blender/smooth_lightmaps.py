@@ -21,7 +21,7 @@ from PIL import Image
 REFINE = "--refine" in sys.argv
 args = [a for a in sys.argv[1:] if a != "--refine"]
 SRC = args[0] if args else "out/lightmaps"
-DST = "public/lightmaps"
+DST = args[1] if len(args) > 1 else "public/lightmaps"
 SIGMA = {  # texels
     "shell-wall-left": 5, "shell-wall-right": 5, "shell-wall-back-right": 4,
     "shell-wall-back-left": 3, "shell-ceiling": 4, "shell-floor": 2,

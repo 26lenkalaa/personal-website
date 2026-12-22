@@ -10,7 +10,10 @@ import numpy as np
 from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUTD = os.path.join(HERE, "out", "lightmaps")
+# LOOK=matchday bakes the night look: warmer, stronger spots, dimmer strips and
+# downlights along the walls (into out/lightmaps-matchday)
+LOOK = os.environ.get("LOOK", "")
+OUTD = os.path.join(HERE, "out", "lightmaps" + (f"-{LOOK}" if LOOK else ""))
 os.makedirs(OUTD, exist_ok=True)
 SAMPLES = int(os.environ.get("SAMPLES", "64"))
 PROPS = os.environ.get("PROPS") == "1" or os.environ.get("ONLY_PROPS") == "1"
@@ -71,7 +74,7 @@ for o in list(s.objects):
         if lum > 0.85:  # a light fixture: glow
             em = nt.nodes.new("ShaderNodeEmission")
             em.inputs["Color"].default_value = (*col, 1)
-            em.inputs["Strength"].default_value = 6.0
+            em.inputs["Strength"].default_value = 6.0 * (0.55 if LOOK == "matchday" else 1.0)
             nt.links.new(em.outputs[0], out.inputs[0])
             emit += 1
         else:  # an unlit picture (sign, screen): just a surface
@@ -105,6 +108,23 @@ spots = [  # position, target, half-angle, three.js intensity, colour
     ((-3.2, 3.3, -0.6), (-4.3, 1.2, -2.2), 0.7, 10, (1.0, 0.9, 0.78)),
     ((3.2, 3.3, 0.4), (4.35, 1.2, -1.3), 0.7, 10, (1.0, 0.97, 0.93)),
 ]
+if LOOK == "matchday":
+    warm, key = (1.0, 0.81, 0.59), (1.0, 0.91, 0.81)
+    spots = [(p, t, ang, inten * 1.45, key if i in (0, 4) else warm) for i, (p, t, ang, inten, _) in enumerate(spots)]
+    # recessed downlights ~40 cm off the walls: scallops of light down the plaster
+    down = [((x, 3.36, -4.6), 95) for x in (-2.75, -0.94, 0.94, 2.8)]
+    down += [((sx * 4.5, 3.36, z), 85) for sx in (-1, 1) for z in (-3.2, -1.2, 0.8, 2.8, 4.8)]
+    for j, (p, watts) in enumerate(down):
+        L = bpy.data.lights.new(f"Down{j}", "SPOT")
+        L.energy = watts
+        L.spot_size = math.radians(105)
+        L.spot_blend = 0.55
+        L.color = (1.0, 0.86, 0.68)
+        L.shadow_soft_size = 0.04
+        ob = bpy.data.objects.new(f"Down{j}", L)
+        s.collection.objects.link(ob)
+        ob.location = b(p)
+        ob.rotation_euler = (0, 0, 0)  # straight down
 for i, (p, t, ang, inten, col) in enumerate(spots):
     L = bpy.data.lights.new(f"Spot{i}", "SPOT")
     L.energy = inten * 30
@@ -120,7 +140,7 @@ for i, (p, t, ang, inten, col) in enumerate(spots):
 world = bpy.data.worlds.new("W")
 world.use_nodes = True
 world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.75, 0.8, 0.95, 1)
-world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.05
+world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.03 if LOOK == "matchday" else 0.05
 s.world = world
 
 # --- render settings: GPU, modest samples

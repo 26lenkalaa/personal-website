@@ -4,7 +4,27 @@ import { LOOK } from "./looks";
 // by π on unlit materials, so undo both, then each surface gets its own
 // exposure: the dark carpet needs more than the pale ceiling tiles, which
 // should read darker than the floor, as in a real room lit from above.
-const SCALE = 0.1492; // from the bake
+// Looks with their own bake (LOOK.bake) bring their own scale and gains.
+const BAKES: Record<string, { scale: number; gain: Partial<Record<string, number>> }> = {
+  // LOOK=matchday blender/bake_room.py (PROPS=1), smoothed into public/lightmaps/matchday
+  matchday: {
+    scale: 0.27843,
+    gain: {
+      "shell-floor": 0.9809,
+      "shell-ceiling": 1.0226,
+      // stored gains 1.3084 / 1.2986, trimmed 30% so the scallops don't blow out
+      "shell-wall-left": 1.869,
+      "shell-wall-right": 1.855,
+      "shell-wall-back-left": 12.0862,
+      // stored gain 0.98, trimmed 25%: the downlights behind the motto ran hot
+      "shell-wall-back-right": 1.307,
+    },
+  },
+};
+const BAKE = LOOK.bake ? BAKES[LOOK.bake] : undefined;
+/** Where this look's light maps live. */
+export const LIGHTMAP_DIR = BAKE ? `/lightmaps/${LOOK.bake}` : "/lightmaps";
+const SCALE = BAKE?.scale ?? 0.1492; // from the bake
 const EXPOSURE = {
   "shell-floor": 2.0,
   "shell-ceiling": 1.6,
@@ -26,7 +46,7 @@ const GAIN: Record<keyof typeof EXPOSURE, number> = {
 };
 export type LightmapName = keyof typeof EXPOSURE;
 export const LIGHTMAPS = Object.keys(EXPOSURE) as LightmapName[];
-export const lightmapIntensity = (name: LightmapName) => (((Math.PI / SCALE) * EXPOSURE[name]) / GAIN[name]) * LOOK.shell;
+export const lightmapIntensity = (name: LightmapName) => (((Math.PI / SCALE) * EXPOSURE[name]) / (BAKE?.gain[name] ?? GAIN[name])) * LOOK.shell;
 
 // Baked light for the props (blender/bake_room.py with PROPS=1 and
 // FIXED_SCALE=SCALE, so the maps share the shell's units), one map per model
