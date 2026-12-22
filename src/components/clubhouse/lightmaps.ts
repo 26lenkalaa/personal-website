@@ -10,16 +10,12 @@ const BAKES: Record<string, { scale: number; gain: Partial<Record<string, number
   matchday: {
     scale: 0.27843,
     gain: {
-      // floor and walls from the bake before the extra lockers (no shadows of
-      // them); the ceiling from the later bake without the old slot lights
-      "shell-floor": 0.9809,
-      "shell-ceiling": 1.1751,
-      // stored gains 1.3117 / 1.3026, trimmed 30% so the scallops don't blow out
-      "shell-wall-left": 1.874,
-      "shell-wall-right": 1.861,
-      "shell-wall-back-left": 12.0477,
-      // stored gain 0.98, trimmed 25%: the downlights behind the motto ran hot
-      "shell-wall-back-right": 1.307,
+      "shell-floor": 0.99,
+      "shell-ceiling": 3.0526,
+      "shell-wall-left": 1.8956,
+      "shell-wall-right": 1.8785,
+      "shell-wall-back-left": 11.3813,
+      "shell-wall-back-right": 1.2274,
     },
   },
 };

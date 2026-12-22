@@ -8,14 +8,20 @@ only) to re-mix the .npy files a bake left, without baking again:
 then smooth_lightmaps.py (shell) and convert_prop_lightmaps.py (props) as usual.
 The light is multiplied by AO ** k, where k = strength * AO_MIX[surface]: the AO
 darkens cavities, contact and corners, and leaves open surfaces (AO 1) as baked.
-Surfaces in KNEE have their highlights rolled off above that percentile of their light.
+Surfaces in KNEE have their highlights rolled off above that percentile of their light,
+and props in LIFT are scaled by that factor.
 """
 import json, os, struct, sys, zlib
 import numpy as np
 
 # how hard the AO bites on each surface (its exponent, times the strength; default 1):
-# the pale ceiling's fittings would ring it with grime at full strength
-AO_MIX = {"shell-ceiling": 0.5, "shell-wall-back-left": 0.8}
+# the pale ceiling's fittings would ring it with grime at full strength, and the
+# floor's wider AO (AO_DIST_FLOOR) would sink the whole strip in front of the bench
+AO_MIX = {"shell-ceiling": 0.6, "shell-wall-back-left": 0.8, "shell-floor": 0.75}
+# the props share one light-map intensity on the site (PROP_LIGHT, with the tunnel and
+# cabinet), so their level is set here: lifted a touch, so their open faces stay as
+# bright as before while the AO darkens the cavities
+LIFT = {"locker": 1.1, "locker-ends": 1.1, "bench": 1.1}
 # highlights rolled off above this percentile: the glowing fittings ring the ceiling
 # right round themselves with hot halos
 KNEE = {"shell-ceiling": 99}
@@ -46,7 +52,8 @@ def blur5(px):
 def compose(name, light, ao, scale, strength=1.0):
     """Light (h, w, 3) and AO (h, w), Blender's bottom-up rows -> sRGB uint8, top row first."""
     k = strength * AO_MIX.get(name, 1.0)
-    px = light * (np.clip(ao, 0, 1) ** k)[:, :, None]
+    kind = name.rsplit("-", 1)[0] if name.rsplit("-", 1)[-1].isdigit() else name
+    px = light * LIFT.get(kind, 1.0) * (np.clip(ao, 0, 1) ** k)[:, :, None]
     if name in KNEE:
         lum = px.mean(axis=2)
         knee = float(np.percentile(lum, KNEE[name]))
