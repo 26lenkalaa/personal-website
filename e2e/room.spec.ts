@@ -159,12 +159,14 @@ test("the bottom bar steps About, Projects, Resume, Blog, Contact and wraps", as
 test.describe("first screen", () => {
   test("shows contact links, my standing and the quick portfolio view", async ({ page, isMobile }) => {
     await page.goto("");
+    await expect(page.getByText("Northeastern Honors · Class of 2030")).toBeVisible();
+    // phones keep the first screen to one compact strip; their contact links are in the Contact station
+    if (isMobile) return;
     const contact = page.getByRole("list", { name: "Contact" });
     await expect(contact.getByRole("link", { name: "abhi.lenkala@gmail.com" })).toHaveAttribute("href", "mailto:abhi.lenkala@gmail.com");
     await expect(contact.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/26lenkalaa");
     await expect(contact.getByRole("link", { name: "LinkedIn" })).toHaveAttribute("href", "https://www.linkedin.com/in/abhinav-lenkala");
-    await expect(page.getByText("Northeastern Honors · Class of 2030")).toBeVisible();
-    if (!isMobile) await expect(page.getByRole("link", { name: "Quick portfolio view" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Quick portfolio view" })).toBeVisible();
   });
 
   test("keyboard focus reaches the quick portfolio view and shows a ring", async ({ page, isMobile, browserName }) => {

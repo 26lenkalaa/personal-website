@@ -153,11 +153,16 @@ const CREST_DYE = 0.42;
  * (CarpetPile) runs over it like the rest of the carpet, so it reads as an
  * inlaid carpet crest rather than a sticker.
  */
+// The crest is seen from the room view at a low, grazing angle, which squashed
+// it into a wide, flat badge; like a logo painted on a pitch for the broadcast
+// camera, it's laid out stretched front to back so it reads in proportion.
+const CREST_STRETCH = 1.3;
 function FloorCrest({ light }: { light: Texture }) {
-  const h = CREST.width * 1.2;
-  const texture = useCanvasTexture(1000, 1200, (ctx, w, ch) => {
+  const h = CREST.width * 1.2 * CREST_STRETCH;
+  const texture = useCanvasTexture(1000, Math.round(1200 * CREST_STRETCH), (ctx, w, ch) => {
     const serif = getComputedStyle(document.documentElement).getPropertyValue("--font-cormorant").trim() || "Georgia, serif";
-    drawCrestBadge(ctx, w / 2, ch / 2, w * 0.985, {
+    ctx.scale(1, CREST_STRETCH);
+    drawCrestBadge(ctx, w / 2, ch / 2 / CREST_STRETCH, w * 0.985, {
       font: serif,
       colours: { shield: "#18234a", field: "#1e2a55", edge: "#a88d5e", reed: "#ad9262", letters: "#c4ad80", light: "#c2a774", deep: "#7c6238" },
     });
@@ -197,7 +202,9 @@ const PILE_MEAN = 0.84;
  */
 const TILE_TONE = 0.018;
 function makePileTexture(image: CanvasImageSource & { width: number; height: number }) {
-  const tile = 512;
+  // drawn pixel by pixel once at load: phones get a quarter of the pixels, which
+  // their screens can't tell apart at the floor's distance
+  const tile = window.matchMedia("(pointer: coarse)").matches ? 256 : 512;
   const size = tile * 2;
   const c = document.createElement("canvas");
   c.width = c.height = size;
@@ -219,7 +226,7 @@ function makePileTexture(image: CanvasImageSource & { width: number; height: num
   const mean = sum / (d.length / 4);
   const values = new Float32Array(size * size);
   let total = 0;
-  const RIBS = 22; // per tile: about 2.3 cm apart
+  const RIBS = 22; // per tile: about 2.3 cm apart (the sine below is in tile fractions, so any size works)
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const k = y * size + x;

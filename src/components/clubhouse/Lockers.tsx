@@ -15,6 +15,7 @@ import { Sign, nineSlice } from "./Sign";
 import { ROOM } from "./Room";
 import { Shirt, drawKitName, drawKitNumber } from "./Shirt";
 import { Boot, COLOURWAYS, type BootStyle } from "./Boot";
+import { Honour } from "./Honours";
 import { crispOnCompile, preloadModel, useModel } from "./useModel";
 import { Optional } from "./Optional";
 import { Cap, ShelfHeadphones, ShelfShinPads } from "./LockerKit";
@@ -419,6 +420,8 @@ function Locker({ index, oak, vinyl, back }: { index: number; oak: Surface; viny
           <group position={[0, 1.38 + HANG[index][0], -LD / 2 + 0.14]} rotation={[0, HANG[index][1], HANG[index][2]]}>
             <Shirt number={PLAYERS[index].number} name={PLAYERS[index].name} sharpness={1.5} />
           </group>
+          {/* each legend's best-known honour on their seat */}
+          <Honour player={PLAYERS[index].name} />
         </>
       )}
       <Boots style={BOOTS[index]} />

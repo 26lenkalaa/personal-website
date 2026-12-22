@@ -106,12 +106,12 @@ export function HUD() {
               </Link>
               {/* On phones the intro is one compact strip, so the room fills the
                   screen; the contact links live in the Contact station there. */}
-              <p className="mt-2.5 text-[13px] font-semibold text-lily md:mt-4 md:text-[15px]">
+              <p className="mt-2.5 font-label text-[15px] font-semibold tracking-[0.02em] text-lily md:mt-4 md:text-[17px]">
                 {site.name} · {site.studying}
               </p>
-              <p className="mt-0.5 text-[12px] font-medium text-mist md:text-[13px]">{site.standing}</p>
+              <p className="mt-0.5 font-label text-[13px] font-medium tracking-[0.03em] text-mist md:text-[15px]">{site.standing}</p>
               {/* How to reach me, without opening anything first. */}
-              <ul aria-label="Contact" className="mt-2 hidden flex-wrap md:flex items-center gap-x-4 gap-y-1 text-[13px] font-medium">
+              <ul aria-label="Contact" className="mt-2 hidden flex-wrap items-center gap-x-4 gap-y-1 font-label text-[15px] font-medium tracking-[0.02em] md:flex">
                 <li>
                   <a href={`mailto:${site.email}`} className="text-lily underline decoration-lily/40 underline-offset-4 transition hover:decoration-lily">
                     {site.email}
@@ -130,7 +130,7 @@ export function HUD() {
                   </li>
                 ))}
               </ul>
-              <nav className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium md:hidden">
+              <nav className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 font-label text-[15px] font-medium tracking-[0.02em] md:hidden">
                 {/* Projects and Resume are in the bottom bar already; only the way out of the room here */}
                 <Link href="/simple" className="text-lily/80 underline decoration-lily/20 underline-offset-4">
                   Simple view
