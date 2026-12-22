@@ -218,7 +218,7 @@ export function Sound() {
       type="button"
       aria-pressed={on}
       onClick={toggle}
-      className="fixed bottom-[4.75rem] right-4 z-30 inline-flex items-center gap-2 rounded-[3px] border border-lily/10 bg-navy-deep px-3 py-2 font-label text-[16px] font-semibold tracking-[0.04em] text-lily/80 transition-colors hover:text-lily md:bottom-6"
+      className="fixed right-4 top-4 z-30 inline-flex items-center gap-2 rounded-[3px] border border-lily/10 bg-navy-deep px-3 py-2 font-label text-[16px] font-semibold tracking-[0.04em] text-lily/80 transition-colors hover:text-lily md:bottom-6 md:top-auto"
     >
       <svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <path d="M3 8v4h3l4 3.5v-11L6 8z" fill="currentColor" stroke="none" />
