@@ -50,3 +50,4 @@ next-env.d.ts
 /blender/out/
 /blender/__pycache__/
 /blender/room.glb
+/blender/agent-jerseys/shirt_raw.glb
