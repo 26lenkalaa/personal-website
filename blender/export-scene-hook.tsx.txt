@@ -1,8 +1,48 @@
 "use client";
 // TEMPORARY (not committed): exports the room for baking lighting in Blender.
+// Copy to src/components/clubhouse/_ExportScene.tsx, mount <ExportScene /> inside
+// the Scene's Suspense, build, and run blender/export_room.mjs (see README.md).
 import { useThree } from "@react-three/fiber";
 import { useEffect } from "react";
+import { Color, MeshStandardMaterial, type Material, type Object3D, type Texture } from "three";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
+
+const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+
+/** A texture's average colour (linear), so dropping the texture keeps the surface's real albedo. */
+function meanColour(tex: Texture | null | undefined): Color | null {
+  const img = tex?.image as (CanvasImageSource & { width?: number; height?: number; data?: ArrayLike<number> }) | undefined;
+  if (!tex || !img || !img.width || !img.height) return null;
+  const srgb = tex.colorSpace === "srgb";
+  let px: ArrayLike<number>;
+  let scale = 255;
+  if (img.data) {
+    px = img.data;
+    if (!(px instanceof Uint8Array || px instanceof Uint8ClampedArray)) scale = 1;
+  } else {
+    const c = document.createElement("canvas");
+    c.width = c.height = 32;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return null;
+    try {
+      ctx.drawImage(img, 0, 0, 32, 32);
+      px = ctx.getImageData(0, 0, 32, 32).data;
+    } catch {
+      return null;
+    }
+  }
+  const stride = Math.max(4, Math.floor(px.length / 4 / 4096) * 4);
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let i = 0; i + 3 < px.length; i += stride) {
+    if (px[i + 3] / scale < 0.5) continue; // cut-out texels show what's behind
+    const f = (v: number) => (srgb ? toLinear(v / scale) : v / scale);
+    r += f(px[i]);
+    g += f(px[i + 1]);
+    b += f(px[i + 2]);
+    n++;
+  }
+  return n ? new Color(r / n, g / n, b / n) : null;
+}
 
 export function ExportScene() {
   const scene = useThree((s) => s.scene);
@@ -13,25 +53,48 @@ export function ExportScene() {
       const copy = scene.clone(true);
       copy.background = null;
       copy.environment = null;
-      copy.traverse((o) => {
-        const m = o as unknown as { isMesh?: boolean; material?: Record<string, unknown> & { clone: () => Record<string, unknown> } };
-        if (!m.isMesh || !m.material || Array.isArray(m.material)) return;
-        const mat = m.material.clone();
-        for (const k of ["map", "lightMap", "aoMap", "emissiveMap", "normalMap", "roughnessMap", "metalnessMap", "alphaMap", "envMap", "bumpMap", "displacementMap"]) if (k in mat) mat[k] = null;
-        (m as { material: unknown }).material = mat;
-      });
+      const drop: Object3D[] = [];
+      const visit = (o: Object3D, inBake: boolean) => {
+        inBake ||= o.name.startsWith("bake:");
+        const m = o as unknown as { isMesh?: boolean; material?: Material | Material[] };
+        if (m.isMesh && m.material && !Array.isArray(m.material)) {
+          const src = m.material as MeshStandardMaterial & { isMeshBasicMaterial?: boolean };
+          // overlays drawn on top of another surface (polygonOffset: carpet inlays, decals) sit a
+          // few mm above it and would shadow it in the bake; the props' own parts stay (they need their map)
+          if (src.polygonOffset && !inBake && !o.name.startsWith("shell-")) drop.push(o);
+          const mean = meanColour(src.map);
+          const colour = src.color.clone();
+          if (mean) colour.multiply(mean);
+          let mat: Material;
+          if (src.isMeshBasicMaterial && src.lightMap && !o.name.startsWith("shell-")) {
+            // a prop already drawn with baked light (useModel's baked()): give the bake back a lit
+            // surface of its real colour, not an unlit one (a white unlit surface reads as a lamp)
+            mat = new MeshStandardMaterial({ name: src.name, color: colour, roughness: 0.8, metalness: 0, transparent: src.transparent, opacity: src.opacity, side: src.side });
+          } else {
+            const c = src.clone() as unknown as Record<string, unknown> & Material & { color?: Color };
+            for (const k of ["map", "lightMap", "aoMap", "emissiveMap", "normalMap", "roughnessMap", "metalnessMap", "alphaMap", "envMap", "bumpMap", "displacementMap", "clearcoatMap", "clearcoatNormalMap", "sheenColorMap", "sheenRoughnessMap"]) if (k in c) c[k] = null;
+            if (c.color) c.color.copy(colour);
+            mat = c;
+          }
+          (m as { material: unknown }).material = mat;
+        }
+        for (const ch of o.children) visit(ch, inBake);
+      };
+      visit(copy, false);
+      for (const o of drop) o.removeFromParent();
       new GLTFExporter().parse(
         copy,
         (glb) => {
           const bytes = new Uint8Array(glb as ArrayBuffer);
           let bin = "";
           for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-          (window as unknown as { __glb: string }).__glb = btoa(bin);
+          (window as unknown as { __glb: string; __dropped: number }).__glb = btoa(bin);
+          (window as unknown as { __dropped: number }).__dropped = drop.length;
         },
         (e) => console.error("export failed", e),
         { binary: true, onlyVisible: true, maxTextureSize: 256 },
       );
-    }, 4000);
+    }, 8000);
     return () => clearTimeout(id);
   }, [scene]);
   return null;
