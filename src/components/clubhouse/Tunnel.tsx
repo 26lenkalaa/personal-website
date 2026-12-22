@@ -13,6 +13,7 @@ import { ROOM, TUNNEL } from "./Room";
 import { tintFor, useSurface } from "./surfaces";
 import { preloadModel, useModel } from "./useModel";
 import { Optional } from "./Optional";
+import { StadiumScreen } from "./StadiumScreen";
 
 const LEN = 5;
 
@@ -291,6 +292,7 @@ export function Tunnel() {
         <TunnelModel />
       </Optional>
       <Stadium />
+      <StadiumScreen z={-LEN} />
     </Hotspot>
   );
 }

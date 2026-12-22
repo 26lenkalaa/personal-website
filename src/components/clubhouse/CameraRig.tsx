@@ -55,6 +55,14 @@ const BACK_BUTTON_PX = { phone: 60, tall: 72 };
 // (and backs out along it, still facing down it, before turning away).
 const TUNNEL_FRONT = ROOM.BACK + 1.4; // where the camera lines up, in the room
 const INSIDE = ROOM.BACK + 0.3; // camera z past this, near the axis: in the corridor
+// Contact's view is the walk-out, 2-odd metres short of the pitch. Lining up
+// aims only just inside the opening (aiming the whole way pulled the camera in
+// before it was lined up, past the light columns); once in the corridor, the
+// target walks ahead of the camera by the same gap, so it carries on down at
+// a steady pace and settles at the end. It backs out at a brisker pace.
+const MOUTH = ROOM.BACK - 0.55;
+const WALK_LEAD = INSIDE - MOUTH;
+const BACK_LEAD = 1.6;
 
 /** Glides the camera to whichever object the current page belongs to. */
 export function CameraRig() {
@@ -150,10 +158,13 @@ export function CameraRig() {
         // 0.2 m of its middle, clear of both walls.)
         const lined = 1 - MathUtils.smoothstep(off, 0.25, 1.3);
         pos.x = TUNNEL.x;
-        pos.z = TUNNEL_FRONT + (pos.z - TUNNEL_FRONT) * lined;
-      } else if (pos.z >= ROOM.BACK && inside) {
+        pos.z = TUNNEL_FRONT + (Math.max(pos.z, MOUTH) - TUNNEL_FRONT) * lined;
+      } else if (pos.z < ROOM.BACK) {
+        // In the corridor: walk on down it (see MOUTH).
+        pos.z = Math.max(pos.z, cam.z - WALK_LEAD);
+      } else if (inside) {
         // Heading out: back out along the corridor, still facing down it.
-        pos.set(TUNNEL.x, cam.y, TUNNEL_FRONT - 0.4);
+        pos.set(TUNNEL.x, cam.y, Math.min(TUNNEL_FRONT - 0.4, cam.z + BACK_LEAD));
         look.set(TUNNEL.x, cam.y - 0.15, cam.z - 4.5);
       }
     }
