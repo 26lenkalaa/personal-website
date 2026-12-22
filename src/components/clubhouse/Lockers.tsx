@@ -6,7 +6,7 @@ import { AdditiveBlending, CanvasTexture, Color, DoubleSide, MeshBasicMaterial, 
 import { LOOK } from "./looks";
 import { site } from "@/content/site";
 import { springOut, rng, useCanvasTexture, useEased, useGlowTexture, useIsAt } from "./helpers";
-import { grained, lacquer, surfaceMaterial, useSurface, type Surface } from "./surfaces";
+import { grained, lacquer, surfaceMaterial, useMetalEnvironment, useSurface, type Surface } from "./surfaces";
 
 // The lockers' and bench's oak, as it looked before the photographic texture.
 const OAK = "#8c6a4b";
@@ -200,7 +200,15 @@ const HANG: [number, number, number][] = [
 ];
 
 function Hanger({ position = [0, 1.38, -LD / 2 + 0.14] }: { position?: [number, number, number] }) {
-  const object = useModel("hanger.glb", undefined, { merge: true });
+  const metal = useMetalEnvironment();
+  // the hook's chrome reflects a lit room (see useMetalEnvironment), not the room's black open front
+  const object = useModel(
+    "hanger.glb",
+    (_, mat) => {
+      if (mat.name === "Chrome") mat.envMap = metal;
+    },
+    { merge: true },
+  );
   return <primitive object={object} position={position} />;
 }
 preloadModel("hanger.glb");
@@ -414,8 +422,13 @@ function leather(mat: MeshStandardMaterial, vinyl: Surface) {
 }
 
 function LockerModel({ index, oak, timber, vinyl, back, mine }: { index: number; oak: Surface; timber: Surface; vinyl: Surface; back: Texture; mine: boolean }) {
+  const metal = useMetalEnvironment();
   const object = useModel("locker.glb", (mesh, mat) => {
     mesh.receiveShadow = true;
+    // the rail, hooks and brackets: polished chrome reflecting a lit room (see
+    // useMetalEnvironment); with the room's own reflections they mirrored its
+    // black open front and read as dark grey rods
+    if (mat.name === "Chrome") mat.envMap = metal;
     // the rail sits in line with the shirts, so the hanger hooks rest on it
     if (mesh.name === "Rail" || mesh.name === "RailBrackets") mesh.position.z -= 0.05;
     if (mat.name === "Back") {
@@ -515,8 +528,14 @@ function Locker({ index, oak, timber, vinyl, back }: { index: number; oak: Surfa
 }
 
 function BenchModel({ oak, vinyl }: { oak: Surface; vinyl: Surface }) {
+  const metal = useMetalEnvironment();
   const object = useModel("bench.glb", (mesh, mat) => {
     mesh.receiveShadow = true;
+    // the brushed steel legs pick up the lit room, not the dark front (see useMetalEnvironment)
+    if (mat.name === "Steel") {
+      mat.envMap = metal;
+      mat.envMapIntensity = 1.4;
+    }
     if (mat.name === "Oak") return surfaceMaterial(oak, { color: OAK, roughness: 0.5, varnish: 0.45 });
     if (mat.name === "Leather" && mat instanceof MeshStandardMaterial) return leather(mat, vinyl);
     // the strip glows, unlit, as before

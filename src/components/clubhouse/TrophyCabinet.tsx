@@ -172,8 +172,15 @@ const DECK = "#e3d9c3";
  */
 function CabinetModel({ walnut }: { walnut: Surface }) {
   const open = useEased(useIsAt("/projects"), 3);
+  const metal = useMetalEnvironment();
   const object = useModel("cabinet.glb", (mesh, mat) => {
     mesh.receiveShadow = true;
+    // the brass handles and plaque rails: satin brass reflecting a lit room (see useMetalEnvironment)
+    if (mat.name === "Brass") {
+      mat.envMap = metal;
+      mat.color.setRGB(0.8, 0.56, 0.22);
+      mat.envMapIntensity = 1.5;
+    }
     if (mat.name === "Walnut") return surfaceMaterial(walnut, { color: "#5a3b24", roughness: 0.4, varnish: 0.6 });
     if (mat.name === "Backing") return new MeshStandardMaterial({ color: BACKING, roughness: 0.9 });
     if (mat.name === "Deck") return new MeshStandardMaterial({ color: DECK, roughness: 0.92 });
