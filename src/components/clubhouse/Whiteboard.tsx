@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { MeshStandardMaterial, type Group, type Texture } from "three";
 import { site } from "@/content/site";
-import { C, display, springOut, text, useCanvasTexture, useEased, useIsAt } from "./helpers";
+import { C, display, springOut, useCanvasTexture, useEased, useIsAt } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
 import { crispMaps, preloadModel, useModel } from "./useModel";
@@ -168,7 +168,7 @@ function usePitchTexture() {
     lane(at("GitHub Actions"), [px + pw * 0.56, py + ph * 0.93], -40, true);
     // the coach's notes, in marker
     ctx.fillStyle = marker;
-    ctx.font = `400 40px ${getComputedStyle(document.documentElement).getPropertyValue("--nf-marker").trim() || "cursive"}`;
+    ctx.font = `600 40px ${getComputedStyle(document.documentElement).getPropertyValue("--font-barlow").trim() || "cursive"}`;
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
     ctx.save();
@@ -187,15 +187,16 @@ function usePitchTexture() {
     // skill labels under each magnet
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = text(28, 700);
+    ctx.font = display(42, 700);
+    ctx.letterSpacing = "1px";
     FORMATION.forEach(([fx, fy], i) => {
       const label = site.skills[i] ?? "";
       const x = px + pw * fx;
-      const y = py + ph * fy + 52;
-      const tw = ctx.measureText(label).width + 22;
-      ctx.fillStyle = "rgba(8,20,48,0.72)";
+      const y = py + ph * fy + 60;
+      const tw = ctx.measureText(label).width + 28;
+      ctx.fillStyle = "rgba(8,20,48,0.86)";
       ctx.beginPath();
-      ctx.roundRect(x - tw / 2, y - 18, tw, 36, 5);
+      ctx.roundRect(x - tw / 2, y - 25, tw, 50, 5);
       ctx.fill();
       ctx.fillStyle = "#fff";
       ctx.fillText(label, x, y + 1);

@@ -10,6 +10,7 @@ import {
   DoubleSide,
   Matrix4,
   MeshBasicMaterial,
+  RepeatWrapping,
   SRGBColorSpace,
   type BufferGeometry,
   type InstancedMesh,
@@ -427,6 +428,13 @@ function Wall({
   // photographed plaster's texture, 1.6 m per repeat, tinted the wall colour
   const plaster = useSurface("plaster", [length / 1.6, H / 1.6]);
   const tint = useMemo(() => tintFor("plaster", LOOK.wall ?? C.wall), []);
+  // lacquered wall panels, 1.2 m wide, for the satin look
+  const panels = useMemo(() => {
+    const t = getPanelTexture().clone();
+    t.repeat.set(length / 1.2, 1);
+    t.needsUpdate = true;
+    return t;
+  }, [length]);
   const oak = useSurface("oak", [length / 2, 0.2], 0.5);
   const glow = useGlowTexture();
   return (
@@ -436,14 +444,16 @@ function Wall({
         {LOOK.walls === "satin" ? (
           // satin paint: the same baked light, plus a soft sheen from the spots and
           // the room's own reflections (flat unlit plaster read as chalky)
-          <meshStandardMaterial
-            map={plaster.map}
+          <meshPhysicalMaterial
+            map={panels}
             color={tint}
-            roughness={0.42}
+            roughness={0.38}
             metalness={0}
-            envMapIntensity={0.55}
+            clearcoat={0.55}
+            clearcoatRoughness={0.22}
+            envMapIntensity={0.6}
             lightMap={light}
-            lightMapIntensity={lightmapIntensity(`shell-wall-${name}` as LightmapName) * 0.88}
+            lightMapIntensity={lightmapIntensity(`shell-wall-${name}` as LightmapName) * 0.86}
           />
         ) : (
           <meshBasicMaterial map={plaster.map} color={tint} lightMap={light} lightMapIntensity={lightmapIntensity(`shell-wall-${name}` as LightmapName)} />
@@ -464,6 +474,41 @@ function Wall({
       </mesh>
     </group>
   );
+}
+
+let panelTexture: CanvasTexture | null = null;
+/**
+ * One lacquered wall panel, full height: a recessed joint down its edge (a
+ * shadow line with a lit lip beside it), a reveal at door-head height and a
+ * faint vertical sheen, so the walls read as fitted panelling, not plaster.
+ */
+function getPanelTexture() {
+  if (!panelTexture) {
+    panelTexture = canvasTexture(512, 1024, (ctx) => {
+      ctx.fillStyle = "#d6d3cc";
+      ctx.fillRect(0, 0, 512, 1024);
+      // a soft sheen down the middle of the panel
+      const g = ctx.createLinearGradient(0, 0, 512, 0);
+      g.addColorStop(0, "rgba(255,255,255,0)");
+      g.addColorStop(0.5, "rgba(255,255,255,0.07)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 1024);
+      // the joint at the panel edge
+      ctx.fillStyle = "rgba(40,38,36,0.55)";
+      ctx.fillRect(0, 0, 5, 1024);
+      ctx.fillStyle = "rgba(255,255,255,0.35)";
+      ctx.fillRect(5, 0, 2, 1024);
+      // the reveal at door-head height (2.3 m of the 3.4 m wall)
+      const y = Math.round((1 - 2.3 / ROOM.H) * 1024);
+      ctx.fillStyle = "rgba(40,38,36,0.5)";
+      ctx.fillRect(0, y, 512, 4);
+      ctx.fillStyle = "rgba(255,255,255,0.3)";
+      ctx.fillRect(0, y + 4, 512, 2);
+    });
+    panelTexture.wrapS = RepeatWrapping;
+  }
+  return panelTexture;
 }
 
 let shadeTexture: CanvasTexture | null = null;

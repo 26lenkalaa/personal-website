@@ -313,37 +313,6 @@ function StatSheet() {
   return <Sheet map={map} size={[0.34, 0.391]} position={[0.37, 1.83]} tilt={0.03} />;
 }
 
-/** A ticket stub, torn at the perforation. */
-function Ticket() {
-  const map = useTornPaper(480, 200, 77, (ctx, w, h) => {
-    newsprint(ctx, w, h, 9, "#efe3c4");
-    ctx.fillStyle = C.navy;
-    ctx.fillRect(0, 0, 90, h);
-    ctx.save();
-    ctx.translate(52, h / 2);
-    ctx.rotate(-Math.PI / 2);
-    ctx.fillStyle = C.gold;
-    ctx.font = pageFont("--font-barlow", 700, 26, "sans-serif");
-    ctx.textAlign = "center";
-    ctx.letterSpacing = "4px";
-    ctx.fillText("ADMIT ONE", 0, 8);
-    ctx.restore();
-    ctx.fillStyle = C.navy;
-    ctx.font = pageFont("--font-barlow", 700, 32, "sans-serif");
-    ctx.letterSpacing = "5px";
-    ctx.fillText("CLUBHOUSE", 116, 62);
-    ctx.font = pageFont("--font-barlow", 600, 22, "sans-serif");
-    ctx.letterSpacing = "3px";
-    ctx.fillStyle = "rgba(19,34,87,0.7)";
-    ctx.fillText("NORTH STAND · ROW 19 · SEAT 19", 116, 108);
-    ctx.fillText("KICK-OFF 20:00", 116, 146);
-    // perforation
-    ctx.fillStyle = "rgba(0,0,0,0.25)";
-    for (let y = 8; y < h; y += 14) ctx.fillRect(w - 18, y, 3, 6);
-  });
-  return <Sheet map={map} size={[0.3, 0.125]} position={[0.4, 1.4]} tilt={-0.08} pin={C.gold} />;
-}
-
 /** A team polaroid: the squad lined up on a floodlit pitch, as a small instant print. */
 function Polaroid() {
   const map = useCanvasTexture(300, 360, (ctx, w, h) => {
@@ -381,7 +350,7 @@ function Polaroid() {
     ctx.fillStyle = "rgba(255,230,190,0.12)";
     ctx.fillRect(px, py, pw, ph);
     ctx.fillStyle = "#1d3aa0";
-    ctx.font = pageFont("--nf-marker", 400, 30, "cursive");
+    ctx.font = pageFont("--font-barlow", 600, 30, "cursive");
     ctx.fillText("the lads, 2026", 30, h - 36);
   });
   return <Sheet map={map} size={[0.19, 0.228]} position={[0.03, 1.9]} tilt={-0.07} pin={C.gold} />;
@@ -401,10 +370,10 @@ function Note() {
       ctx.stroke();
     }
     ctx.fillStyle = "#1d3aa0";
-    ctx.font = pageFont("--nf-marker", 400, 30, "cursive");
+    ctx.font = pageFont("--font-barlow", 600, 30, "cursive");
     ctx.fillText("More posts", 22, 62);
     ctx.fillText("coming soon", 22, 98);
-    ctx.font = pageFont("--nf-marker", 400, 22, "cursive");
+    ctx.font = pageFont("--font-barlow", 600, 22, "cursive");
     ctx.fillText("- A.L.", 180, 150);
   });
   return <Sheet map={map} size={[0.24, 0.16]} position={[0.06, 1.3]} tilt={0.06} pin="#7fb2ff" />;
@@ -652,7 +621,6 @@ export function BootRoom() {
         <Clipping key={post.slug} post={post} index={i} />
       ))}
       <StatSheet />
-      <Ticket />
       <Note />
       <Polaroid />
 

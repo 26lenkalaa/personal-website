@@ -45,16 +45,16 @@ export function Wear() {
   return (
     <>
       {/* the locker run and the bench in front of it */}
-      <Contact x={0} z={lockersZ + 0.05} w={4.8} d={0.6} opacity={0.35} />
-      <Contact x={0} z={lockersZ + 0.55} w={4.75} d={0.5} opacity={0.3} />
+      <Contact x={0} z={lockersZ + 0.05} w={4.8} d={0.6} opacity={0.52} />
+      <Contact x={0} z={lockersZ + 0.55} w={4.75} d={0.5} opacity={0.45} />
       {/* trophy cabinet */}
-      <Contact x={3.75} z={lockersZ} w={1.55} d={0.55} opacity={0.42} />
+      <Contact x={3.75} z={lockersZ} w={1.55} d={0.55} opacity={0.63} />
       {/* boot-room wall */}
-      <Contact x={-4.3} z={-2.2} w={1.85} d={0.48} ry={Math.PI / 2 - 0.25} opacity={0.42} />
+      <Contact x={-4.3} z={-2.2} w={1.85} d={0.48} ry={Math.PI / 2 - 0.25} opacity={0.63} />
       {/* tactics board's castors */}
-      <Contact x={4.35} z={-1.3} w={1.9} d={0.55} ry={-(Math.PI / 2 - 0.25)} opacity={0.22} />
+      <Contact x={4.35} z={-1.3} w={1.9} d={0.55} ry={-(Math.PI / 2 - 0.25)} opacity={0.33} />
       {/* the kit bag by the bench */}
-      <Contact x={2.2} z={lockersZ + 1.17} w={0.6} d={0.3} ry={-0.42} opacity={0.55} />
+      <Contact x={2.2} z={lockersZ + 1.17} w={0.6} d={0.3} ry={-0.42} opacity={0.8} />
     </>
   );
 }

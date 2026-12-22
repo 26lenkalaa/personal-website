@@ -39,7 +39,7 @@ function webGLSupport(): "none" | "software" | "gpu" {
 function loadRoomFonts() {
   const root = getComputedStyle(document.documentElement);
   const face = (v: string) => root.getPropertyValue(v).trim();
-  const wanted = [`700 64px ${face("--font-barlow")}`, `500 64px ${face("--font-barlow")}`, `700 64px ${face("--font-cormorant")}`, `400 64px ${face("--nf-marker")}`];
+  const wanted = [`700 64px ${face("--font-barlow")}`, `500 64px ${face("--font-barlow")}`, `700 64px ${face("--font-cormorant")}`];
   for (const f of Object.values(TYPE)) wanted.push(`${f.weight} 64px ${face(f.family)}`);
   return Promise.all(wanted.map((f) => document.fonts.load(f).catch(() => []))).then(() => document.fonts.ready);
 }

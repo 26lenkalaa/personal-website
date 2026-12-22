@@ -31,7 +31,8 @@
   --radius-xl: 5px;
   --radius-2xl: 5px;
   --radius-3xl: 6px;
-  --font-marker: var(--nf-marker);
+  /* the coach's notes: the league face too (two typefaces in all) */
+  --font-marker: var(--font-barlow);
 }
 
 html,

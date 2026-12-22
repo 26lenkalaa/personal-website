@@ -99,7 +99,7 @@ export function FocusCard({
           <h1 className="mt-1 font-display text-[34px] font-bold leading-[1.05]">
             {title}
           </h1>
-          <div className="mt-3 text-[15px] leading-relaxed text-navy/75">{children}</div>
+          <div className="mt-3 text-[16px] font-medium leading-relaxed text-navy/90">{children}</div>
 
           <AnimatePresence initial={false}>
             {expanded && more && (
@@ -111,7 +111,7 @@ export function FocusCard({
                 transition={{ duration: 0.3 }}
                 className="overflow-hidden"
               >
-                <div className="mt-6 border-t border-navy/10 pt-6 text-[15px] leading-relaxed text-navy/75">
+                <div className="mt-6 border-t border-navy/10 pt-6 text-[16px] font-medium leading-relaxed text-navy/90">
                   {more}
                 </div>
               </m.div>

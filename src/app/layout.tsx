@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Barlow_Condensed, Cormorant_Garamond, Permanent_Marker } from "next/font/google";
+import { Barlow_Condensed, Cormorant_Garamond } from "next/font/google";
 import "./globals.css";
 import { ClubhouseCanvas } from "@/components/clubhouse/ClubhouseCanvas";
 import { HUD } from "@/components/HUD";
@@ -15,9 +15,6 @@ import { siteDescription } from "@/lib/pageMetadata";
 // numbers, wall signs and the motto. Loaded by the room before it draws.
 const barlow = Barlow_Condensed({ variable: "--font-barlow", subsets: ["latin"], weight: ["500", "600", "700", "800"] });
 const cormorant = Cormorant_Garamond({ variable: "--font-cormorant", subsets: ["latin"], weight: ["400", "500", "600", "700"] });
-// The personal touches: a marker for the team sheet and labels, in block capitals
-// the way a coach writes.
-const marker = Permanent_Marker({ variable: "--nf-marker", subsets: ["latin"], weight: "400", preload: false });
 
 const description = siteDescription;
 const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -57,7 +54,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${barlow.variable} ${cormorant.variable} ${marker.variable} antialiased`}
+      className={`${barlow.variable} ${cormorant.variable} antialiased`}
     >
       <body className="bg-night font-sans text-lily">
         <Providers>

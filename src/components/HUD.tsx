@@ -129,12 +129,7 @@ export function HUD() {
                 ))}
               </ul>
               <nav className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium md:hidden">
-                <Link href="/projects" className="text-lily underline decoration-lily/30 underline-offset-4">
-                  Projects
-                </Link>
-                <Link href="/resume" className="text-lily/80 underline decoration-lily/20 underline-offset-4">
-                  Resume
-                </Link>
+                {/* Projects and Resume are in the bottom bar already; only the way out of the room here */}
                 <Link href="/simple" className="text-lily/80 underline decoration-lily/20 underline-offset-4">
                   Simple view
                 </Link>
@@ -192,7 +187,10 @@ export function HUD() {
             >
               {/* Only over the room itself, once it's on screen: not on a "not found"
                   page (its card sits here) or where the room couldn't load. */}
-              {pathname === "/" && roomReady && <p className="text-xs text-lily/60">Click anything in the room</p>}
+              {pathname === "/" && roomReady && <p className="font-label text-[15px] font-semibold tracking-[0.04em] text-lily/85">
+                  <span className="pointer-coarse:hidden">Click</span>
+                  <span className="hidden pointer-coarse:inline">Tap</span> anything in the room
+                </p>}
               <nav className="pointer-events-auto flex flex-wrap justify-center rounded-[3px] border border-lily/10 bg-navy-deep font-label text-[15px] tracking-[0.03em]">
                 {stations.map((s) => (
                   <Link
