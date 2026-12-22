@@ -14,7 +14,6 @@ import { LOOK } from "./looks";
 import { PrintEffect } from "./PrintEffect";
 import { WarmthEffect } from "./WarmthEffect";
 import { Ball } from "./Ball";
-import { CentreTable } from "./CentreTable"; // TEMP-TABLE
 import { BootRoom } from "./BootRoom";
 import { CameraRig } from "./CameraRig";
 import { Lockers } from "./Lockers";
@@ -267,7 +266,6 @@ export default function Scene({ software = false }: { software?: boolean }) {
         {/* not in software rendering, where every capture is drawn on the CPU */}
         <RoomReflections active={ready && !software} onCaptured={setBounce} />
         <Ball />
-        <CentreTable /> {/* TEMP-TABLE */}
         {/* Soft reflections for the metal and gold, generated locally */}
         <Environment resolution={128} frames={1} environmentIntensity={0.45}>
           <Lightformer intensity={3} position={[0, 4, 0]} rotation-x={Math.PI / 2} scale={[8, 4, 1]} />

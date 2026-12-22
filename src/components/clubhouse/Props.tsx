@@ -123,11 +123,10 @@ preloadModel("clock.glb");
 
 /** Everything that makes the room feel lived-in. */
 export function Props() {
-  const { HALF } = ROOM;
   return (
     <>
-      {/* over the boot-room wall */}
-      <group position={[-HALF + 0.03, 2.8, -2.2]} rotation-y={Math.PI / 2}>
+      {/* on the back wall above the trophy cabinet, like a dressing-room clock over a doorway */}
+      <group position={[3.75, 2.92, ROOM.BACK + 0.03]}>
         <Clock position={[0, 0, 0]} />
       </group>
     </>

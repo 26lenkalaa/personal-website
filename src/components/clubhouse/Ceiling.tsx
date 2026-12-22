@@ -19,7 +19,6 @@ import {
   Vector2,
   type InstancedMesh,
 } from "three";
-import { drawCrestBadge } from "@/lib/crest";
 import { rng } from "./helpers";
 
 /*
@@ -41,7 +40,7 @@ const DEPTH = FRONT - BACK;
 const MID_Z = (FRONT + BACK) / 2;
 
 /** The recessed tray: its footprint on the ceiling and how deep it goes. */
-export const COFFER = { x0: -2.5, x1: 2.5, z0: -3.3, z1: 2.7, depth: 0.3 };
+export const COFFER = { x0: -2.2, x1: 2.2, z0: -3.0, z1: 1.6, depth: 0.16 };
 
 /** A texture drawn once from a 2D draw function (module-level, shared). */
 function canvasTexture(
@@ -411,8 +410,6 @@ export function Soffit() {
 
 // ---------------------------------------------------------------- the tray and its cove
 
-/** The tray's LED: a soft club blue, low, like Man Utd's red cove in the club's own colours. */
-const COVE = new Color("#4a7bff");
 
 /** The tray ceiling: deep navy, with the cove's light washing in from every edge. */
 function trayTexture(w: number, d: number) {
@@ -420,7 +417,8 @@ function trayTexture(w: number, d: number) {
   return canvasTexture(Math.round(w * px), Math.round(d * px), (ctx) => {
     const W = Math.round(w * px);
     const D = Math.round(d * px);
-    ctx.fillStyle = "#121b3c";
+    // a softly lit recess, a shade deeper than the ceiling around it (navy read as a hole)
+    ctx.fillStyle = "#6d7690";
     ctx.fillRect(0, 0, W, D);
     ctx.globalCompositeOperation = "lighter";
     const reach = 0.9 * px;
@@ -441,9 +439,9 @@ function trayTexture(w: number, d: number) {
     ];
     for (const [x0, y0, x1, y1, rx, ry, rw, rh] of edges) {
       const g = ctx.createLinearGradient(x0, y0, x1, y1);
-      g.addColorStop(0, "rgba(70,110,230,0.55)");
-      g.addColorStop(0.3, "rgba(50,80,190,0.2)");
-      g.addColorStop(1, "rgba(30,50,140,0)");
+      g.addColorStop(0, "rgba(120,150,255,0.35)");
+      g.addColorStop(0.35, "rgba(110,140,240,0.1)");
+      g.addColorStop(1, "rgba(100,130,230,0)");
       ctx.fillStyle = g;
       ctx.fillRect(rx, ry, rw, rh);
     }
@@ -459,147 +457,20 @@ function coveTexture() {
   coveTex ??= canvasTexture(4, 128, (ctx) => {
     // drawn top (y=0) to bottom (y=128); the plane's v runs bottom-up, flipY handles it
     const g = ctx.createLinearGradient(0, 0, 0, 128);
-    g.addColorStop(0, "#26346c");
-    g.addColorStop(0.45, "#3d5bbd");
-    g.addColorStop(0.72, "#7a9cff");
-    g.addColorStop(0.8, "#e6eeff");
-    g.addColorStop(0.9, "#ffffff");
-    g.addColorStop(0.95, "#9ab4ff");
-    g.addColorStop(1, "#3a4f9a");
+    // a fine club-blue LED line at the lip, with only a short wash up the tray wall
+    g.addColorStop(0, "#6d7690");
+    g.addColorStop(0.6, "#7a88b4");
+    g.addColorStop(0.82, "#9fb4ff");
+    g.addColorStop(0.9, "#e4ebff");
+    g.addColorStop(0.96, "#9fb4ff");
+    g.addColorStop(1, "#5d6a94");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 4, 128);
   });
   return coveTex;
 }
 
-/** The crest, drawn large on a transparent canvas. */
-let crestTex: CanvasTexture | undefined;
-function crestTexture() {
-  if (!crestTex) {
-    const font =
-      getComputedStyle(document.documentElement)
-        .getPropertyValue("--font-cormorant")
-        .trim() || "serif";
-    crestTex = canvasTexture(1024, 1228, (ctx) => {
-      drawCrestBadge(ctx, 512, 614, 1000, { font });
-    });
-  }
-  return crestTex;
-}
 
-/** The glow round the light box: full under the box, fading out past its rim. */
-let rimGlowTex: CanvasTexture | undefined;
-function rimGlowTexture() {
-  rimGlowTex ??= canvasTexture(256, 256, (ctx) => {
-    const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
-    g.addColorStop(0, "rgb(255,255,255)");
-    g.addColorStop(0.62, "rgb(255,255,255)");
-    for (let i = 1; i <= 8; i++) {
-      const v = Math.round(255 * (1 - i / 8) ** 1.8);
-      g.addColorStop(0.62 + (0.38 * i) / 8, `rgb(${v},${v},${v})`);
-    }
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 256, 256);
-  });
-  return rimGlowTex;
-}
-
-/** The light box behind the crest: warm opal, brightest in the middle, with a gold rim. */
-let discTex: CanvasTexture | undefined;
-function discTexture() {
-  discTex ??= canvasTexture(512, 512, (ctx) => {
-    const g = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
-    g.addColorStop(0, "#fff6e4");
-    g.addColorStop(0.7, "#f6e2bd");
-    g.addColorStop(0.9, "#e5c58c");
-    g.addColorStop(0.935, "#c9a55a");
-    g.addColorStop(0.965, "#f1d897");
-    g.addColorStop(1, "#8d6e33");
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(256, 256, 255, 0, Math.PI * 2);
-    ctx.fill();
-  });
-  return discTex;
-}
-
-/**
- * The illuminated crest, set in the tray like Atlético's: the crest on a round
- * warm light box, with a halo on the tray around it. The overview camera
- * sees the ceiling at only about 13 degrees, where a crest flat on the ceiling
- * squashed to a sliver, so the light box is tipped ~15 degrees towards the
- * room, its near edge tucked up into the tray.
- */
-const CREST_TILT = (15 * Math.PI) / 180;
-const DISC_R = 0.98;
-
-function CeilingCrest({ z }: { z: number }) {
-  const crest = crestTexture();
-  const disc = discTexture();
-  const top = H + COFFER.depth;
-  // the disc's near edge just under the tray ceiling
-  const y = top - 0.03 - DISC_R * Math.sin(CREST_TILT);
-  return (
-    <>
-      {/* its backlight spilling across the tray ceiling round it */}
-      <mesh
-        position={[0, top - 0.004, z - 0.35]}
-        rotation-x={Math.PI / 2}
-        renderOrder={2}
-      >
-        <planeGeometry args={[3.6, 3.6]} />
-        <meshBasicMaterial
-          map={rimGlowTexture()}
-          color="#ffc070"
-          transparent
-          opacity={0.4}
-          blending={AdditiveBlending}
-          depthWrite={false}
-          toneMapped={false}
-        />
-      </mesh>
-      <group position={[0, y, z]} rotation-x={Math.PI / 2 - CREST_TILT}>
-        {/* the light box's satin-gold edge */}
-        <mesh rotation-x={Math.PI / 2} position-z={-0.02}>
-          <cylinderGeometry args={[DISC_R, DISC_R, 0.04, 64, 1, true]} />
-          <meshStandardMaterial
-            color="#b8924a"
-            metalness={0.8}
-            roughness={0.35}
-            side={DoubleSide}
-          />
-        </mesh>
-        <mesh renderOrder={3}>
-          <circleGeometry args={[DISC_R, 64]} />
-          <meshBasicMaterial
-            map={disc}
-            color={new Color(1, 0.97, 0.92).multiplyScalar(0.88)}
-            toneMapped={false}
-          />
-        </mesh>
-        {/* the crest, 1.4 m tall (the badge is 1:1.2) */}
-        <mesh position-z={0.004} renderOrder={4}>
-          <planeGeometry
-            args={[(1.4 / 1.2) * (1024 / 1000), 1.4 * (1228 / 1200)]}
-          />
-          <meshBasicMaterial
-            map={crest}
-            transparent
-            toneMapped={false}
-            color={new Color(1, 1, 1).multiplyScalar(1.08)}
-            depthWrite={false}
-          />
-        </mesh>
-      </group>
-    </>
-  );
-}
-
-/**
- * The recessed tray over the middle of the room: navy inside, an LED cove
- * line round its lip washing up its walls and across its ceiling, and the
- * crest lit at its centre. Six draws.
- */
 export function Coffer() {
   const { x0, x1, z0, z1, depth } = COFFER;
   const w = x1 - x0;
@@ -610,9 +481,7 @@ export function Coffer() {
   const cove = useMemo(() => {
     const m = new MeshBasicMaterial({
       map: coveTexture(),
-      color: COVE.clone()
-        .lerp(new Color(1, 1, 1), 0.5)
-        .multiplyScalar(0.92),
+      color: new Color(0.82, 0.84, 0.92), // a touch gentler than full strength
       toneMapped: false,
     });
     return m;
@@ -638,7 +507,6 @@ export function Coffer() {
       <mesh position={[x1, yMid, cz]} rotation-y={-Math.PI / 2} material={cove}>
         <planeGeometry args={[d, depth]} />
       </mesh>
-      <CeilingCrest z={cz - 0.2} />
     </group>
   );
 }

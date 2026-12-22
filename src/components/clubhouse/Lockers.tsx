@@ -18,7 +18,7 @@ import { Boot, COLOURWAYS, type BootStyle } from "./Boot";
 import { Honour } from "./Honours";
 import { crispOnCompile, preloadModel, useModel } from "./useModel";
 import { Optional } from "./Optional";
-import { Cap, CrestPlate, DressShirt, FoldedKit, HungHeadphones, LeaningShinPads, SuitBag, TowelRoll, TrackJacket, TrainingTop, WashBag } from "./LockerKit";
+import { Cap, ShelfHeadphones, ShelfShinPads } from "./LockerKit";
 
 const N = 5;
 const LW = 0.92;
@@ -158,47 +158,18 @@ function Hanger() {
 }
 preloadModel("hanger.glb");
 
-/**
- * What each player keeps in his locker, so no two read alike (and the row
- * isn't symmetrical): a second garment behind the shirt, something on a hook
- * or the shelf, and his kit folded on the seat. Mine stays clear in front, so
- * my shirt can lift out.
- */
-function Kit({ index }: { index: number }) {
-  const { number, name } = PLAYERS[index];
-  // the folded kit sits on the side of the seat the trophy (or laptop) leaves free
-  const fold = [0.25, -0.26, 0.24, -0.25, -0.26][index];
-  const turn = [-0.08, 0.1, 0.04, -0.12, 0.07][index];
-  return (
-    <>
-      <FoldedKit number={number} name={name} x={fold} turn={turn} />
-      {index === 0 && (
-        <>
-          <SuitBag x={-0.12} />
-          <HungHeadphones side={1} />
-        </>
-      )}
-      {index === 1 && (
-        <>
-          <DressShirt x={0.11} />
-          <TowelRoll x={-0.19} />
-        </>
-      )}
-      {index === 2 && <WashBag x={0.2} />}
-      {index === 3 && (
-        <>
-          <TrackJacket side={-1} />
-          <Cap />
-        </>
-      )}
-      {index === 4 && (
-        <>
-          <TrainingTop x={-0.13} />
-          <LeaningShinPads x={0.26} />
-        </>
-      )}
-    </>
-  );
+/** What sits on each player's top shelf: just one thing, as before. */
+function ShelfItem({ index }: { index: number }) {
+  switch (index) {
+    case 1:
+      return <ShelfHeadphones />;
+    case 3:
+      return <Cap />;
+    case 4:
+      return <ShelfShinPads />;
+    default:
+      return null;
+  }
 }
 
 /** My shirt: hangs in the locker, then lifts out towards you on the About page, back facing out. */
@@ -213,9 +184,9 @@ function MyShirt() {
     const k = springOut(t.current);
     // hanging spot -> floating just in front of the locker, with a gentle bob,
     // turning round on the way to show the front: the club crest and the sponsor
-    g.position.set(0, 1.38 + k * 0.12 + Math.sin(state.clock.elapsedTime * 1.6) * 0.012 * k, -LD / 2 + 0.14 + k * 0.8);
+    g.position.set(0, 1.38 + k * 0.12 + Math.sin(state.clock.elapsedTime * 1.6) * 0.012 * k, -LD / 2 + 0.14 + k * 1.05);
     g.rotation.y = k * Math.PI;
-    g.scale.setScalar(1 + k * 0.1);
+    g.scale.setScalar(1 + k * 0.28);
   });
 
   return (
@@ -410,7 +381,7 @@ function Locker({ index, oak, vinyl, back }: { index: number; oak: Surface; viny
       <Optional>
         <LockerModel index={index} oak={oak} vinyl={vinyl} back={back} mine={mine} />
       </Optional>
-      <Kit index={index} />
+      <ShelfItem index={index} />
       {/* the hanger stays on the rail when my shirt lifts out */}
       <Optional>
         <Hanger />
@@ -418,13 +389,12 @@ function Locker({ index, oak, vinyl, back }: { index: number; oak: Surface; viny
       {LOOK.backlight ? <Backlight strength={mine ? 1.3 : 1} shirt={!mine} /> : <LightCone strength={mine ? 1.8 : 1} />}
       <Nameplate number={PLAYERS[index].number} name={PLAYERS[index].name} mine={mine} />
       {/* the club crest on a small plate hung under the nameplate */}
-      <CrestPlate y={LH - 0.2 - 0.053} z={LD / 2 + 0.012} />
 
       {mine ? (
         <>
           <MyShirt />
           {/* low and in front, so it lights the shirt without blowing out the nameplate */}
-          <pointLight position={[0, 1.5, 0.45]} intensity={0.6} distance={2} color="#e8efff" />
+          <pointLight position={[0, 1.5, 0.45]} intensity={0.35} distance={2} color="#e8efff" />
         </>
       ) : (
         <>

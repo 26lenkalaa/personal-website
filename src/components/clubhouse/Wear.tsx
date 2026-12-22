@@ -15,7 +15,7 @@ import { tintFor, useSurface } from "./surfaces";
 /**
  * The room in use rather than fresh from the showroom: soft contact shadows
  * that settle the furniture and the loose kit onto the floor, and what's
- * woven into the carpet (the club-navy border and the big crest in the middle),
+ * woven into the carpet (the club-navy border and the crest in the middle),
  * plus the bench LED's glow on the pile. The floor itself stays pristine; the
  * wear is on the kit (muddy boots).
  */
@@ -58,7 +58,7 @@ const DEPTH = ROOM.FRONT - ROOM.BACK;
  * Flat rectangles on the floor (x0, x1, z0, z1 in metres), with the carpet's
  * pile laid in world space (uv) and the floor's own baked light map's layout
  * (uv1), so whatever is woven in sits under exactly the same light as the
- * carpet around it. `uv` can instead span each rectangle 0-1 (for a picture).
+ * carpet around it. With `picture`, uv instead spans each rectangle 0-1.
  */
 function floorRects(rects: [number, number, number, number][], picture = false) {
   const pos: number[] = [];
@@ -104,8 +104,7 @@ function useFloorLight(): Texture {
 }
 
 // The floor's baked light brightens the carpet's charcoal tint to the grey it
-// reads as on screen (CARPET_SEEN). Colours woven into it (the border, the
-// crest) are scaled by the same ratio, so they read as their true colour
+// reads as on screen (CARPET_SEEN). Colours woven into it (the border) are scaled by the same ratio, so they read as their true colour
 // beside it instead of washed out.
 const CARPET_SEEN = new Color("#6c6d70");
 const LIT = new Color(LOOK.floorTint ?? "#2b2d31").g / CARPET_SEEN.g;
@@ -142,24 +141,25 @@ function CarpetBorder({ light }: { light: Texture }) {
   );
 }
 
-// The big crest in the carpet, like Anfield's: about 2.3 m across, between the
-// bench and the team table, so it reads over the table from the overview.
-const CREST = { width: 2.3, z: -1.6 };
+// The club crest woven into the carpet, centred in the open floor between the
+// bench and the overview camera: about 2.2 m across.
+const CREST = { width: 2.2, z: 0.6 };
+// dyed a shade darker than full brightness: muted, so it reads as tufted pile, not a decal
+const CREST_DYE = 0.55;
 
 /**
- * The club crest woven into the carpet in full colour (navy shield, gold rim
- * and reeds, the initials' banner), lit by the floor's baked light. The pile
- * (CarpetPile) runs over it like the rest of the carpet, so it reads as tufted
- * carpet rather than a sticker.
+ * The club crest woven into the carpet (navy shield, gold rim and reeds, the
+ * initials' banner) in muted dyes, lit by the floor's baked light. The pile
+ * (CarpetPile) runs over it like the rest of the carpet, so it reads as an
+ * inlaid carpet crest rather than a sticker.
  */
 function FloorCrest({ light }: { light: Texture }) {
   const h = CREST.width * 1.2;
   const texture = useCanvasTexture(1000, 1200, (ctx, w, ch) => {
     const serif = getComputedStyle(document.documentElement).getPropertyValue("--font-cormorant").trim() || "Georgia, serif";
-    // dyed fibre, not thread: a softer, less metallic gold than the shirt's
     drawCrestBadge(ctx, w / 2, ch / 2, w * 0.985, {
       font: serif,
-      colours: { shield: "#101c4a", edge: "#c29c55", reed: "#c9a35c", letters: "#e3c47f" },
+      colours: { shield: "#18234a", field: "#1e2a55", edge: "#a88d5e", reed: "#ad9262", letters: "#c4ad80", light: "#c2a774", deep: "#7c6238" },
     });
   });
   const geometry = useMemo(
@@ -170,7 +170,7 @@ function FloorCrest({ light }: { light: Texture }) {
     <mesh geometry={geometry} position-y={0.003} renderOrder={0}>
       <meshBasicMaterial
         map={texture}
-        color={[LIT, LIT, LIT]}
+        color={[LIT * CREST_DYE, LIT * CREST_DYE, LIT * CREST_DYE]}
         lightMap={light}
         lightMapIntensity={lightmapIntensity("shell-floor")}
         transparent
@@ -186,7 +186,7 @@ function FloorCrest({ light }: { light: Texture }) {
 // tint in looks.ts is set brighter to make up for it.
 const PILE_MEAN = 0.84;
 
-/** The photographed pile, re-mapped as a multiplier: stronger loops and a faint front-to-back stripe in the weave. */
+/** The photographed pile, re-mapped as a multiplier: slightly stronger loops. */
 function makePileTexture(image: CanvasImageSource & { width: number; height: number }) {
   const size = 512;
   const c = document.createElement("canvas");
@@ -203,10 +203,8 @@ function makePileTexture(image: CanvasImageSource & { width: number; height: num
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const k = y * size + x;
-      // loops 1.5x as pronounced as the photo, which averaged out flat from across the room
-      let v = 1 + 1.5 * ((d[k * 4] - mean) / mean);
-      // a soft rib every 5 cm (ten per 50 cm tile), running towards the back wall
-      v *= 1 - 0.035 * (0.5 + 0.5 * Math.cos((x / size) * Math.PI * 2 * 10));
+      // loops a little more pronounced than the photo, which averaged out flat from across the room
+      const v = 1 + 1.25 * ((d[k * 4] - mean) / mean);
       values[k] = v;
       total += v;
     }
@@ -260,8 +258,8 @@ function makeMottleTexture() {
 
 /**
  * The carpet's pile and its unevenness, multiplied over the whole floor (and
- * the border and crest woven into it) in one pass: the photographed loops
- * made more pronounced, a faint rib, and broad soft variation, so it reads as
+ * the border woven into it) in one pass: the photographed loops
+ * made a little more pronounced, and broad soft variation, so it reads as
  * real fitted carpet up close and from the overview, matte, with no sheen.
  */
 function CarpetPile() {
@@ -327,7 +325,7 @@ function BenchGlow() {
   return (
     <mesh position={[0, 0.007, z0 + depth / 2]} rotation-x={-Math.PI / 2} renderOrder={3}>
       <planeGeometry args={[5.0, depth]} />
-      <meshBasicMaterial map={glow} color="#4f7bff" transparent opacity={0.4} blending={AdditiveBlending} depthWrite={false} />
+      <meshBasicMaterial map={glow} color="#4f7bff" transparent opacity={0.26} blending={AdditiveBlending} depthWrite={false} />
     </mesh>
   );
 }

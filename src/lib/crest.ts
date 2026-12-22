@@ -145,10 +145,12 @@ export function drawCrestBadge(
   ctx.clip();
   // three reeds: tapered stems (filled, wide at the foot, fine at the tip),
   // slim seed heads and a leaf off each
+  // mirror-symmetric about the shield's centre line: the outer reeds lean out
+  // by the same amount and reach the same height, the middle one stands straight
   const reeds: [number, number, number][] = [
-    [-0.15, -0.09, 0.2],
-    [0.0, 0.02, 0.12],
-    [0.15, 0.11, 0.22],
+    [-0.15, -0.1, 0.2],
+    [0.0, 0.0, 0.12],
+    [0.15, 0.1, 0.2],
   ];
   // each reed is three stitched pieces, drawn stem, leaf, head: each one is
   // filled and bevelled on its own, the way embroidery lays one element over another
@@ -169,8 +171,9 @@ export function drawCrestBadge(
       ctx.quadraticCurveTo(midX + foot * 0.6, h * 0.55, bx + foot, h);
       ctx.closePath();
     });
-    if (!tiny) {
-      // a leaf curling away from the stem, to a clean point
+    if (!tiny && x0 !== 0) {
+      // a leaf curling away from each outer stem, to a clean point (none on the
+      // middle one, which would lean the design to one side)
       const side = x0 >= 0 ? 1 : -1;
       const lx = midX * 0.85;
       const ly = h * 0.68;
