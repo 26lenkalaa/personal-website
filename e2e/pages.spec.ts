@@ -21,7 +21,9 @@ test.describe("project pages", () => {
       for (const img of project.images ?? []) {
         const el = page.getByAltText(img.alt).filter({ visible: true }).first();
         await expect(el).toBeVisible();
-      await el.scrollIntoViewIfNeeded(); // images load lazily, when scrolled to
+        // images load lazily, when scrolled to; scrolled directly, without waiting for
+        // the card to be "stable" (on CI's slow WebKit that wait ran past the time limit)
+        await el.evaluate((i) => i.scrollIntoView({ block: "center" }));
         // loaded, not a broken link
         await expect
           .poll(() =>
