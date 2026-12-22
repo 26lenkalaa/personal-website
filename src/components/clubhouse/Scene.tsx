@@ -17,7 +17,6 @@ import { Ball } from "./Ball";
 import { BootRoom } from "./BootRoom";
 import { CameraRig } from "./CameraRig";
 import { Lockers } from "./Lockers";
-import { SideLockers } from "./SideLockers";
 import { Personal } from "./Personal";
 import { Props } from "./Props";
 import { Room } from "./Room";
@@ -256,7 +255,6 @@ export default function Scene({ software = false }: { software?: boolean }) {
         <Room />
         <Wear />
         <Lockers />
-        <SideLockers />
         <TrophyCabinet />
         <BootRoom />
         <Whiteboard />

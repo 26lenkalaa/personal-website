@@ -125,8 +125,9 @@ preloadModel("clock.glb");
 export function Props() {
   return (
     <>
-      {/* on the back wall above the trophy cabinet, like a dressing-room clock over a doorway */}
-      <group position={[3.75, 2.92, ROOM.BACK + 0.03]}>
+      {/* on the back wall above the trophy cabinet, like a dressing-room clock over a
+          doorway: about 37 cm across, clear of the soffit above and the sign below */}
+      <group position={[3.75, 2.86, ROOM.BACK + 0.03]} scale={0.72}>
         <Clock position={[0, 0, 0]} />
       </group>
     </>

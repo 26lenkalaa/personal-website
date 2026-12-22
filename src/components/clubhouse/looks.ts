@@ -126,6 +126,9 @@ export const LOOKS: Record<string, Look> = {
   },
 };
 
+// The matchday room on a polished, softly reflective floor instead of carpet, to compare (?look=polished).
+LOOKS.polished = { ...LOOKS.matchday, floor: "polished" };
+
 // A matchday programme: navy ink on cream stock, a fine halftone, gold as a spot colour.
 LOOKS.programme = { ...current, exposure: 1.5, saturation: 0, contrast: 0.08, vignette: 0.3, post: "print" };
 

@@ -29,7 +29,7 @@ import { surfaceMaterial, tintFor, useSurface, type Surface } from "./surfaces";
 import { assetUrl } from "@/lib/assets";
 import { LightmapLoader } from "./loaders";
 import { Optional } from "./Optional";
-import { Downlights, Soffit, useCeilingGeometry, usePlasterboard } from "./Ceiling";
+import { CoveLight, Downlights, Soffit, useCeilingGeometry, usePlasterboard } from "./Ceiling";
 
 /** The baked light on the pale plasterboard, held down so the ceiling sits below the walls rather than glowing white. */
 const CEILING_GAIN = 0.55;
@@ -449,6 +449,7 @@ function CeilingLights() {
       </Optional>
       <Downlights />
       <Soffit />
+      <CoveLight />
     </>
   );
 }

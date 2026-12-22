@@ -192,6 +192,10 @@ const DOWNLIGHTS: [number, number][] = [
   ...[-2.5, 0, 2.5].flatMap((x) =>
     [4.4, 6.6].map((z) => [x, z] as [number, number]),
   ),
+  // two rows down the middle of the room, over the walkway from the door to the bench
+  ...[-1.6, 1.6].flatMap((x) =>
+    [-2.6, -0.4, 1.8].map((z) => [x, z] as [number, number]),
+  ),
 ];
 
 let downlightParts:
@@ -408,6 +412,61 @@ export function Soffit() {
         {mat}
       </mesh>
     </group>
+  );
+}
+
+// ---------------------------------------------------------------- cove light
+
+/**
+ * A hidden LED run where the soffit meets the ceiling, as in a modern club
+ * dressing room: a thin warm line of light at the soffit's edge, and the glow
+ * it throws washing across the ceiling and fading a metre in. Gives the
+ * ceiling a lit edge and a gradient instead of one flat grey. All unlit.
+ */
+const COVE_REACH = 1.0;
+let coveGlow: CanvasTexture | undefined;
+function getCoveTexture() {
+  coveGlow ??= canvasTexture(4, 128, (ctx) => {
+    // brightest at the canvas's bottom (the soffit's edge), easing out into the room
+    const g = ctx.createLinearGradient(0, 128, 0, 0);
+    for (let i = 0; i <= 8; i++) {
+      const v = Math.round(255 * (1 - i / 8) ** 2.2);
+      g.addColorStop(i / 8, `rgb(${v},${v},${v})`);
+    }
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 4, 128);
+  });
+  return coveGlow;
+}
+
+function CoveRun({ length, position, turn }: { length: number; position: [number, number, number]; turn: number }) {
+  const glow = getCoveTexture();
+  return (
+    // the soffit's edge runs along local x at z = 0; the room lies towards +z
+    <group position={position} rotation-y={turn}>
+      <mesh position={[0, H - 0.004, COVE_REACH / 2]} rotation-x={Math.PI / 2} renderOrder={2}>
+        <planeGeometry args={[length, COVE_REACH]} />
+        <meshBasicMaterial map={glow} color="#ffd6a0" transparent opacity={0.42} blending={AdditiveBlending} depthWrite={false} />
+      </mesh>
+      <mesh position={[0, H - 0.006, 0.006]}>
+        <boxGeometry args={[length, 0.012, 0.012]} />
+        <meshBasicMaterial color={new Color(1.35, 1.12, 0.86)} toneMapped={false} />
+      </mesh>
+    </group>
+  );
+}
+
+export function CoveLight() {
+  const sideFrom = BACK + SOFFIT_R + COVE_REACH;
+  const sideLen = FRONT - sideFrom;
+  const sideMid = (sideFrom + FRONT) / 2;
+  return (
+    <>
+      <CoveRun length={HALF * 2 - SOFFIT_R * 2} position={[0, 0, BACK + SOFFIT_R]} turn={0} />
+      {/* the side runs start past the back run's glow, so the corners aren't lit twice */}
+      <CoveRun length={sideLen} position={[-HALF + SOFFIT_R, 0, sideMid]} turn={Math.PI / 2} />
+      <CoveRun length={sideLen} position={[HALF - SOFFIT_R, 0, sideMid]} turn={-Math.PI / 2} />
+    </>
   );
 }
 

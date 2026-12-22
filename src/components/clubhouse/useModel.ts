@@ -17,8 +17,6 @@ import { PropLightmapLoader, useGLB } from "./loaders";
  * "bake:<group>" for the light bake, and once that group's light map exists
  * (BAKED_PROPS) its matte surfaces show the baked light instead of live
  * lighting; shiny metal, glass and light fixtures stay live (see LIVE).
- * With `only`, just the materials it matches take the baked light (for a
- * model borrowing another instance's map, where only some surfaces match).
  *
  * With `merge`, parts that end up with identical materials are then merged
  * into one mesh (see mergeByMaterial): fewer draw calls, for models whose
@@ -27,7 +25,7 @@ import { PropLightmapLoader, useGLB } from "./loaders";
 export function useModel(
   file: string,
   tweak?: (mesh: Mesh, mat: MeshStandardMaterial) => Material | null | void,
-  { merge = false, light, only }: { merge?: boolean; light?: string; only?: RegExp } = {},
+  { merge = false, light }: { merge?: boolean; light?: string } = {},
 ) {
   const { scene } = useGLB(assetUrl(`/models/${file}`));
   const [lightMap] = useLoader(PropLightmapLoader, light && BAKED_PROPS.has(light) ? [assetUrl(`${LIGHTMAP_DIR}/props/${light}.webp`)] : []);
@@ -42,7 +40,7 @@ export function useModel(
       mesh.castShadow = true;
       const out = tweak ? tweak(mesh, mat) : undefined;
       if (out === null) mesh.visible = false;
-      else mesh.material = lightMap && !LIVE.test(mat.name) && (!only || only.test(mat.name)) ? baked(out ?? mat, lightMap) : (out ?? mat);
+      else mesh.material = lightMap && !LIVE.test(mat.name) ? baked(out ?? mat, lightMap) : (out ?? mat);
     });
     return merge ? mergeByMaterial(o) : o;
     // tweak is defined inline by callers; the model only needs building once per file

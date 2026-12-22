@@ -90,26 +90,28 @@ export function HUD() {
                 the lit ceiling whatever the camera is looking at. */}
             <div
               aria-hidden
-              className="pointer-events-none absolute -left-24 -top-24 -z-10 h-[460px] w-[920px] bg-[radial-gradient(ellipse_at_top_left,rgba(7,11,26,0.8),rgba(7,11,26,0.6)_38%,rgba(7,11,26,0.25)_58%,transparent_75%)]"
+              className="pointer-events-none absolute -left-24 -top-24 -z-10 h-[300px] w-[640px] md:h-[460px] md:w-[920px] bg-[radial-gradient(ellipse_at_top_left,rgba(7,11,26,0.8),rgba(7,11,26,0.6)_38%,rgba(7,11,26,0.25)_58%,transparent_75%)]"
             />
             {/* Overview: a logotype in the corner, like a sign over the door, then
                 who I am and the shortcuts a recruiter wants. */}
             <div className="[text-shadow:0_2px_14px_rgba(7,11,26,0.9)]">
               {/* a white focus ring here: gold would blend into the logo's gold */}
               <Link href="/" className="block w-fit [--focus-ring:var(--lily)]">
-                <span className="block font-label text-[46px] font-bold uppercase leading-[0.9] tracking-[0.06em]">{brandLead}</span>
-                <span className="mt-2 flex w-fit items-center gap-2.5 font-label text-[15px] font-semibold uppercase leading-none tracking-[0.32em] text-gold">
+                <span className="block font-label text-[30px] font-bold uppercase leading-[0.9] tracking-[0.06em] md:text-[46px]">{brandLead}</span>
+                <span className="mt-1.5 flex w-fit items-center gap-2.5 font-label text-[12px] md:mt-2 md:text-[15px] font-semibold uppercase leading-none tracking-[0.32em] text-gold">
                   <span aria-hidden className="h-[2px] w-5 bg-gold" />
                   {brandTail}
                   <span aria-hidden className="-ml-1.5 h-[2px] w-5 bg-gold" />
                 </span>
               </Link>
-              <p className="mt-4 text-[15px] font-semibold text-lily">
+              {/* On phones the intro is one compact strip, so the room fills the
+                  screen; the contact links live in the Contact station there. */}
+              <p className="mt-2.5 text-[13px] font-semibold text-lily md:mt-4 md:text-[15px]">
                 {site.name} · {site.studying}
               </p>
-              <p className="mt-0.5 text-[13px] font-medium text-mist">{site.standing}</p>
+              <p className="mt-0.5 text-[12px] font-medium text-mist md:text-[13px]">{site.standing}</p>
               {/* How to reach me, without opening anything first. */}
-              <ul aria-label="Contact" className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-medium">
+              <ul aria-label="Contact" className="mt-2 hidden flex-wrap md:flex items-center gap-x-4 gap-y-1 text-[13px] font-medium">
                 <li>
                   <a href={`mailto:${site.email}`} className="text-lily underline decoration-lily/40 underline-offset-4 transition hover:decoration-lily">
                     {site.email}

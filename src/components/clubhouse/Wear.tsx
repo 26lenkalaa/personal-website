@@ -186,13 +186,32 @@ function FloorCrest({ light }: { light: Texture }) {
 // tint in looks.ts is set brighter to make up for it.
 const PILE_MEAN = 0.84;
 
-/** The photographed pile, re-mapped as a multiplier: slightly stronger loops. */
+/**
+ * The carpet as laid in a club dressing room: 50 cm tiles, each turned a
+ * quarter from its neighbours (the usual way commercial carpet tiles go down),
+ * so the pile catches the light differently tile to tile in a soft
+ * checkerboard you can read from across the room. Each tile is the
+ * photographed loop pile, a little more pronounced, with the fine ribs of a
+ * linear-loop weave running one way, and the faintest seam at its edges.
+ * Drawn as a multiplier covering 2 x 2 tiles (so its repeat is halved).
+ */
+const TILE_TONE = 0.018;
 function makePileTexture(image: CanvasImageSource & { width: number; height: number }) {
-  const size = 512;
+  const tile = 512;
+  const size = tile * 2;
   const c = document.createElement("canvas");
   c.width = c.height = size;
   const ctx = c.getContext("2d", { willReadFrequently: true })!;
-  ctx.drawImage(image, 0, 0, size, size);
+  // the photo in each quarter, turned 90 degrees on alternate tiles
+  for (let q = 0; q < 4; q++) {
+    const qx = q % 2;
+    const qy = Math.floor(q / 2);
+    ctx.save();
+    ctx.translate(qx * tile + tile / 2, qy * tile + tile / 2);
+    if ((qx + qy) % 2) ctx.rotate(Math.PI / 2);
+    ctx.drawImage(image, -tile / 2, -tile / 2, tile, tile);
+    ctx.restore();
+  }
   const img = ctx.getImageData(0, 0, size, size);
   const d = img.data;
   let sum = 0;
@@ -200,11 +219,25 @@ function makePileTexture(image: CanvasImageSource & { width: number; height: num
   const mean = sum / (d.length / 4);
   const values = new Float32Array(size * size);
   let total = 0;
+  const RIBS = 22; // per tile: about 2.3 cm apart
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const k = y * size + x;
+      const qx = x < tile ? 0 : 1;
+      const qy = y < tile ? 0 : 1;
+      const turned = (qx + qy) % 2 === 1;
+      const lx = x - qx * tile;
+      const ly = y - qy * tile;
       // loops a little more pronounced than the photo, which averaged out flat from across the room
-      const v = 1 + 1.25 * ((d[k * 4] - mean) / mean);
+      let v = 1 + 1.4 * ((d[k * 4] - mean) / mean);
+      // the weave's ribs, across the tile one way or the other
+      const along = turned ? lx : ly;
+      v *= 1 + 0.07 * Math.sin((along / tile) * RIBS * Math.PI * 2);
+      // the quarter-turned tiles read a shade lighter and darker
+      v *= turned ? 1 + TILE_TONE : 1 - TILE_TONE;
+      // a faint seam where tiles butt together
+      const edge = Math.min(lx, ly, tile - 1 - lx, tile - 1 - ly);
+      if (edge < 2) v *= 0.9;
       values[k] = v;
       total += v;
     }
@@ -219,6 +252,8 @@ function makePileTexture(image: CanvasImageSource & { width: number; height: num
   const t = new CanvasTexture(c);
   t.colorSpace = NoColorSpace;
   t.wrapS = t.wrapT = RepeatWrapping;
+  // the floor's UVs count tiles; this map holds two by two
+  t.repeat.set(0.5, 0.5);
   t.anisotropy = 16;
   return t;
 }
@@ -398,7 +433,8 @@ export function Wear() {
     <>
       <CarpetBorder light={light} />
       <FloorCrest light={light} />
-      <CarpetPile />
+      {/* the pile only on carpet: on the polished floor it would hide the reflection */}
+      {LOOK.floor !== "polished" && <CarpetPile />}
       <BenchGlow />
       <LightShape />
       {/* the locker run and the bench in front of it */}

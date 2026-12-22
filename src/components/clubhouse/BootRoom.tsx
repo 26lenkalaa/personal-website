@@ -276,6 +276,9 @@ function Clipping({ post, index }: { post: Post; index: number }) {
 }
 
 /** The writing so far, as a matchday stat sheet. Every number is counted from the posts themselves. */
+/** How many posts before the "match stats" sheet goes up on the board. */
+const STATS_FROM = 3;
+
 function StatSheet() {
   const words = posts.reduce((n, p) => n + p.body.join(" ").split(/\s+/).length, 0);
   const latest = posts[0];
@@ -698,7 +701,8 @@ export function BootRoom() {
       {ordered.map((post, i) => (
         <Clipping key={post.slug} post={post} index={i} />
       ))}
-      <StatSheet />
+      {/* the stats only say something once there are a few posts to count */}
+      {posts.length >= STATS_FROM && <StatSheet />}
       <Note />
       <Polaroid />
 
