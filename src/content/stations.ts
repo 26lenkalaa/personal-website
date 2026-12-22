@@ -3,13 +3,12 @@
 type Vec3 = [number, number, number];
 export type View = { position: Vec3; look: Vec3 };
 
-/** The overview. The camera backs up as far as it needs to fit the room's width. */
-// Near eye level and only slightly downward: a high camera looking down made
-// the room read like a toy diorama, and showed a lot of empty floor.
-// At standing eye height and looking nearly level, like a photographer in the
-// room: from higher up the room read as a miniature model. A touch below eye
-// height (1.55 m), like a broadcast camera on the dressing-room floor.
-export const homeView: View = { position: [0, 1.5, 6.6], look: [0, 1.32, -2.8] };
+/** The overview: where its camera stands. CameraRig zooms the lens to fit the room's width from here. */
+// Near the front of the room, a little left of centre and a touch below eye
+// height, like a camera operator on the dressing-room floor: from dead centre
+// the room read as a symmetrical diorama, and from higher up as a miniature.
+// (`look` is where it aims on a 16:10 screen; the rig works it out for each screen.)
+export const homeView: View = { position: [-1, 1.5, 8.5], look: [0.1, 1.67, -2.4] };
 
 // The order the bottom bar, the phones' link bar and the arrow keys step
 // through, wrapping at the ends: About, Projects, Resume, Blog, Contact. It's

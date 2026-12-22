@@ -15,17 +15,31 @@ const up = new Vector3(0, 1, 0);
 
 // How far the mouse sways the camera sideways in the overview.
 const SWAY = 0.1;
-// The overview must show the room's full width at the depth of the nearest
-// wide object: the tactics board's front corner (x ~4.65, z ~-0.5), which got
-// cropped on narrower windows when the fit was measured further back. The sway
-// slides the camera while it keeps looking at the same point, so things nearer
-// than that point drift the other way on screen, by up to a quarter of the sway
-// (camera at z 6.6-8.5, looking at z -2.8). Fitting that much extra means the
-// pointer at either edge can't push the board or its RESUME sign out of view.
-// a touch inside the walls, so the overview is the room, not its ceiling and empty floor
-const FIT_HALF_WIDTH = 4.4 + SWAY * 0.25;
-const FIT_DEPTH = -0.5;
-const MAX_Z = 8.5; // stay inside the room (its front edge is at z = 9)
+// The overview is framed like a camera operator's shot rather than a
+// dead-centre diorama: the camera stands near the front of the room and a
+// little left of centre (homeView), so the bench run is seen slightly
+// side-on and the tunnel opens up to the pitch at its end, and it zooms its
+// lens in until the room's width just fits. From back there a longer lens
+// takes in the same width with far less of the empty ceiling and carpet.
+// The width that must fit (x, z): the boot-room shelf's front end on the left
+// and the tactics board's front post on the right (its RESUME sign is inside that).
+const FIT_LEFT: [number, number] = [-4.52, -1.33];
+const FIT_RIGHT: [number, number] = [4.57, -0.46];
+// a little spare at each edge (radians), so the mouse sway can't push them out
+const FIT_MARGIN = 0.012;
+// The close-ups' lens (the Canvas's own, in Scene.tsx). The overview never
+// goes wider: narrower screens (phones) keep this one and pan across the room.
+const STATION_FOV = 45;
+const MAX_TAN = Math.tan(MathUtils.degToRad(STATION_FOV / 2));
+// The overview's height in frame is set by the BLOG sign's top (the highest
+// thing on the left), so it clears the name and links in the top-left corner.
+const AIM = new Vector3(-4.3, 2.56, -2.2);
+// how far down the screen the sign's top sits: just under the header on desktop
+// (about 240 px tall), lower on tall screens, where the room sits in the middle
+const HEADER_PX = 275;
+const aimFraction = (aspect: number) => MathUtils.lerp(0.38, 0.32, MathUtils.smoothstep(aspect, 0.75, 1.3));
+// how far ahead the overview looks: about the lockers, so the sway pivots on them
+const LOOK_DISTANCE = 11;
 // FocusCard: 380px wide + 32px margin, on screens 768px and up.
 const CARD_PX = 380 + 32;
 
@@ -34,6 +48,8 @@ export function CameraRig() {
   const pathname = usePath();
   const station = stationFor(pathname);
   const currentLook = useRef(new Vector3(...homeView.look));
+  // the first frame cuts straight to the overview's framing, rather than zooming in from the Canvas's lens
+  const started = useRef(false);
 
   useFrame((state, delta) => {
     const camera = state.camera as PerspectiveCamera;
@@ -41,6 +57,11 @@ export function CameraRig() {
     const aspect = size.width / size.height;
     const tanHalf = Math.tan(MathUtils.degToRad(camera.fov / 2));
 
+    // the lens: the close-ups' own, unless the overview below zooms in
+    let fov = STATION_FOV;
+    let snap = false;
+    const first = !started.current;
+    started.current = true;
     if (station) {
       const view = (size.width < 768 && "phoneView" in station && station.phoneView) || station.view;
       pos.set(...view.position);
@@ -60,19 +81,26 @@ export function CameraRig() {
         look.y -= drop;
       }
     } else {
-      // Back up until the room's width fits the screen, whatever its shape.
-      // On tall phone screens that would leave the room, so stay inside and
-      // slowly pan across it instead.
-      const dist = FIT_HALF_WIDTH / (tanHalf * aspect);
-      const z = Math.min(Math.max(homeView.position[2], FIT_DEPTH + dist), MAX_Z);
-      pos.set(homeView.position[0], homeView.position[1] + (z - homeView.position[2]) * 0.12, z);
-      look.set(...homeView.look);
-      // Tall phone screens: the header covers the top third and the bottom was
-      // empty floor, so tilt up and let the room sit lower in the frame.
-      if (aspect < 0.75) look.y += 0.55 * (0.75 - aspect) / 0.29;
-      const visibleHalf = (z - FIT_DEPTH) * tanHalf * aspect;
-      const pan = Math.max(0, FIT_HALF_WIDTH - visibleHalf);
-      if (!prefersReducedMotion()) look.x += Math.sin(state.clock.elapsedTime * 0.15) * pan;
+      pos.set(...homeView.position);
+      // The lens that just fits the room's width from here, turned to centre on it.
+      const toLeft = Math.atan2(FIT_LEFT[0] - pos.x, pos.z - FIT_LEFT[1]) - FIT_MARGIN;
+      const toRight = Math.atan2(FIT_RIGHT[0] - pos.x, pos.z - FIT_RIGHT[1]) + FIT_MARGIN;
+      const half = (toRight - toLeft) / 2;
+      const tanV = Math.min(Math.tan(half) / aspect, MAX_TAN);
+      fov = MathUtils.radToDeg(2 * Math.atan(tanV));
+      // Tall screens can't fit it even at the widest lens: slowly pan across instead.
+      const pan = Math.max(0, half - Math.atan(tanV * aspect));
+      let yaw = (toLeft + toRight) / 2;
+      if (!prefersReducedMotion()) yaw += Math.sin(state.clock.elapsedTime * 0.15) * pan;
+      // Tilt so the BLOG sign's top lands where it should on screen.
+      const fx = Math.sin(yaw);
+      const fz = -Math.cos(yaw);
+      const depth = (AIM.x - pos.x) * fx + (AIM.z - pos.z) * fz;
+      const top = Math.max(size.width >= 768 ? HEADER_PX : 0, size.height * aimFraction(aspect));
+      const pitch = Math.atan2(AIM.y - pos.y, depth) - Math.atan((1 - (2 * top) / size.height) * tanV);
+      const ahead = Math.cos(pitch) * LOOK_DISTANCE;
+      look.set(pos.x + fx * ahead, pos.y + Math.sin(pitch) * LOOK_DISTANCE, pos.z + fz * ahead);
+      snap = first;
     }
 
     // A broadcast camera never sits dead still: a slow, barely-there drift
@@ -96,8 +124,13 @@ export function CameraRig() {
 
     // Ease with a little more patience than linear, so moves feel like a dolly.
     // Reduced motion: cut straight to the spot instead of gliding.
-    const t = reduced ? 1 : 1 - Math.exp(-Math.min(delta, 0.05) * 1.9);
+    const t = reduced || snap ? 1 : 1 - Math.exp(-Math.min(delta, 0.05) * 1.9);
     camera.position.lerp(pos, t);
+    // the lens zooms along with the move
+    if (Math.abs(camera.fov - fov) > 1e-3) {
+      camera.fov += (fov - camera.fov) * t;
+      camera.updateProjectionMatrix();
+    }
     currentLook.current.lerp(look, t);
     camera.lookAt(currentLook.current);
   });

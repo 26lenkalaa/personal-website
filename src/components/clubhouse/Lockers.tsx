@@ -19,6 +19,7 @@ import { Honour } from "./Honours";
 import { crispOnCompile, preloadModel, useModel } from "./useModel";
 import { Optional } from "./Optional";
 import { Cap, ShelfHeadphones, ShelfShinPads } from "./LockerKit";
+import { ContactShadows } from "./Wear";
 
 const N = 5;
 const LW = 0.92;
@@ -127,37 +128,66 @@ const BOOTS: BootStyle[] = [
   { ...COLOURWAYS.heritageBlack, kind: "classic", pose: "apart", mud: true },
 ];
 
-function Boots({ style }: { style: BootStyle }) {
-  // [x, rotY, tiltZ] for the left and right boot, by how they were left
-  const poses: Record<BootStyle["pose"], [number, number, number][]> = {
-    neat: [
-      [-0.06, 0, 0],
-      [0.06, 0, 0],
-    ],
-    angled: [
-      [-0.07, 0.25, 0],
-      [0.06, -0.15, 0],
-    ],
-    tipped: [
-      [-0.07, 0.1, 0],
-      [0.09, -0.6, 1.35],
-    ],
-    apart: [
-      [-0.13, 0.35, 0],
-      [0.1, -0.3, 0],
-    ],
-  };
+// Kicked off at the foot of the bench rather than tucked far under it, where
+// they sat in its shadow and read as dark specks from the room: out at its
+// edge the overhead lights catch them and the bench's blue LED washes the
+// carpet under them. They lie mostly side-on to the room, so it sees each
+// boot's whole colourway rather than its toe, and they're full adult size
+// (about 30 cm long).
+const BOOT_SCALE = 1.07;
+// boot centres, just behind the bench's front edge (locker z 0.77), so each
+// pokes out from under it into the light and they all stay in the About
+// close-up, whose bottom edge cuts the floor about 15 cm in front of the bench
+const BOOT_LINE = 0.75;
+// half the sole's width: how far a boot lying on its side rises off the floor
+const BOOT_SIDE = 0.047 * BOOT_SCALE;
+// [x, z, turn, roll] for the left and right boot, by how they were left.
+// Turn 0 points the toe into the room, +PI/2 to the right; roll tips it onto its side.
+const BOOT_POSES: Record<BootStyle["pose"], [number, number, number, number][]> = {
+  // a pair set down together, one a little behind and past the other
+  neat: [
+    [-0.1, 0.035, 1.22, 0],
+    [0.07, -0.04, 1.34, 0],
+  ],
+  // stepped out of: one swung round
+  angled: [
+    [-0.13, -0.02, 1.9, 0],
+    [0.1, -0.02, 1.2, 0],
+  ],
+  // one knocked over on its side, its studs to the room
+  tipped: [
+    [-0.12, -0.02, -1.25, 0],
+    [0.13, 0.02, -1.62, Math.PI / 2],
+  ],
+  // kicked off, toes every which way
+  apart: [
+    [-0.2, 0.01, 2.0, 0],
+    [0.18, -0.02, -1.15, 0],
+  ],
+};
+
+function Boots({ style, mirror = false }: { style: BootStyle; mirror?: boolean }) {
+  // a pair left the same way as a teammate's is set down the other way round
+  const pose = useMemo(
+    () => BOOT_POSES[style.pose].map(([x, z, ry, roll]): [number, number, number, number] => (mirror ? [-x, z, -ry, -roll] : [x, z, ry, roll])),
+    [style.pose, mirror],
+  );
+  // a soft shadow under each, a boot's footprint (or its side's, lying down)
+  const shadows = useMemo(
+    () => pose.map(([x, z, ry, roll]): [number, number, number, number, number] => [x, z, (roll ? 0.13 : 0.095) * BOOT_SCALE, 0.28 * BOOT_SCALE, ry]),
+    [pose],
+  );
   return (
-    <group position={[0, 0.012, LD / 2 + 0.22]}>
-      {poses[style.pose].map(([x, ry, rz], i) => (
-        <group key={i} position={[x, rz ? 0.045 : 0, 0]} rotation={[0, ry, rz]}>
+    <group position={[0, 0, BOOT_LINE]}>
+      {pose.map(([x, z, ry, roll], i) => (
+        <group key={i} position={[x, roll ? BOOT_SIDE : 0, z]} rotation={[0, ry, roll]} scale={BOOT_SCALE}>
           <Boot style={style} />
         </group>
       ))}
+      <ContactShadows spots={shadows} opacity={0.6} />
     </group>
   );
 }
-
 
 /** A walnut hanger with a chrome hook, modelled in Blender to sit inside the shirt. */
 // each shirt's drop (m), turn and lean (radians), so the row isn't five copies
@@ -424,7 +454,7 @@ function Locker({ index, oak, vinyl, back }: { index: number; oak: Surface; viny
           <Honour player={PLAYERS[index].name} />
         </>
       )}
-      <Boots style={BOOTS[index]} />
+      <Boots style={BOOTS[index]} mirror={mine} />
     </group>
   );
 }

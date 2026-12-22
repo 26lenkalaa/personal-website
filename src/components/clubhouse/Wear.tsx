@@ -50,6 +50,46 @@ function Contact({ x, z, w, d, ry = 0, opacity = 0.4 }: { x: number; z: number; 
   );
 }
 
+/**
+ * Small contact shadows as one mesh (one draw), for kit standing on the floor:
+ * each [x, z, w, d, turn] is a footprint in the parent's floor coordinates
+ * (w across, d along the turned direction, in metres).
+ */
+export function ContactShadows({ spots, opacity = 0.5 }: { spots: [number, number, number, number, number][]; opacity?: number }) {
+  const geometry = useMemo(() => {
+    const pos: number[] = [];
+    const uv: number[] = [];
+    const index: number[] = [];
+    spots.forEach(([x, z, w, d, ry], i) => {
+      // padded like Contact's plane: the texture's rectangle fills the middle 56%
+      const hw = w / 0.56 / 2;
+      const hd = d / 0.56 / 2;
+      const c = Math.cos(ry);
+      const s = Math.sin(ry);
+      // near-left, near-right, far-right, far-left, facing up
+      for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+        const lx = (u * 2 - 1) * hw;
+        const lz = (1 - v * 2) * hd;
+        pos.push(x + lx * c + lz * s, 0, z - lx * s + lz * c);
+        uv.push(u, v);
+      }
+      const k = i * 4;
+      index.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    });
+    const g = new BufferGeometry();
+    g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+    g.setAttribute("normal", new Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+    g.setIndex(index);
+    return g;
+  }, [spots]);
+  return (
+    <mesh geometry={geometry} position-y={0.006} renderOrder={2} raycast={() => null}>
+      <meshBasicMaterial map={getBlob()} transparent opacity={opacity} depthWrite={false} polygonOffset polygonOffsetFactor={-3} />
+    </mesh>
+  );
+}
+
 // Carpet tiles are 50 cm per repeat of the photographed pile, as on the floor.
 const PILE = 0.5;
 const DEPTH = ROOM.FRONT - ROOM.BACK;
@@ -142,8 +182,11 @@ function CarpetBorder({ light }: { light: Texture }) {
 }
 
 // The club crest woven into the carpet, centred in the open floor between the
-// bench and the overview camera: about 1.6 m across, so it sits in the carpet rather than shouting.
-const CREST = { width: 1.6, z: 0.6 };
+// bench and the overview camera: about 2 m across, the size a club lays its
+// centre-of-the-room crest, and big enough to anchor the overview's foreground
+// (the old 1.6 m one left a band of bare carpet under it); still in muted dyes,
+// so it sits in the carpet rather than shouting.
+const CREST = { width: 2.0, z: 0.85 };
 // dyed a shade darker than full brightness: muted, so it reads as tufted pile, not a decal
 const CREST_DYE = 0.42;
 
@@ -388,6 +431,8 @@ const POOLS: [number, number, number][] = [
   ...[-1, 1].flatMap((s) => [-3.2, -1.2, 0.8, 2.8].map((z) => [s * 4.15, z, 1.0] as [number, number, number])),
 ];
 const SHADE = 0.74;
+// where the shade at the front of the room starts and where it's deepest (z, m)
+const FRONT_SHADE = [1.2, 4.2];
 function LightShape() {
   const W = ROOM.HALF * 2;
   const tex = useMemo(() => {
@@ -412,11 +457,12 @@ function LightShape() {
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
       }
-      // the front of the room, nearest the lens, falls into shade
+      // the front of the room, nearest the lens, falls into shade: the
+      // overview's foreground recedes and the eye goes to the lit bench run
       ctx.globalCompositeOperation = "multiply";
-      const f = ctx.createLinearGradient(0, ((ROOM.FRONT - 6) - ROOM.BACK) * px, 0, h);
+      const f = ctx.createLinearGradient(0, (FRONT_SHADE[0] - ROOM.BACK) * px, 0, (FRONT_SHADE[1] - ROOM.BACK) * px);
       f.addColorStop(0, "#ffffff");
-      f.addColorStop(1, "#b8b8b8");
+      f.addColorStop(1, "#a8a8a8");
       ctx.fillStyle = f;
       ctx.fillRect(0, 0, w, h);
     }
