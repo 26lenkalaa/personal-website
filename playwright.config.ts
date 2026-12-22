@@ -2,7 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 // Runs against the static export (npm run build with PAGES_BASE_PATH set),
 // served the way GitHub Pages serves it.
-const PORT = 4173;
+// PORT lets several checkouts test their own builds side by side.
+const PORT = Number(process.env.PORT ?? 4173);
 
 // CI machines have no GPU: render WebGL in software (SwiftShader), which
 // Chrome no longer falls back to on its own. SOFTWARE_GL=1 tries it locally.
