@@ -66,9 +66,13 @@ function Clock({ position }: { position: [number, number, number] }) {
   });
   const hour = useRef<Group>(null);
   const minute = useRef<Group>(null);
+  const second = useRef<Group>(null);
+  // the visitor's own local time; the second hand sweeps smoothly, like a stadium clock
   useFrame(() => {
     const d = new Date();
-    if (minute.current) minute.current.rotation.z = -((d.getMinutes() + d.getSeconds() / 60) / 60) * Math.PI * 2;
+    const secs = d.getSeconds() + d.getMilliseconds() / 1000;
+    if (second.current) second.current.rotation.z = -(secs / 60) * Math.PI * 2;
+    if (minute.current) minute.current.rotation.z = -((d.getMinutes() + secs / 60) / 60) * Math.PI * 2;
     if (hour.current) hour.current.rotation.z = -(((d.getHours() % 12) + d.getMinutes() / 60) / 12) * Math.PI * 2;
   });
   return (
@@ -87,6 +91,17 @@ function Clock({ position }: { position: [number, number, number] }) {
         <mesh position={[0, 0.085, 0]}>
           <boxGeometry args={[0.012, 0.18, 0.005]} />
           <meshStandardMaterial color={C.navy} />
+        </mesh>
+      </group>
+      <group ref={second} position={[0, 0, 0.038]}>
+        {/* a fine gold hand with a short counterweight tail */}
+        <mesh position={[0, 0.07, 0]}>
+          <boxGeometry args={[0.004, 0.2, 0.003]} />
+          <meshStandardMaterial color={C.gold} metalness={0.8} roughness={0.35} />
+        </mesh>
+        <mesh rotation-x={Math.PI / 2}>
+          <cylinderGeometry args={[0.009, 0.009, 0.006, 16]} />
+          <meshStandardMaterial color={C.gold} metalness={0.8} roughness={0.35} />
         </mesh>
       </group>
     </group>
@@ -111,7 +126,7 @@ export function Props() {
   const { HALF } = ROOM;
   return (
     <>
-      {/* the TV took the spot above the cabinet, so the clock sits over the bookshelf */}
+      {/* over the boot-room wall */}
       <group position={[-HALF + 0.03, 2.8, -2.2]} rotation-y={Math.PI / 2}>
         <Clock position={[0, 0, 0]} />
       </group>

@@ -25,7 +25,7 @@ async function render(size, { background = null, initials = "", scale = 0.78 } =
       }
       // the badge is about 1.18x as tall as it is wide: fit its height
       const w = (size * scale) / 1.18;
-      window.drawCrestBadge(ctx, size / 2, size / 2, w, { initials, font: "Helvetica, Arial, sans-serif" });
+      window.drawCrestBadge(ctx, size / 2, size / 2, w, { initials, font: "Georgia, serif" });
       return c.toDataURL("image/png").split(",")[1];
     },
     { size, background, initials, scale },

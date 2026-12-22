@@ -42,7 +42,7 @@ function usePitchTexture() {
     ctx.font = display(40, 600);
     ctx.letterSpacing = "3px";
     ctx.fillStyle = "rgba(19,34,87,0.85)";
-    ctx.fillText("STARTING XI · THE TOOLS I USE MOST", w * PITCH.x + 150, h * 0.05 + 2);
+    ctx.fillText("POSITIONAL PLAY · THE TOOLS I USE MOST", w * PITCH.x + 150, h * 0.05 + 2);
     ctx.letterSpacing = "0px";
 
     const px = w * PITCH.x;
@@ -155,17 +155,46 @@ function usePitchTexture() {
       ctx.lineTo(x - 13, y + 13);
       ctx.stroke();
     }
-    // passing lanes: the data's route from the back to the product
+    // tiki-taka: short passing triangles all over the pitch, a rondo round the
+    // midfield three, full-backs high and wide, and a false 9 dropping in
+    const tri = (a: string, b: string, c: string) => {
+      const p = [at(a), at(b), at(c)];
+      ctx.setLineDash([10, 10]);
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(p[0][0], p[0][1]);
+      ctx.lineTo(p[1][0], p[1][1]);
+      ctx.lineTo(p[2][0], p[2][1]);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.setLineDash([]);
+    };
+    ctx.strokeStyle = "rgba(14,24,62,0.7)";
+    tri("SQL", "PostgreSQL", "Python");
+    tri("PostgreSQL", "pandas", "Python");
+    tri("SQLite", "pandas", "FastAPI");
+    tri("Python", "React", "Next.js");
+    tri("pandas", "FastAPI", "Next.js");
+    // the rondo: a circle of short passes round the midfield three
+    {
+      const m = [at("Python"), at("pandas"), at("FastAPI")];
+      const cx0 = (m[0][0] + m[1][0] + m[2][0]) / 3;
+      const cy0 = (m[0][1] + m[1][1] + m[2][1]) / 3;
+      ctx.strokeStyle = marker;
+      ctx.lineWidth = 5;
+      ctx.setLineDash([16, 12]);
+      ctx.beginPath();
+      ctx.ellipse(cx0, cy0, 150, 205, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     ctx.strokeStyle = marker;
     ctx.lineWidth = 6;
-    lane(at("PostgreSQL"), at("pandas"), 30, false);
-    lane(at("SQL"), at("Python"), -26, false);
-    lane(at("pandas"), at("FastAPI"), 24, false);
-    lane(at("Python"), at("React"), -30, true);
-    lane(at("FastAPI"), at("Next.js"), -40, false);
-    // the full-back's overlapping run down the wing
-    ctx.lineWidth = 6;
-    lane(at("GitHub Actions"), [px + pw * 0.56, py + ph * 0.93], -40, true);
+    // the false 9 drops off the front line into the hole
+    lane(at("Next.js"), [px + pw * 0.6, py + ph * 0.5], 30, true);
+    // full-backs push up the wings, high and wide
+    lane(at("SQL"), [px + pw * 0.5, py + ph * 0.07], -20, false);
+    lane(at("GitHub Actions"), [px + pw * 0.5, py + ph * 0.93], 20, false);
     // the coach's notes, in marker
     ctx.fillStyle = marker;
     ctx.font = `600 40px ${getComputedStyle(document.documentElement).getPropertyValue("--font-barlow").trim() || "cursive"}`;
@@ -174,14 +203,14 @@ function usePitchTexture() {
     ctx.save();
     ctx.translate(zx + 20, zy + 52);
     ctx.rotate(-0.04);
-    ctx.fillText("PRESS HIGH", 0, 0);
+    ctx.fillText("WIN IT BACK IN 6s", 0, 0);
     ctx.restore();
     ctx.save();
     // in the white margin under the pitch, where marker reads best
     ctx.translate(px + pw * 0.2, h * 0.988);
     ctx.rotate(-0.02);
     ctx.font = ctx.font.replace("40px", "34px");
-    ctx.fillText("build from the back: data → model → product", 0, 0);
+    ctx.fillText("tiki-taka: pass, move, triangles. Data → model → product.", 0, 0);
     ctx.restore();
 
     // skill labels under each magnet

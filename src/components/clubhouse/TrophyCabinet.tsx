@@ -108,6 +108,14 @@ function CabinetCup({ slug }: { slug: string }) {
       mat.envMapIntensity = 2.2;
       // mirror-polished gold reflects the dark cabinet and reads as black; satin reads as gold
       if (mat.name === "Gold") mat.roughness = 0.3;
+      // polished silver mirrored the cabinet lights and the shield lost its shape: satin it
+      if (mat.name === "Silver") {
+        mat.color.set("#bfc5cd");
+        mat.roughness = 0.38;
+        mat.envMapIntensity = 1.3;
+      }
+      // the engraving's dark fill, a touch deeper so the spectrum lines read
+      if (mat.name === "Plinth") mat.color.set("#0c0e13");
       if (mat.name === "Plaque") {
         const map = plaque.clone();
         map.flipY = false;

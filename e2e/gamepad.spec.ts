@@ -25,6 +25,7 @@ async function tap(page: Page, button: number) {
 
 test("a controller steps through the sections and comes back to the room", async ({ page, isMobile }) => {
   test.skip(isMobile, "controllers are a desktop thing");
+  test.slow(); // four camera moves around the room in a row
   await plugIn(page);
   await page.goto("");
   await page.getByRole("link", { name: "Projects" }).first().waitFor();

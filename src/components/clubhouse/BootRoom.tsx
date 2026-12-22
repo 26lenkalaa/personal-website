@@ -9,7 +9,7 @@ import { springOut, C, rng, useCanvasTexture, useEased, useIsAt } from "./helper
 import { surfaceMaterial, useSurface, type Surface } from "./surfaces";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
-import { Boot, type BootStyle } from "./Boot";
+import { Boot, COLOURWAYS, type BootStyle } from "./Boot";
 import { crispMaps, preloadModel, useModel } from "./useModel";
 import { Optional } from "./Optional";
 import { MiniBall } from "./Props";
@@ -383,14 +383,14 @@ function Note() {
 const CUBBY_X = [-0.6469, -0.2156, 0.2156, 0.6469];
 const CUBBY_FLOOR = [0.105, 0.545];
 const PAIRS: BootStyle[] = [
-  { upper: "#0b0f1a", accent: "#f5f7fb", sole: "#f5f7fb", pose: "neat", mud: true },
-  { upper: "#f5f7fb", accent: "#132257", sole: "#132257", pose: "angled" },
-  { upper: "#c9a55a", accent: "#132257", sole: "#132257", pose: "tipped", mud: true },
-  { upper: "#7fb2ff", accent: "#0c1636", sole: "#0c1636", pose: "apart" },
-  { upper: "#2a2f3a", accent: "#c9a55a", sole: "#c9a55a", pose: "angled" },
-  { upper: "#132257", accent: "#f5f7fb", sole: "#f5f7fb", pose: "neat" },
-  { upper: "#c9d1de", accent: "#132257", sole: "#2a2f3a", pose: "apart" },
-  { upper: "#3c4a6b", accent: "#e9e6df", sole: "#e9e6df", pose: "angled", mud: true },
+  { ...COLOURWAYS.tanLeather, kind: "classic", pose: "neat", mud: true },
+  { ...COLOURWAYS.chromeStrike, kind: "speed", pose: "angled" },
+  { ...COLOURWAYS.midnightShard, kind: "control", pose: "tipped", mud: true },
+  { ...COLOURWAYS.iceSplit, kind: "speed", pose: "apart" },
+  { ...COLOURWAYS.sunsetAmber, kind: "speed", pose: "angled" },
+  { ...COLOURWAYS.ultraviolet, kind: "speed", pose: "neat" },
+  { ...COLOURWAYS.tealStorm, kind: "control", pose: "apart" },
+  { ...COLOURWAYS.marbleWhite, kind: "classic", pose: "angled" },
 ];
 const POSES: Record<BootStyle["pose"], [number, number][]> = {
   neat: [
@@ -551,8 +551,8 @@ function KitDetail() {
       <Tape position={[-0.24, 1.03 + 0.038, 0.05]} color={C.navy} lying />
       <Brush position={[-0.58, 1.03, 0.04]} ry={0.35} />
       {/* hung from the pegs */}
-      <HungBoots x={-0.5375} style={{ upper: "#e9edf3", accent: "#132257", sole: "#c9a55a", pose: "neat", mud: true }} />
-      <HungBoots x={0.3225} style={{ upper: "#132257", accent: "#c9a55a", sole: "#e9edf3", pose: "neat" }} />
+      <HungBoots x={-0.5375} style={{ ...COLOURWAYS.skyline, kind: "speed", pose: "neat", mud: true }} />
+      <HungBoots x={0.3225} style={{ ...COLOURWAYS.voltSurge, kind: "control", pose: "neat" }} />
       {/* rolled socks and shin pads in the end cubbies */}
       <Socks position={[0.6469, CUBBY_FLOOR[0] + 0.005, 0.0]} color="#f3f1ec" band={C.navy} />
       <group position={[-0.6469, CUBBY_FLOOR[1], -0.02]} rotation-y={0.3}>
@@ -595,11 +595,6 @@ function UnitModel({ walnut }: { walnut: Surface }) {
 }
 preloadModel("bootroom.glb");
 
-/** A navy-and-white bar scarf draped over the worktop's front edge; modelled in Blender. */
-function Scarf() {
-  return <primitive object={useModel("scarf.glb", undefined, { merge: true })} />;
-}
-preloadModel("scarf.glb");
 
 export function BootRoom() {
   // the model's UVs are in metres with the grain along u, matching the veneer scan's 1 m tile
@@ -628,11 +623,7 @@ export function BootRoom() {
 
       <CubbyBoots />
       <KitDetail />
-      <group position={[0.5, 1.03, 0.11]}>
-        <Optional>
-          <Scarf />
-        </Optional>
-      </group>
+
     </Hotspot>
   );
 }

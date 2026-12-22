@@ -14,7 +14,7 @@ import { Hotspot } from "./Hotspot";
 import { Sign, nineSlice } from "./Sign";
 import { ROOM } from "./Room";
 import { Shirt, drawKitName, drawKitNumber } from "./Shirt";
-import { Boot, type BootStyle } from "./Boot";
+import { Boot, COLOURWAYS, type BootStyle } from "./Boot";
 import { Honour } from "./Honours";
 import { crispOnCompile, preloadModel, useModel } from "./useModel";
 import { Optional } from "./Optional";
@@ -86,12 +86,13 @@ function Nameplate({ number, name, mine }: { number: number; name: string; mine:
 
 
 // Every player's boots are different: colours, and how they were left.
+// Each player's own boot (speed, control or classic leather) and colourway.
 const BOOTS: BootStyle[] = [
-  { upper: "#0b0f1a", accent: "#f5f7fb", sole: "#f5f7fb", pose: "neat" },
-  { upper: "#f5f7fb", accent: "#132257", sole: "#132257", pose: "angled", mud: true },
-  { upper: "#132257", accent: "#c9a55a", sole: "#c9a55a", pose: "neat" }, // mine
-  { upper: "#7fb2ff", accent: "#0c1636", sole: "#0c1636", pose: "tipped" },
-  { upper: "#c9d1de", accent: "#132257", sole: "#2a2f3a", pose: "apart", mud: true },
+  { ...COLOURWAYS.blackGold, kind: "control", pose: "neat" },
+  { ...COLOURWAYS.voltSurge, kind: "speed", pose: "angled", mud: true },
+  { ...COLOURWAYS.clubhouse, kind: "speed", pose: "neat" }, // mine
+  { ...COLOURWAYS.pinkShock, kind: "speed", pose: "tipped" },
+  { ...COLOURWAYS.heritageBlack, kind: "classic", pose: "apart", mud: true },
 ];
 
 function Boots({ style }: { style: BootStyle }) {

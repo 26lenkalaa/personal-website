@@ -18,7 +18,7 @@ const cormorant = Cormorant_Garamond({ variable: "--font-cormorant", subsets: ["
 
 const description = siteDescription;
 const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-const ICON_VERSION = 4;
+const ICON_VERSION = 5;
 
 export const metadata: Metadata = {
   // Origin only: Next adds the /personal-website base path to file URLs itself.

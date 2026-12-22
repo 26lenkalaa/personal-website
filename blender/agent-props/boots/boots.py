@@ -109,7 +109,7 @@ class Boot:
         e = s.E(t, 0.74) ** 0.9 * s.Eh(t)
         Wm, Wl = (xc - xm) * e, (xl - xc) * e
         base = s.zpt(t) - 0.0012
-        zn = base + 0.012
+        zn = base + s.P.get("nose", 0.010)
         zlo = base + (zn - base) * (1 - s.E(t, 0.9))
         top = base + s.fH(t)
         zhi = zn + (top - zn) * s.E(t, 0.84)
@@ -257,13 +257,6 @@ def new_face(bm, vs):
         return bm.faces.new(vs)
     except ValueError:
         return None
-
-def finish(bm, name, mat, merge=0.0, check_down=False):
-    if merge:
-        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=merge)
-    bmesh.ops.dissolve_degenerate(bm, dist=1e-7, edges=bm.edges)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return obj_from_bmesh(bm, name, mat)
 
 def loft(bm, secs, closed, cap0=False, cap1=False):
     vs = [[bm.verts.new(p) for p in sec] for sec in secs]
@@ -489,8 +482,6 @@ def plate_outline(B):
         return Vector((x, B.y_of(t, B.zpt(t) + 0.004), 0))
     per = [(t, 1) for t in T[1:-1]] + [(1.0, 0)] + [(t, -1) for t in reversed(T[1:-1])] + [(0.0, 0)]
     pts = [base(t, sd) for t, sd in per]
-    if True:  # nudge the pointed heel / toe ends slightly outward along y
-        pts[len(T) - 2].y += 0.0
     n = len(pts)
     outs = []
     for i in range(n):
@@ -695,10 +686,13 @@ def build_sock(B, mat, front_bridge):
     levels.append([tp - r * 0.0028 - up * 0.020 for tp, r in zip(tops, rad)])
     rib = sk.get("rib", 0.00035)
     for li, lv in enumerate(levels):
-        if 2 <= li <= K + 2:
+        if 2 <= li <= K + 3:
             k = 1.0 if li > 2 else 0.4
+            cuff = li >= K - 1  # a ribbed cuff band at the top, a touch fuller
+            if cuff:
+                k = 1.4 if li <= K + 1 else 0.9
             for i in range(M):
-                lv[i] = lv[i] + rad[i] * (rib * k * (1 if i % 2 else -1))
+                lv[i] = lv[i] + rad[i] * (rib * k * (1 if i % 2 else -1) + (0.0007 if cuff else 0.0))
     bm = bmesh.new()
     loft(bm, levels, True)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -965,7 +959,7 @@ SPEED = dict(
     H=[(t, h * (0.95 if t > 0.5 else 1.0)) for t, h in COMMON_H],
     zedge=[(0, 0.062), (0.05, 0.060), (0.13, 0.049), (0.22, 0.047), (0.29, 0.055), (0.34, 0.068), (0.37, 0.10)], tcf=0.37,
     extra_s=[0.31, 0.33, 0.35, 0.36, 0.375],
-    rim=[(0, 0.0085), (0.12, 0.007), (0.25, 0.0036), (0.42, 0.0052), (0.55, 0.0032), (0.8, 0.0034), (0.95, 0.0058), (1, 0.0078)],
+    rim=[(0, 0.0085), (0.12, 0.007), (0.25, 0.0036), (0.42, 0.0052), (0.55, 0.0032), (0.8, 0.0036), (0.93, 0.0065), (1, 0.0095)], nose=0.0085,
     hc=[(0, 0.042), (0.07, 0.038), (0.15, 0.022), (0.22, 0.008)], hc_end=0.225, hc_off=0.0014,
     sock=dict(ztop=0.110, ax=0.0265, ay=0.030, dy=0.006, tilt=0.011, rib=0.0005),
     grooves=[dict(kind="col", f=0.86, tr=(0.37, 0.665), depth=0.0007),
