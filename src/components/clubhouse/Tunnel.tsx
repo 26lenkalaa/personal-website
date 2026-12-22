@@ -1,6 +1,10 @@
 "use client";
 
-import { AdditiveBlending, Color, MeshBasicMaterial, MeshStandardMaterial, type Texture } from "three";
+import { useLoader } from "@react-three/fiber";
+import { useMemo } from "react";
+import { AdditiveBlending, ClampToEdgeWrapping, Color, MeshBasicMaterial, MeshStandardMaterial, type Texture } from "three";
+import { assetUrl } from "@/lib/assets";
+import { SurfaceLoader } from "./loaders";
 import { rng, useCanvasTexture, useGlowTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
@@ -10,8 +14,38 @@ import { Optional } from "./Optional";
 
 const LEN = 5;
 
-/** The view at the end of the tunnel: a floodlit stadium at night. */
+/**
+ * The view at the end of the tunnel: a floodlit night match, rendered in
+ * Cycles (blender/agent-architecture/stadium_view.py). The painted version
+ * stands in while it loads, or if it can't.
+ */
 function Stadium() {
+  return (
+    <Optional fallback={<PaintedStadium />}>
+      <PhotoStadium />
+    </Optional>
+  );
+}
+
+function PhotoStadium() {
+  const loaded = useLoader(SurfaceLoader, assetUrl("/textures/stadium-color.webp"));
+  const map = useMemo(() => {
+    const t = loaded.clone();
+    t.flipY = true; // a plain picture on a plane, not a glTF map
+    t.wrapS = t.wrapT = ClampToEdgeWrapping;
+    t.needsUpdate = true;
+    return t;
+  }, [loaded]);
+  return (
+    <mesh position={[0, TUNNEL.height / 2, -LEN]}>
+      <planeGeometry args={[TUNNEL.width, TUNNEL.height]} />
+      <meshBasicMaterial map={map} color={[1.15, 1.15, 1.15]} toneMapped={false} />
+    </mesh>
+  );
+}
+
+/** The old painted backdrop. */
+function PaintedStadium() {
   const tex = useCanvasTexture(768, 1024, (ctx, w, h) => {
     const horizon = h * 0.58;
     const sky = ctx.createLinearGradient(0, 0, 0, horizon);
