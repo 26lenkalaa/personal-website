@@ -334,9 +334,11 @@ export default function Scene({ software = false }: { software?: boolean }) {
           noses) far better than SMAA alone, which left them stair-stepped and dotted.
           Phones keep SMAA only: their dense screens hide jaggies and MSAA costs fill rate. */}
       <EffectComposer multisampling={lite || software ? 0 : 4} enableNormalPass={false}>
-        {/* Close-ups get a soft background, like a real lens (desktop only: phones keep their frame time) */}
-        {/* mounted only in close-ups: the pass costs about 5 ms a frame even when nothing blurs */}
-        {!lite && !software && focused ? <DepthOfField ref={dof} focusDistance={FOCUS[station]} focusRange={3} bokehScale={0} /> : null}
+        {/* Close-ups get a soft background, like a real lens (desktop only: phones keep their frame time).
+            Always mounted on desktop, eased to no blur in the overview by FocusPuller: mounting it only
+            in close-ups rebuilt the multisampled composer on the way out, and on GPU Chrome and Safari
+            that left the canvas frozen on the close-up (invalid depth/stencil blit) while the page went home. */}
+        {!lite && !software ? <DepthOfField ref={dof} focusDistance={FOCUS[0]} focusRange={3} bokehScale={0} /> : null}
         {/* The composer switches the renderer's tone mapping off, so without this the
             room had none: highlights clipped flat (the white light strips) and the
             pale walls washed out. Neutral rolls highlights off gently while keeping
