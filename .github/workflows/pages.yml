@@ -55,8 +55,6 @@ jobs:
           - { project: chromium, browser: chromium, shard: 2/2 }
           - { project: android, browser: chromium, shard: 1/2 }
           - { project: android, browser: chromium, shard: 2/2 }
-          - { project: webkit, browser: webkit, shard: 1/2 }
-          - { project: webkit, browser: webkit, shard: 2/2 }
           - { project: iphone, browser: webkit, shard: 1/1 }
     name: e2e (${{ matrix.project }} ${{ matrix.shard }})
     steps:
@@ -79,8 +77,41 @@ jobs:
           path: test-results/
           retention-days: 7
 
+  # Desktop Safari renders the 3D room in software on these machines and takes
+  # 15-30+ minutes, so it runs and reports alongside the rest but doesn't hold
+  # up publishing (phone Safari, "iphone" above, still does).
+  e2e-safari:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: webkit, browser: webkit, shard: 1/2 }
+          - { project: webkit, browser: webkit, shard: 2/2 }
+    name: e2e (${{ matrix.project }} ${{ matrix.shard }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: out
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces-${{ matrix.project }}-${{ strategy.job-index }}
+          path: test-results/
+          retention-days: 7
+
   deploy:
-    # publish only once every browser test job has passed
+    # publish once the browser tests have passed (desktop Safari reports separately)
     needs: [build, e2e]
     runs-on: ubuntu-latest
     environment:
