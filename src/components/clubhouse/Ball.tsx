@@ -12,6 +12,7 @@ import {
   type MeshBasicMaterial,
 } from "three";
 import { MiniBall } from "./Props";
+import { playCue } from "@/lib/sound";
 import { KICK_BALL } from "@/lib/events";
 
 // A real size-5 ball (22 cm across): the old, half-again-bigger one read as a toy.
@@ -96,6 +97,7 @@ export function Ball() {
       .addScaledVector(dir, 5 + Math.random() * 2)
       .setY(2.5 + Math.random() * 1.5);
     setKicked(true);
+    playCue("kick");
   };
   const kick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();

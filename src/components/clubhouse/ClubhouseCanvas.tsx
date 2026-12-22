@@ -7,6 +7,7 @@ import { BallLoader } from "@/components/SoccerBall";
 import { setSoftwareRenderer } from "@/lib/renderTier";
 import { markRoomReady, useRoomReady } from "@/lib/roomReady";
 import { usePath } from "@/lib/usePath";
+import { Sound } from "@/components/Sound";
 import { Component, useEffect, useState, type ReactNode } from "react";
 
 
@@ -156,6 +157,8 @@ export function ClubhouseCanvas() {
 
   if (pathname.startsWith("/simple")) return null;
   return (
+    <>
+    <Sound />
     <div className="fixed inset-0 z-0">
       {(ready === "gpu" || ready === "software") && (
         <RoomErrorBoundary>
@@ -186,5 +189,6 @@ export function ClubhouseCanvas() {
         </div>
       )}
     </div>
+    </>
   );
 }

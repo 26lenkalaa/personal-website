@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Vector3, type Group } from "three";
 import { usePath } from "@/lib/usePath";
+import { playCue } from "@/lib/sound";
 import { useRoomReady } from "@/lib/roomReady";
 import { stationFor } from "@/content/stations";
 import { ROOM, TUNNEL } from "./Room";
@@ -145,7 +146,10 @@ export function Hotspot({
                 e.stopPropagation();
                 if (throughWall(e)) return;
                 leave();
-                if (!active) router.push(href);
+                if (!active) {
+                  playCue("open");
+                  router.push(href);
+                }
               }
             : undefined
         }
