@@ -386,7 +386,9 @@ while x0 + PITCH <= FXR + 1e-6:
     x0 += PITCH
 run += [(FXR, 0.0007), (FXR + 0.006, 0.0)]
 bm = bmesh.new()
-rings = [[bm.verts.new((x, y, z * k)) for x, z in run] for y, k in ((RY0, 0.0), (RY0 + 0.012, 1.0), (Y1, 1.0))]
+# ramped down at both ends: open rib ends showed as a dotted line across the exit
+rings = [[bm.verts.new((x, y, z * k)) for x, z in run]
+         for y, k in ((RY0, 0.0), (RY0 + 0.012, 1.0), (Y1 - 0.012, 1.0), (Y1, 0.0))]
 for ra, rb in zip(rings, rings[1:]):
     for i in range(len(run) - 1):
         bm.faces.new((ra[i], ra[i + 1], rb[i + 1], rb[i]))
