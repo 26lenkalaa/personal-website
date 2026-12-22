@@ -45,3 +45,7 @@ next-env.d.ts
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# Blender previews and caches (blender/README.md)
+/blender/out/
+/blender/__pycache__/

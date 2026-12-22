@@ -4,7 +4,11 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import { AdditiveBlending, Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, type Group, type Texture } from "three";
 import { site } from "@/content/site";
-import { springOut, rng, useCanvasTexture, useEased, useGlowTexture, useIsAt, useWoodTexture } from "./helpers";
+import { springOut, rng, useCanvasTexture, useEased, useGlowTexture, useIsAt } from "./helpers";
+import { surfaceMaterial, useSurface, type Surface } from "./surfaces";
+
+// The lockers' and bench's oak, as it looked before the photographic texture.
+const OAK = "#8c6a4b";
 import { Hotspot } from "./Hotspot";
 import { Sign, nineSlice } from "./Sign";
 import { ROOM } from "./Room";
@@ -254,7 +258,7 @@ function useCubicleBack() {
   );
 }
 
-function LockerModel({ oak, back, mine }: { oak: Texture; back: Texture; mine: boolean }) {
+function LockerModel({ oak, back, mine }: { oak: Surface; back: Texture; mine: boolean }) {
   const object = useModel("locker.glb", (mesh, mat) => {
     mesh.receiveShadow = true;
     // the rail sits in line with the shirts, so the hanger hooks rest on it
@@ -265,7 +269,7 @@ function LockerModel({ oak, back, mine }: { oak: Texture; back: Texture; mine: b
       tex.needsUpdate = true;
       return new MeshStandardMaterial({ map: tex, roughness: 0.6 });
     }
-    if (mat.name === "Oak") return new MeshStandardMaterial({ map: oak, roughness: 0.5 });
+    if (mat.name === "Oak") return surfaceMaterial(oak, { color: OAK, roughness: 0.5 });
     if (mat.name === "Downlight") {
       mesh.castShadow = false;
       return new MeshBasicMaterial({ color: mine ? new Color(1.1, 1.1, 1.15) : new Color(1, 1, 1.05), toneMapped: false });
@@ -285,7 +289,7 @@ function LockerEnds() {
 }
 preloadModel("locker-ends.glb");
 
-function Locker({ index, oak, back }: { index: number; oak: Texture; back: Texture }) {
+function Locker({ index, oak, back }: { index: number; oak: Surface; back: Texture }) {
   const mine = index === MINE;
   return (
     <group position={[lockerX(index), 0, 0]}>
@@ -320,10 +324,10 @@ function Locker({ index, oak, back }: { index: number; oak: Texture; back: Textu
   );
 }
 
-function BenchModel({ oak }: { oak: Texture }) {
+function BenchModel({ oak }: { oak: Surface }) {
   const object = useModel("bench.glb", (mesh, mat) => {
     mesh.receiveShadow = true;
-    if (mat.name === "Oak") return new MeshStandardMaterial({ map: oak, roughness: 0.5 });
+    if (mat.name === "Oak") return surfaceMaterial(oak, { color: OAK, roughness: 0.5 });
     // the strip glows, unlit, as before
     if (mat.name === "LED") return new MeshBasicMaterial({ color: new Color(0.6, 0.72, 1.0), toneMapped: false });
   }, { merge: true });
@@ -331,7 +335,7 @@ function BenchModel({ oak }: { oak: Texture }) {
 }
 preloadModel("bench.glb");
 
-function Bench({ oak }: { oak: Texture }) {
+function Bench({ oak }: { oak: Surface }) {
   const width = N * (LW + GAP);
   const glow = useGlowTexture();
   return (
@@ -350,7 +354,8 @@ function Bench({ oak }: { oak: Texture }) {
 }
 
 export function Lockers() {
-  const oak = useWoodTexture("#8c6a4b", [1, 2.4], 9);
+  // photographic oak (see surfaces.ts)
+  const oak = useSurface("oak", [1, 2.4], 0.7);
   const back = useCubicleBack();
   return (
     <Hotspot

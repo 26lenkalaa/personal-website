@@ -9,7 +9,6 @@ import {
   Color,
   Matrix4,
   MeshBasicMaterial,
-  MeshStandardMaterial,
   SRGBColorSpace,
   type BufferGeometry,
   type InstancedMesh,
@@ -26,9 +25,8 @@ import {
   useCanvasMask,
   useCanvasTexture,
   useGlowTexture,
-  usePlasterTexture,
-  useWoodTexture,
 } from "./helpers";
+import { surfaceMaterial, tintFor, useSurface, type Surface } from "./surfaces";
 import { assetUrl } from "@/lib/assets";
 import { LightmapLoader } from "./loaders";
 import { Optional } from "./Optional";
@@ -59,38 +57,14 @@ function useLightmaps(): Record<string, Texture> {
  * the page busy for a noticeable moment while it loaded.
  */
 function Floor({ light }: { light: Texture }) {
-  const tex = useCanvasTexture(
-    1024,
-    1024,
-    (ctx, w, h) => {
-      const r = rng(11);
-      ctx.fillStyle = C.floor;
-      ctx.fillRect(0, 0, w, h);
-      // pile: short fibres, slightly lighter and darker than the base
-      for (const [colour, alphas] of [
-        ["rgba(190,205,255,", [0.035, 0.055, 0.075]],
-        ["rgba(4,8,22,", [0.07, 0.11, 0.15]],
-      ] as const) {
-        for (const a of alphas) {
-          ctx.fillStyle = `${colour}${a})`;
-          ctx.beginPath();
-          for (let i = 0; i < 10000; i++) ctx.rect(r() * w, r() * h, 1 + r() * 1.5, 1 + r() * 1.5);
-          ctx.fill();
-        }
-      }
-      // the faintest tufted rows, as in a woven carpet
-      ctx.fillStyle = "rgba(4,8,22,0.035)";
-      ctx.beginPath();
-      for (let y = 0; y < h; y += 4) ctx.rect(0, y, w, 1);
-      ctx.fill();
-    },
-    [9, 12],
-  );
   const depth = ROOM.FRONT - ROOM.BACK;
+  // a photographed loop-pile carpet's texture, about 50 cm per repeat, tinted club navy
+  const carpet = useSurface("carpet", [(ROOM.HALF * 2) / 0.5, depth / 0.5]);
+  const tint = useMemo(() => tintFor("carpet", C.floor), []);
   return (
     <mesh name="shell-floor" rotation-x={-Math.PI / 2} position={[0, 0, (ROOM.FRONT + ROOM.BACK) / 2]} receiveShadow>
       <planeGeometry args={[ROOM.HALF * 2, depth]} />
-      <meshBasicMaterial map={tex} lightMap={light} lightMapIntensity={lightmapIntensity("shell-floor")} />
+      <meshBasicMaterial map={carpet.map} color={tint} lightMap={light} lightMapIntensity={lightmapIntensity("shell-floor")} />
     </mesh>
   );
 }
@@ -192,7 +166,7 @@ function Motto() {
  * Wall modules are 1 m long in the Wall's frame and get stretched along it;
  * ceiling modules hang just below the ceiling plane. The light strips glow unlit.
  */
-function useWallDetails(oak?: Texture) {
+function useWallDetails(oak?: Surface) {
   const object = useModel("wall-details.glb", (mesh, mat) => {
     if (mat.name === "Glow") return new MeshBasicMaterial({ color: new Color(1.08, 1.06, 1.0), toneMapped: false });
     if (mat.name === "Diffuser") {
@@ -203,7 +177,7 @@ function useWallDetails(oak?: Texture) {
       mesh.geometry = footprintUVs(mesh.geometry);
       return slotMaterials().trim;
     }
-    if (mat.name === "Oak" && oak) return new MeshStandardMaterial({ map: oak, roughness: 0.45 });
+    if (mat.name === "Oak" && oak) return surfaceMaterial(oak, { color: C.wood, roughness: 0.45 });
   });
   return (name: string) => object.getObjectByName(name) as Mesh;
 }
@@ -334,7 +308,7 @@ function Slats({ length, part }: { length: number; part: (name: string) => Mesh 
 }
 
 /** The slatted panelling, oak rail and cove light along one wall. */
-function WallModules({ length, oak }: { length: number; oak: Texture }) {
+function WallModules({ length, oak }: { length: number; oak: Surface }) {
   const part = useWallDetails(oak);
   return (
     <>
@@ -363,15 +337,16 @@ function Wall({
   rotation?: [number, number, number];
 }) {
   const { H } = ROOM;
-  // plaster detail at a constant 1.6 m per repeat
-  const plaster = usePlasterTexture(C.wall, [length / 1.6, H / 1.6]);
-  const oak = useWoodTexture(C.wood, [length / 2, 0.2], 5);
+  // photographed plaster's texture, 1.6 m per repeat, tinted the wall colour
+  const plaster = useSurface("plaster", [length / 1.6, H / 1.6]);
+  const tint = useMemo(() => tintFor("plaster", C.wall), []);
+  const oak = useSurface("oak", [length / 2, 0.2], 0.5);
   const glow = useGlowTexture();
   return (
     <group position={position} rotation={rotation}>
       <mesh name={`shell-wall-${name}`} position={[0, H / 2, 0]}>
         <planeGeometry args={[length, H]} />
-        <meshBasicMaterial map={plaster} lightMap={light} lightMapIntensity={lightmapIntensity(`shell-wall-${name}` as LightmapName)} />
+        <meshBasicMaterial map={plaster.map} color={tint} lightMap={light} lightMapIntensity={lightmapIntensity(`shell-wall-${name}` as LightmapName)} />
       </mesh>
       {/* slats on felt, oak rail and cove light: modelled in Blender */}
       <Optional>
@@ -441,7 +416,9 @@ export function Room() {
   const tr = TUNNEL.x + TUNNEL.width / 2;
   const leftW = tl + HALF;
   const rightW = HALF - tr;
-  const plaster = usePlasterTexture(C.wall, [TUNNEL.width / 1.6, (H - TUNNEL.height) / 1.6]);
+  // the plaster over the tunnel: the same photographed texture as the walls
+  const plaster = useSurface("plaster", [TUNNEL.width / 1.6, (H - TUNNEL.height) / 1.6]);
+  const plasterTint = useMemo(() => tintFor("plaster", C.wall), []);
   // 60cm acoustic ceiling tiles. Drawn at 512 with a wide, soft groove for the
   // seam (a dark core with shaded shoulders) rather than a thin hard line, so
   // the mip levels keep it as a clean line at grazing angles instead of dots.
@@ -494,7 +471,7 @@ export function Room() {
       <Wall name="back-right" light={lm["shell-wall-back-right"]} length={rightW} position={[HALF - rightW / 2, 0, BACK]} />
       <mesh position={[TUNNEL.x, TUNNEL.height + (H - TUNNEL.height) / 2, BACK]}>
         <planeGeometry args={[TUNNEL.width, H - TUNNEL.height]} />
-        <meshStandardMaterial map={plaster} roughness={0.95} />
+        <meshStandardMaterial map={plaster.map} color={plasterTint} roughness={0.95} />
       </mesh>
       {/* Side walls */}
       <Wall name="left" light={lm["shell-wall-left"]} length={depth} position={[-HALF, 0, midZ]} rotation={[0, Math.PI / 2, 0]} />

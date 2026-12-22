@@ -4,7 +4,8 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { MeshStandardMaterial, type Group, type Texture } from "three";
 import { posts } from "@/content/posts";
-import { springOut, C, display, text, useCanvasTexture, useEased, useIsAt, useWoodTexture } from "./helpers";
+import { springOut, C, display, text, useCanvasTexture, useEased, useIsAt } from "./helpers";
+import { surfaceMaterial, useSurface, type Surface } from "./surfaces";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
 import { Flask } from "./Personal";
@@ -359,24 +360,23 @@ function Scarf() {
  * moulding, stepped cornice, five shelves and a planked back. Its UVs are in
  * metres with the grain along u, so the wood textures repeat about every 2 m.
  */
-function ShelfModel({ oak, backing }: { oak: Texture; backing: Texture }) {
+function ShelfModel({ walnut }: { walnut: Surface }) {
   const object = useModel("bookshelf.glb", (mesh, mat) => {
     mesh.receiveShadow = true;
-    if (mat.name === "Walnut") return new MeshStandardMaterial({ map: oak, roughness: 0.45 });
-    if (mat.name === "WalnutBack") return new MeshStandardMaterial({ map: backing, roughness: 0.7 });
+    if (mat.name === "Walnut") return surfaceMaterial(walnut, { color: "#6e4c31", roughness: 0.45 });
+    if (mat.name === "WalnutBack") return surfaceMaterial(walnut, { color: "#3b2819", roughness: 0.7 });
   }, { merge: true });
   return <primitive object={object} />;
 }
 preloadModel("bookshelf.glb");
 
 export function Bookshelf() {
-  // same walnut family as the trophy cabinet, so the room's furniture matches
-  const oak = useWoodTexture("#6e4c31", [0.5, 0.5], 13);
-  const backing = useWoodTexture("#3b2819", [0.5, 0.5], 17);
+  // same photographic walnut as the trophy cabinet, so the room's furniture matches
+  const walnut = useSurface("walnut", [0.5, 0.5], 0.6);
   return (
     <Hotspot href="/blog" label="the bookshelf" position={SHELF_POS} rotation={[0, SHELF_ROT, 0]} labelPosition={[0, H + 0.3, 0.4]}>
       <Optional>
-        <ShelfModel oak={oak} backing={backing} />
+        <ShelfModel walnut={walnut} />
       </Optional>
 
       {BOOKS.map((book) => (

@@ -7,14 +7,14 @@ import { join } from "node:path";
 // workflow sets PAGES_BASE_PATH. Locally it's empty and the site is at /.
 const basePath = process.env.PAGES_BASE_PATH ?? "";
 
-// The room's models and light maps keep the same file names from deploy to
+// The room's models, light maps and textures keep the same file names from deploy to
 // deploy, so a browser (or GitHub's cache, which keeps files for 10 minutes)
 // could pair new code with an old copy. A short hash of each file's contents
 // goes on its URL (see src/lib/assets.ts), so a changed file is always fetched
 // fresh and an unchanged one stays cached.
 function assetVersions() {
   const versions: Record<string, string> = {};
-  for (const dir of ["models", "lightmaps"]) {
+  for (const dir of ["models", "lightmaps", "textures"]) {
     for (const file of readdirSync(join("public", dir))) {
       const hash = createHash("sha1").update(readFileSync(join("public", dir, file))).digest("hex");
       versions[`/${dir}/${file}`] = hash.slice(0, 10);

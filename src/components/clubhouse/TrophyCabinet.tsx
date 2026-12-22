@@ -3,11 +3,12 @@
 import { usePath } from "@/lib/usePath";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { AdditiveBlending, Color, MeshBasicMaterial, MeshStandardMaterial, Vector2, type Group, type Mesh, type Object3D, type Texture } from "three";
+import { AdditiveBlending, Color, MeshBasicMaterial, MeshStandardMaterial, Vector2, type Group, type Mesh, type Object3D } from "three";
 import { projects } from "@/content/projects";
 import { RoundedBox } from "@react-three/drei";
 import { useGLB } from "./loaders";
-import { springOut, prefersReducedMotion, C, smooth, useCanvasTexture, useEased, useIsAt, useWoodTexture } from "./helpers";
+import { springOut, prefersReducedMotion, C, smooth, useCanvasTexture, useEased, useIsAt } from "./helpers";
+import { surfaceMaterial, useSurface, type Surface } from "./surfaces";
 import { MiniBall } from "./Props";
 import { preloadModel, useModel } from "./useModel";
 import { Hotspot } from "./Hotspot";
@@ -104,11 +105,11 @@ function swingDoors(cabinet: Object3D, angle: number) {
  * The cabinet itself, modelled in Blender: walnut body, glass shelves, LED,
  * brass plaques and two glass doors that swing open on the Projects page.
  */
-function CabinetModel({ walnut }: { walnut: Texture }) {
+function CabinetModel({ walnut }: { walnut: Surface }) {
   const open = useEased(useIsAt("/projects"), 3);
   const object = useModel("cabinet.glb", (mesh, mat) => {
     mesh.receiveShadow = true;
-    if (mat.name === "Walnut") return new MeshStandardMaterial({ map: walnut, roughness: 0.4 });
+    if (mat.name === "Walnut") return surfaceMaterial(walnut, { color: "#5a3b24", roughness: 0.4 });
     if (mat.name === "LED") return new MeshBasicMaterial({ color: new Color(1.1, 1.05, 0.9), toneMapped: false });
     if (mat.name === "Glass") {
       // Clean glass: it only adds its reflections (stronger at glancing angles,
@@ -295,7 +296,7 @@ function useScallopTexture() {
 }
 
 export function TrophyCabinet() {
-  const walnut = useWoodTexture("#5a3b24", [1, 1.5], 21);
+  const walnut = useSurface("walnut", [1, 1.5], 0.6);
   const scallop = useScallopTexture();
   return (
     <Hotspot
