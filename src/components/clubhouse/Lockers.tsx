@@ -562,7 +562,14 @@ const BOTTLES: [number, number, number, number][] = [
 ];
 
 function Clutter() {
-  const object = useModel("clutter.glb");
+  const object = useModel("clutter.glb", (_, mat) => {
+    // The bottles and towel sit on the bench right under the lockers' spotlight,
+    // where their near-white plastic and cotton came out far brighter than the
+    // tone mapping shows: flat cream cut-outs with no roundness. Whites this
+    // much darker still read as white there, and keep their shading and folds.
+    if (mat.name === "BottleBody") mat.color.setRGB(0.36, 0.36, 0.35);
+    if (mat.name === "TowelWhite") mat.color.setRGB(0.4, 0.385, 0.35);
+  });
   const parts = useMemo(() => {
     const get = (name: string) => object.getObjectByName(name)!;
     // the bench top's front edge (bench-local y 0.52, z 0.22) meets the draped

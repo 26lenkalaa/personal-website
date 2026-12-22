@@ -101,16 +101,19 @@ function tuneBall(mat: MeshStandardMaterial) {
   tuned.add(mat);
   // the sharper dimples (not without a GPU, where they'd only cost time)
   if (mat.normalMap && !isSoftwareRenderer()) mat.normalMap = dimpleNormals();
-  // A matchball's white is a bright off-white, not paper: at full white the
-  // lit side clipped flat under the room's exposure and lost its roundness and
-  // its dimples. A touch more satin too, so the overhead light makes a soft
-  // highlight rather than a hot spot.
+  // The ball rests right under the room's main spotlight, where a near-white
+  // panel came out several times brighter than the tone mapping can show:
+  // the whole lit side clipped to one flat cream, no roundness, no dimples.
+  // This much darker white still reads as white there (and as a shaded white
+  // away from it), with its dimples and the curve of each panel showing. A
+  // touch more satin too, so the light makes a soft highlight, not a hot spot.
   if (mat.name === "Ball white") {
-    mat.color.setRGB(0.66, 0.67, 0.69);
+    mat.color.setRGB(0.3, 0.305, 0.315);
     mat.roughness = 0.36;
   }
-  // the bonded seams sit in a groove, so they read darker than the panels, not as bright lines
-  if (mat.name === "Ball seam") mat.color.setRGB(0.2, 0.21, 0.23);
+  // the bonded seams sit in a groove, so they read as dark lines between the
+  // panels (under that light their pale grey read as bright white piping)
+  if (mat.name === "Ball seam") mat.color.setRGB(0.055, 0.058, 0.064);
 }
 
 function BallModel({ radius, castShadow }: { radius: number; castShadow: boolean }) {
