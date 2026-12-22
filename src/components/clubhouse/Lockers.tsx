@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { AdditiveBlending, Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, type Group, type Texture } from "three";
 import { site } from "@/content/site";
 import { springOut, rng, useCanvasTexture, useEased, useGlowTexture, useIsAt } from "./helpers";
@@ -338,6 +338,43 @@ function BenchModel({ oak, vinyl }: { oak: Surface; vinyl: Surface }) {
 }
 preloadModel("bench.glb");
 
+/**
+ * What a squad leaves behind: a towel slung over the bench, another folded
+ * on it, water bottles and a kit bag (modelled in Blender, clutter.glb).
+ * Each prop is placed by hand, a little off square, so it reads as lived in.
+ */
+function Clutter() {
+  const object = useModel("clutter.glb");
+  const parts = useMemo(() => {
+    const get = (name: string) => object.getObjectByName(name)!;
+    // the bench top's front edge (bench-local y 0.52, z 0.22) meets the draped
+    // towel's fold line (model y 0.2433, z 0.0766)
+    const bench = LD / 2 + 0.3;
+    const place: [string, [number, number, number], [number, number, number]][] = [
+      ["TowelDraped", [-1.38, 0.277, bench + 0.143], [0, 0.06, 0]],
+      ["TowelFolded", [1.42, 0.521, bench - 0.02], [0, -0.32, 0]],
+      ["Bottle", [1.74, 0.521, bench + 0.08], [0, 0.4, 0]],
+      ["Bottle", [-0.62, 0.0375, bench + 0.5], [0, 0.9, Math.PI / 2]],
+      ["KitBag", [2.2, 0, bench + 0.62], [0, -0.42, 0]],
+    ];
+    return place.map(([name, position, rotation], i) => {
+      const o = get(name).clone();
+      o.position.set(...position);
+      o.rotation.set(...rotation);
+      o.name = `${name}-${i}`;
+      return o;
+    });
+  }, [object]);
+  return (
+    <>
+      {parts.map((o) => (
+        <primitive key={o.name} object={o} />
+      ))}
+    </>
+  );
+}
+preloadModel("clutter.glb");
+
 function Bench({ oak, vinyl }: { oak: Surface; vinyl: Surface }) {
   const width = N * (LW + GAP);
   const glow = useGlowTexture();
@@ -374,6 +411,9 @@ export function Lockers() {
         <Locker key={i} index={i} oak={oak} vinyl={vinyl} back={back} />
       ))}
       <Bench oak={oak} vinyl={vinyl} />
+      <Optional>
+        <Clutter />
+      </Optional>
       <Optional>
         <LockerEnds />
       </Optional>

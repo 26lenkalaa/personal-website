@@ -4,8 +4,8 @@ import { markRoomReady, resetRoomReady } from "@/lib/roomReady";
 import { usePath } from "@/lib/usePath";
 import { Environment, Lightformer } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { BrightnessContrast, EffectComposer, HueSaturation, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
-import { ToneMappingMode } from "postprocessing";
+import { BrightnessContrast, DepthOfField, EffectComposer, HueSaturation, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { ToneMappingMode, type DepthOfFieldEffect } from "postprocessing";
 import { useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { PMREMGenerator, Vector3, type SpotLight, type Texture, type WebGLRenderTarget } from "three";
@@ -158,8 +158,8 @@ function Lights({ bounce }: { bounce: boolean }) {
       {/* main overhead light, the only one that casts shadows */}
       <Spot position={[0, 3.3, 1.2]} target={FLOOR_TARGET} angle={1.1} intensity={34} color="#fff7ee" castShadow />
       {/* warm pools on the lockers and the cabinet */}
-      <Spot position={[0, 3.3, -1.2]} target={LOCKER_TARGET} angle={0.75} intensity={26} color="#ffe2b8" />
-      <Spot position={[3.75, 3.3, -1.8]} target={CABINET_TARGET} angle={0.5} intensity={14} color="#ffd9a0" />
+      <Spot position={[0, 3.3, -1.2]} target={LOCKER_TARGET} angle={0.75} intensity={30} color="#ffe2b8" />
+      <Spot position={[3.75, 3.3, -1.8]} target={CABINET_TARGET} angle={0.5} intensity={17} color="#ffd9a0" />
       {/* soft pools on the bookshelf and the tactics board, so they aren't left in the dark */}
       <Spot position={[-3.2, 3.3, -0.6]} target={SHELF_TARGET} angle={0.7} intensity={10} color="#ffe6c8" />
       <Spot position={[3.2, 3.3, 0.4]} target={BOARD_TARGET} angle={0.7} intensity={10} color="#fff7ee" />
@@ -168,10 +168,43 @@ function Lights({ bounce }: { bounce: boolean }) {
   );
 }
 
+// How far each station's subject sits from its camera (About, Projects, Resume,
+// Blog, Contact), for the close-ups' depth of field.
+const FOCUS = [4.1, 4.3, 3.1, 3.3, 2.4];
+
+/**
+ * Pulls focus like a camera operator: in a close-up the station's subject is
+ * sharp and what's nearer or farther softens a little; in the room overview
+ * nothing blurs. Eases in once the camera has arrived, so moves stay crisp.
+ */
+/** Eases the lens's blur towards `bokeh` and sets where it focuses. */
+function pullFocus(dof: DepthOfFieldEffect, bokeh: number, ease: number, distance: number | null) {
+  dof.bokehScale += (bokeh - dof.bokehScale) * ease;
+  if (distance !== null) dof.cocMaterial.focusDistance = distance;
+}
+
+function FocusPuller({ effect, station }: { effect: React.RefObject<DepthOfFieldEffect | null>; station: number }) {
+  const since = useRef(0);
+  useEffect(() => {
+    since.current = 0;
+  }, [station]);
+  useFrame((_, delta) => {
+    const dof = effect.current;
+    if (!dof) return;
+    since.current += delta;
+    // wait for the camera move (about a second) before blurring
+    const want = station >= 0 && since.current > 0.9 ? 2.2 : 0;
+    pullFocus(dof, want, Math.min(1, delta * (want ? 2.5 : 8)), station >= 0 ? FOCUS[station] : null);
+  });
+  return null;
+}
+
 export default function Scene({ software = false }: { software?: boolean }) {
   const router = useRouter();
   const pathname = usePath();
-  const focused = stationIndex(pathname) >= 0;
+  const station = stationIndex(pathname);
+  const focused = station >= 0;
+  const dof = useRef<DepthOfFieldEffect>(null);
   // Phones get fewer effects so they stay smooth.
   const [lite] = useState(() => window.matchMedia("(max-width: 767px)").matches);
   // Without a GPU (software WebGL) every pixel is drawn on the CPU and frames
@@ -234,10 +267,14 @@ export default function Scene({ software = false }: { software?: boolean }) {
         </Environment>
       </Suspense>
       <CameraRig />
+      {!lite && !software ? <FocusPuller effect={dof} station={station} /> : null}
       {/* 4x multisampling smooths geometric edges (light strips, glass frames, shelf
           noses) far better than SMAA alone, which left them stair-stepped and dotted.
           Phones keep SMAA only: their dense screens hide jaggies and MSAA costs fill rate. */}
       <EffectComposer multisampling={lite || software ? 0 : 4} enableNormalPass={false}>
+        {/* Close-ups get a soft background, like a real lens (desktop only: phones keep their frame time) */}
+        {/* mounted only in close-ups: the pass costs about 5 ms a frame even when nothing blurs */}
+        {!lite && !software && focused ? <DepthOfField ref={dof} focusDistance={FOCUS[station]} focusRange={1.6} bokehScale={0} /> : null}
         {/* The composer switches the renderer's tone mapping off, so without this the
             room had none: highlights clipped flat (the white light strips) and the
             pale walls washed out. Neutral rolls highlights off gently while keeping

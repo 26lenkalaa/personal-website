@@ -172,6 +172,40 @@ export function drawKitName(
 // a quarter of the way down to the number's top (y = 266), leaving a clear
 // gap above the number.
 const NUMBER_H = 192;
+
+/** Warm off-white, like a washed kit, rather than a screen white. */
+export const FABRIC = "#e8e7e3";
+
+/** A few long, shallow creases where the shirt hangs off the hanger. */
+const CREASES: [number, number, number, number, number, number][] = [
+  [150, 220, 162, 380, 146, 560],
+  [362, 230, 350, 400, 368, 556],
+  [212, 90, 196, 150, 178, 210],
+  [300, 90, 318, 150, 334, 206],
+  [236, 470, 252, 520, 240, 572],
+];
+
+let knit: HTMLCanvasElement | null = null;
+/** A small tile of random speckle and slubs, made once and shared by every shirt. */
+function knitPattern(ctx: CanvasRenderingContext2D) {
+  if (!knit) {
+    knit = document.createElement("canvas");
+    knit.width = knit.height = 96;
+    const k = knit.getContext("2d");
+    if (!k) return null;
+    const img = k.createImageData(96, 96);
+    let seed = 7;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = rand();
+      const dark = v < 0.5;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = dark ? 60 : 255;
+      img.data[i + 3] = Math.round(Math.abs(v - 0.5) * 2 * 26);
+    }
+    k.putImageData(img, 0, 0);
+  }
+  return ctx.createPattern(knit, "repeat");
+}
 const NUMBER_Y = 362;
 const NAME_Y = 66 + (NUMBER_Y - NUMBER_H / 2 - 66) * 0.25;
 
@@ -185,7 +219,7 @@ function drawShirt(
   // Base fabric: a touch off-white so it doesn't blow out under the lights.
   // Fill the whole canvas, not just the shirt, so nothing dark bleeds in at
   // the edges when the 3D shirt's texture is filtered.
-  ctx.fillStyle = "#e9edf3";
+  ctx.fillStyle = FABRIC;
   ctx.fillRect(0, 0, w, 600);
   outline(ctx, side);
   ctx.fill();
@@ -213,6 +247,28 @@ function drawShirt(
   // fine tonal pinstripes, like the knit of a modern kit
   ctx.fillStyle = "rgba(19,34,87,0.025)";
   for (let x = 0; x < w; x += 10) ctx.fillRect(x, 0, 4, 600);
+  // the knit's grain, so the white isn't a flat, perfect fill
+  const grain = knitPattern(ctx);
+  if (grain) {
+    ctx.fillStyle = grain;
+    ctx.fillRect(0, 0, w, 600);
+  }
+  // soft creases from hanging: long shallow shadows with a lit edge beside them
+  for (const [x1, y1, cx, cy, x2, y2] of CREASES) {
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(40,36,28,0.07)";
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo(cx, cy, x2, y2);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,0.10)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(x1 + 6, y1);
+    ctx.quadraticCurveTo(cx + 6, cy, x2 + 6, y2);
+    ctx.stroke();
+  }
 
   // navy side panels from armpit to hem
   ctx.fillStyle = C.navy;
@@ -335,8 +391,12 @@ export function Shirt({
  * name, number and trim are painted on as before.
  */
 function ShirtModel({ back }: { back: Texture }) {
-  const object = useModel("shirt.glb", (mesh) => {
-    if (mesh.name !== "ShirtBack") return;
+  const object = useModel("shirt.glb", (mesh, mat) => {
+    if (mesh.name !== "ShirtBack") {
+      // the front and inside match the painted back's off-white
+      if (mat.name === "ShirtFabric") mat.color.set(FABRIC);
+      return;
+    }
     const map = back.clone();
     map.flipY = false; // glTF UVs
     map.needsUpdate = true;

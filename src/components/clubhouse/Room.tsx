@@ -1,12 +1,13 @@
 "use client";
 
-import { useLoader } from "@react-three/fiber";
+import { useLoader, type ThreeElements } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import {
   AdditiveBlending,
   BufferAttribute,
   CanvasTexture,
   Color,
+  DoubleSide,
   Matrix4,
   MeshBasicMaterial,
   SRGBColorSpace,
@@ -268,7 +269,7 @@ function slotMaterials() {
       ]);
     });
     slot = {
-      diffuser: new MeshBasicMaterial({ map: diffuser, color: new Color(1.06, 1.07, 1.1), toneMapped: false }),
+      diffuser: new MeshBasicMaterial({ map: diffuser, color: new Color(0.95, 0.94, 0.9), toneMapped: false }),
       trim: new MeshBasicMaterial({ map: trim }),
     };
   }
@@ -328,7 +329,10 @@ function Wall({
   length,
   position,
   rotation = [0, 0, 0],
+  corner,
 }: {
+  /** Which end of the wall (local -x or +x) meets another wall in a corner. */
+  corner?: -1 | 1;
   /** Names the plaster mesh, so its baked lighting can find it. */
   name: string;
   light: Texture;
@@ -352,12 +356,65 @@ function Wall({
       <Optional>
         <WallModules length={length} oak={oak} />
       </Optional>
+      {/* the corner falls off into shade */}
+      {corner && (
+        <EdgeShade length={H} width={0.8} opacity={0.42} position={[corner * (length / 2 - 0.4), H / 2, 0.014]} rotation={[0, 0, -corner * (Math.PI / 2)]} />
+      )}
       {/* the cove light's wash down the wall */}
       <mesh position={[0, H - 0.6, 0.01]}>
         <planeGeometry args={[length, 1.2]} />
         <meshBasicMaterial map={glow} color="#fff1dc" transparent opacity={0.1} blending={AdditiveBlending} depthWrite={false} />
       </mesh>
     </group>
+  );
+}
+
+let shadeTexture: CanvasTexture | null = null;
+/** A soft falloff from dark (top of the texture) to clear, eased like real occlusion. */
+function getShadeTexture() {
+  if (!shadeTexture) {
+    shadeTexture = canvasTexture(4, 128, (ctx) => {
+      const g = ctx.createLinearGradient(0, 0, 0, 128);
+      for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, `rgba(4,6,16,${(1 - i / 8) ** 2.2})`);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 4, 128);
+    });
+  }
+  return shadeTexture;
+}
+
+/**
+ * Shade where two surfaces meet (ceiling edges, corners, the floor along the
+ * walls): darkest at the local +y edge, fading out across `width`. Real rooms
+ * fall off into these creases; without them the room read as evenly lit.
+ */
+function EdgeShade({ length, width, opacity, ...props }: { length: number; width: number; opacity: number } & ThreeElements["mesh"]) {
+  return (
+    <mesh {...props} renderOrder={1}>
+      <planeGeometry args={[length, width]} />
+      <meshBasicMaterial map={getShadeTexture()} transparent opacity={opacity} depthWrite={false} side={DoubleSide} polygonOffset polygonOffsetFactor={-2} />
+    </mesh>
+  );
+}
+
+/** Soft occlusion around the ceiling's edges and along the foot of the walls. */
+function RoomShading() {
+  const { H, BACK, FRONT, HALF } = ROOM;
+  const depth = FRONT - BACK;
+  const midZ = (FRONT + BACK) / 2;
+  const c = 1.1; // ceiling band
+  const f = 0.55; // floor band
+  return (
+    <>
+      {/* ceiling: local +y turned towards each wall */}
+      <EdgeShade length={HALF * 2} width={c} opacity={0.55} position={[0, H - 0.004, BACK + c / 2]} rotation={[-Math.PI / 2, 0, 0]} />
+      <EdgeShade length={depth} width={c} opacity={0.55} position={[-HALF + c / 2, H - 0.004, midZ]} rotation={[-Math.PI / 2, 0, Math.PI / 2]} />
+      <EdgeShade length={depth} width={c} opacity={0.55} position={[HALF - c / 2, H - 0.004, midZ]} rotation={[-Math.PI / 2, 0, -Math.PI / 2]} />
+      {/* floor along the back and side walls */}
+      <EdgeShade length={HALF * 2} width={f} opacity={0.4} position={[0, 0.004, BACK + f / 2]} rotation={[-Math.PI / 2, 0, 0]} />
+      <EdgeShade length={depth} width={f} opacity={0.4} position={[-HALF + f / 2, 0.004, midZ]} rotation={[-Math.PI / 2, 0, Math.PI / 2]} />
+      <EdgeShade length={depth} width={f} opacity={0.4} position={[HALF - f / 2, 0.004, midZ]} rotation={[-Math.PI / 2, 0, -Math.PI / 2]} />
+    </>
   );
 }
 
@@ -399,7 +456,7 @@ function CeilingLights() {
           {[-1, 1].map((side) => (
             <mesh key={side} rotation-x={Math.PI / 2} rotation-z={side * (Math.PI / 2)} position={[side * 0.42, -0.002, 0]}>
               <planeGeometry args={[5.6, 0.6]} />
-              <meshBasicMaterial map={glow} color="#dfe6ff" transparent opacity={0.16} blending={AdditiveBlending} depthWrite={false} />
+              <meshBasicMaterial map={glow} color="#f1eadc" transparent opacity={0.13} blending={AdditiveBlending} depthWrite={false} />
             </mesh>
           ))}
         </group>
@@ -467,21 +524,22 @@ export function Room() {
       <Crest />
 
       {/* Back wall, split around the tunnel */}
-      <Wall name="back-left" light={lm["shell-wall-back-left"]} length={leftW} position={[-HALF + leftW / 2, 0, BACK]} />
-      <Wall name="back-right" light={lm["shell-wall-back-right"]} length={rightW} position={[HALF - rightW / 2, 0, BACK]} />
+      <Wall name="back-left" corner={-1} light={lm["shell-wall-back-left"]} length={leftW} position={[-HALF + leftW / 2, 0, BACK]} />
+      <Wall name="back-right" corner={1} light={lm["shell-wall-back-right"]} length={rightW} position={[HALF - rightW / 2, 0, BACK]} />
       <mesh position={[TUNNEL.x, TUNNEL.height + (H - TUNNEL.height) / 2, BACK]}>
         <planeGeometry args={[TUNNEL.width, H - TUNNEL.height]} />
         <meshStandardMaterial map={plaster.map} color={plasterTint} roughness={0.95} />
       </mesh>
       {/* Side walls */}
-      <Wall name="left" light={lm["shell-wall-left"]} length={depth} position={[-HALF, 0, midZ]} rotation={[0, Math.PI / 2, 0]} />
-      <Wall name="right" light={lm["shell-wall-right"]} length={depth} position={[HALF, 0, midZ]} rotation={[0, -Math.PI / 2, 0]} />
+      <Wall name="left" corner={1} light={lm["shell-wall-left"]} length={depth} position={[-HALF, 0, midZ]} rotation={[0, Math.PI / 2, 0]} />
+      <Wall name="right" corner={-1} light={lm["shell-wall-right"]} length={depth} position={[HALF, 0, midZ]} rotation={[0, -Math.PI / 2, 0]} />
       {/* Ceiling */}
       <mesh name="shell-ceiling" rotation-x={Math.PI / 2} position={[0, H, midZ]}>
         <planeGeometry args={[HALF * 2, depth]} />
         <meshBasicMaterial map={ceilingTiles} lightMap={lm["shell-ceiling"]} lightMapIntensity={lightmapIntensity("shell-ceiling")} />
       </mesh>
       <CeilingLights />
+      <RoomShading />
       <Motto />
     </group>
   );
