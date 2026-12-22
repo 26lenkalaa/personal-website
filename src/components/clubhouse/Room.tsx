@@ -16,7 +16,9 @@ import {
   type Mesh,
   type Texture,
 } from "three";
+import { MeshReflectorMaterial } from "@react-three/drei";
 import { site } from "@/content/site";
+import { LOOK } from "./looks";
 import { LIGHTMAPS, lightmapIntensity, type LightmapName } from "./lightmaps";
 import { preloadModel, useModel } from "./useModel";
 import {
@@ -61,11 +63,40 @@ function Floor({ light }: { light: Texture }) {
   const depth = ROOM.FRONT - ROOM.BACK;
   // a photographed loop-pile carpet's texture, about 50 cm per repeat, tinted club navy
   const carpet = useSurface("carpet", [(ROOM.HALF * 2) / 0.5, depth / 0.5]);
-  const tint = useMemo(() => tintFor("carpet", C.floor), []);
+  const tint = useMemo(() => tintFor("carpet", LOOK.floorTint ?? C.floor), []);
+  if (LOOK.floor === "polished") return <PolishedFloor light={light} />;
   return (
     <mesh name="shell-floor" rotation-x={-Math.PI / 2} position={[0, 0, (ROOM.FRONT + ROOM.BACK) / 2]} receiveShadow>
       <planeGeometry args={[ROOM.HALF * 2, depth]} />
       <meshBasicMaterial map={carpet.map} color={tint} lightMap={light} lightMapIntensity={lightmapIntensity("shell-floor")} />
+    </mesh>
+  );
+}
+
+/** A sealed, polished floor that mirrors the room softly (the "matchday" look). */
+function PolishedFloor({ light }: { light: Texture }) {
+  const depth = ROOM.FRONT - ROOM.BACK;
+  const plaster = useSurface("plaster", [(ROOM.HALF * 2) / 2.4, depth / 2.4]);
+  return (
+    <mesh name="shell-floor" rotation-x={-Math.PI / 2} position={[0, 0, (ROOM.FRONT + ROOM.BACK) / 2]} receiveShadow>
+      <planeGeometry args={[ROOM.HALF * 2, depth]} />
+      <MeshReflectorMaterial
+        map={plaster.map}
+        color="#3a3f4c"
+        roughness={0.55}
+        metalness={0}
+        lightMap={light}
+        lightMapIntensity={lightmapIntensity("shell-floor") * 0.35}
+        resolution={512}
+        blur={[450, 160]}
+        mixBlur={1.4}
+        mixStrength={1.5}
+        distortionMap={plaster.map}
+        distortion={0.05}
+        mixContrast={1}
+        depthScale={0}
+        mirror={0}
+      />
     </mesh>
   );
 }
@@ -269,7 +300,7 @@ function slotMaterials() {
       ]);
     });
     slot = {
-      diffuser: new MeshBasicMaterial({ map: diffuser, color: new Color(0.95, 0.94, 0.9), toneMapped: false }),
+      diffuser: new MeshBasicMaterial({ map: diffuser, color: new Color(0.95, 0.94, 0.9).multiplyScalar(LOOK.strips), toneMapped: false }),
       trim: new MeshBasicMaterial({ map: trim }),
     };
   }
@@ -343,7 +374,7 @@ function Wall({
   const { H } = ROOM;
   // photographed plaster's texture, 1.6 m per repeat, tinted the wall colour
   const plaster = useSurface("plaster", [length / 1.6, H / 1.6]);
-  const tint = useMemo(() => tintFor("plaster", C.wall), []);
+  const tint = useMemo(() => tintFor("plaster", LOOK.wall ?? C.wall), []);
   const oak = useSurface("oak", [length / 2, 0.2], 0.5);
   const glow = useGlowTexture();
   return (
@@ -475,7 +506,7 @@ export function Room() {
   const rightW = HALF - tr;
   // the plaster over the tunnel: the same photographed texture as the walls
   const plaster = useSurface("plaster", [TUNNEL.width / 1.6, (H - TUNNEL.height) / 1.6]);
-  const plasterTint = useMemo(() => tintFor("plaster", C.wall), []);
+  const plasterTint = useMemo(() => tintFor("plaster", LOOK.wall ?? C.wall), []);
   // 60cm acoustic ceiling tiles. Drawn at 512 with a wide, soft groove for the
   // seam (a dark core with shaded shoulders) rather than a thin hard line, so
   // the mip levels keep it as a clean line at grazing angles instead of dots.

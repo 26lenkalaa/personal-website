@@ -10,6 +10,8 @@ import { useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { PMREMGenerator, Vector3, type SpotLight, type Texture, type WebGLRenderTarget } from "three";
 import { homeView, stationIndex } from "@/content/stations";
+import { LOOK } from "./looks";
+import { PrintEffect } from "./PrintEffect";
 import { Ball } from "./Ball";
 import { Bookshelf } from "./Bookshelf";
 import { CameraRig } from "./CameraRig";
@@ -153,16 +155,16 @@ function Lights({ bounce }: { bounce: boolean }) {
           (A strong even fill is what made the room look flat.) Until the
           reflections are captured, and in software rendering, the fill stays
           at its old strength and the generated environment below stands in. */}
-      <ambientLight intensity={bounce ? 0.06 : 0.18} color="#c3ccec" />
-      <hemisphereLight args={["#f1f2f6", "#161a28", bounce ? 0.25 : 0.6]} />
+      <ambientLight intensity={(bounce ? 0.06 : 0.18) * LOOK.fill} color="#c3ccec" />
+      <hemisphereLight args={["#f1f2f6", "#161a28", (bounce ? 0.25 : 0.6) * LOOK.fill]} />
       {/* main overhead light, the only one that casts shadows */}
-      <Spot position={[0, 3.3, 1.2]} target={FLOOR_TARGET} angle={1.1} intensity={34} color="#fff7ee" castShadow />
+      <Spot position={[0, 3.3, 1.2]} target={FLOOR_TARGET} angle={1.1} intensity={34 * LOOK.spots} color={LOOK.key} castShadow />
       {/* warm pools on the lockers and the cabinet */}
-      <Spot position={[0, 3.3, -1.2]} target={LOCKER_TARGET} angle={0.75} intensity={30} color="#ffe2b8" />
-      <Spot position={[3.75, 3.3, -1.8]} target={CABINET_TARGET} angle={0.5} intensity={17} color="#ffd9a0" />
+      <Spot position={[0, 3.3, -1.2]} target={LOCKER_TARGET} angle={0.75} intensity={30 * LOOK.spots} color={LOOK.warm} />
+      <Spot position={[3.75, 3.3, -1.8]} target={CABINET_TARGET} angle={0.5} intensity={17 * LOOK.spots} color={LOOK.warm} />
       {/* soft pools on the bookshelf and the tactics board, so they aren't left in the dark */}
-      <Spot position={[-3.2, 3.3, -0.6]} target={SHELF_TARGET} angle={0.7} intensity={10} color="#ffe6c8" />
-      <Spot position={[3.2, 3.3, 0.4]} target={BOARD_TARGET} angle={0.7} intensity={10} color="#fff7ee" />
+      <Spot position={[-3.2, 3.3, -0.6]} target={SHELF_TARGET} angle={0.7} intensity={10 * LOOK.spots} color={LOOK.warm} />
+      <Spot position={[3.2, 3.3, 0.4]} target={BOARD_TARGET} angle={0.7} intensity={10 * LOOK.spots} color={LOOK.key} />
       {/* cool fill along the side walls */}
     </>
   );
@@ -235,14 +237,14 @@ export default function Scene({ software = false }: { software?: boolean }) {
       camera={{ position: homeView.position, fov: 45, near: 0.3, far: 40 }}
       // Tone mapping itself happens in the effects chain below (the composer turns
       // the renderer's own off); this exposure feeds it.
-      gl={{ antialias: false, toneMappingExposure: 1.45 }}
+      gl={{ antialias: false, toneMappingExposure: LOOK.exposure }}
       // Clicking anything that isn't an object takes you back to the room.
       onPointerMissed={() => {
         if (focused) router.push("/");
       }}
     >
-      <color attach="background" args={["#070b1a"]} />
-      <fog attach="fog" args={["#070b1a", 20, 40]} />
+      <color attach="background" args={[LOOK.sky]} />
+      <fog attach="fog" args={[LOOK.sky, ...LOOK.fog]} />
             <Suspense fallback={null}>
         <Lights bounce={bounce} />
         <Room />
@@ -284,9 +286,10 @@ export default function Scene({ software = false }: { software?: boolean }) {
             animation, so colour is eased back a little and contrast nudged up.
             Club colours and lettering stay true (filmic AgX was tried and
             turned the navy grey). */}
-        <HueSaturation saturation={-0.18} />
-        <BrightnessContrast contrast={0.05} />
-        <Vignette offset={0.32} darkness={0.6} />
+        <HueSaturation saturation={LOOK.saturation} />
+        <BrightnessContrast contrast={LOOK.contrast} brightness={LOOK.brightness} />
+        {LOOK.post === "print" ? <PrintEffect /> : null}
+        <Vignette offset={0.32} darkness={LOOK.vignette} />
         {/* SMAA softens small lettering, so only phones (no MSAA) use it */}
         {lite && !software ? <SMAA /> : null}
       </EffectComposer>

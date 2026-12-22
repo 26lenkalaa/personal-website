@@ -2,7 +2,8 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { AdditiveBlending, Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, type Group, type Texture } from "three";
+import { AdditiveBlending, CanvasTexture, Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, SRGBColorSpace, type Group, type Texture } from "three";
+import { LOOK } from "./looks";
 import { site } from "@/content/site";
 import { springOut, rng, useCanvasTexture, useEased, useGlowTexture, useIsAt } from "./helpers";
 import { grained, lacquer, surfaceMaterial, useSurface, type Surface } from "./surfaces";
@@ -194,6 +195,54 @@ function MyShirt() {
 }
 
 /** A soft cone of light falling from the top of a cubicle. */
+let washTexture: CanvasTexture | null = null;
+/** Light from a strip at the top, falling off down the slats and towards the sides. */
+function getWashTexture() {
+  if (!washTexture) {
+    const c = document.createElement("canvas");
+    c.width = 64;
+    c.height = 256;
+    const ctx = c.getContext("2d")!;
+    const v = ctx.createLinearGradient(0, 0, 0, 256);
+    for (let i = 0; i <= 8; i++) v.addColorStop(i / 8, `rgba(255,255,255,${(1 - i / 8) ** 1.8})`);
+    ctx.fillStyle = v;
+    ctx.fillRect(0, 0, 64, 256);
+    // fade the sides
+    ctx.globalCompositeOperation = "destination-in";
+    const hz = ctx.createLinearGradient(0, 0, 64, 0);
+    hz.addColorStop(0, "rgba(0,0,0,0.25)");
+    hz.addColorStop(0.3, "rgba(0,0,0,1)");
+    hz.addColorStop(0.7, "rgba(0,0,0,1)");
+    hz.addColorStop(1, "rgba(0,0,0,0.25)");
+    ctx.fillStyle = hz;
+    ctx.fillRect(0, 0, 64, 256);
+    washTexture = new CanvasTexture(c);
+    washTexture.colorSpace = SRGBColorSpace;
+  }
+  return washTexture;
+}
+
+/** A warm LED strip under the shelf, lighting the shirt and the slats from above. */
+function Backlight({ strength = 1, shirt = true }: { strength?: number; shirt?: boolean }) {
+  return (
+    <>
+      <mesh position={[0, 1.843, 0.19]}>
+        <boxGeometry args={[LW - 0.1, 0.006, 0.014]} />
+        <meshBasicMaterial color={new Color(1.25, 1.05, 0.78)} toneMapped={false} />
+      </mesh>
+      <mesh position={[0, 1.84 - 0.55, -LD / 2 + 0.035]}>
+        <planeGeometry args={[LW - 0.06, 1.1]} />
+        <meshBasicMaterial map={getWashTexture()} color="#ffc98a" transparent opacity={0.3 * strength} blending={AdditiveBlending} depthWrite={false} />
+      </mesh>
+      {/* the strip's light on the shirt itself (not on mine, which lifts out) */}
+      {shirt && <mesh position={[0, 1.84 - 0.42, -0.105]}>
+        <planeGeometry args={[0.62, 0.84]} />
+        <meshBasicMaterial map={getWashTexture()} color="#ffd6a0" transparent opacity={0.1 * strength} blending={AdditiveBlending} depthWrite={false} />
+      </mesh>}
+    </>
+  );
+}
+
 function LightCone({ strength = 1 }: { strength?: number }) {
   const glow = useGlowTexture();
   return (
@@ -304,7 +353,7 @@ function Locker({ index, oak, vinyl, back }: { index: number; oak: Surface; viny
       <Optional>
         <Hanger />
       </Optional>
-      <LightCone strength={mine ? 1.8 : 1} />
+      {LOOK.backlight ? <Backlight strength={mine ? 1.3 : 1} shirt={!mine} /> : <LightCone strength={mine ? 1.8 : 1} />}
       <Nameplate number={PLAYERS[index].number} name={PLAYERS[index].name} mine={mine} />
 
       {mine ? (
