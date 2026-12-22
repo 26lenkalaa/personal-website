@@ -10,17 +10,30 @@ async function plugIn(page: Page) {
     navigator.getGamepads = () => [pad as unknown as Gamepad];
   });
 }
+// The site reads the pad once a frame, so a press is held (and the release
+// left) for a few drawn frames, not a fixed time: on CI's GPU-less machines a
+// frame can take longer than any short delay, and the press went unseen.
+const frames = (page: Page, n = 3) =>
+  page.evaluate(
+    (count) =>
+      new Promise<void>((done) => {
+        let left = count;
+        const step = () => (--left <= 0 ? done() : requestAnimationFrame(step));
+        requestAnimationFrame(step);
+      }),
+    n,
+  );
 async function tap(page: Page, button: number) {
   await page.evaluate((b) => {
     const pad = (window as unknown as { __pad: { buttons: { pressed: boolean }[] } }).__pad;
     pad.buttons[b].pressed = true;
   }, button);
-  await page.waitForTimeout(150);
+  await frames(page);
   await page.evaluate((b) => {
     const pad = (window as unknown as { __pad: { buttons: { pressed: boolean }[] } }).__pad;
     pad.buttons[b].pressed = false;
   }, button);
-  await page.waitForTimeout(150);
+  await frames(page);
 }
 
 test("a controller steps through the sections and comes back to the room", async ({ page, isMobile }) => {
