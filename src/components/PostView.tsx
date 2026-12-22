@@ -30,6 +30,9 @@ function ReedRule() {
 export function PostView({ post, number }: { post: Post; number: number }) {
   const router = useRouter();
   const scroller = useRef<HTMLDivElement>(null);
+  // Set once Escape has sent the post back to the board: pressed again before
+  // the board has come up, Escape carries on to the room (as on the cards).
+  const leaving = useRef(false);
 
   useEffect(() => {
     // so the arrow keys, Page Down and Space scroll the page straight away
@@ -38,7 +41,8 @@ export function PostView({ post, number }: { post: Post; number: number }) {
       if (document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
         e.stopImmediatePropagation();
-        router.push("/blog");
+        router.push(leaving.current ? "/" : "/blog");
+        leaving.current = true;
       } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
         e.stopImmediatePropagation();
       }
