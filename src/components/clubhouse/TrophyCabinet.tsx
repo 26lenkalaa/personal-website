@@ -3,9 +3,8 @@
 import { usePath } from "@/lib/usePath";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { AdditiveBlending, Color, MeshBasicMaterial, MeshStandardMaterial, Vector2, type Group, type Mesh, type Object3D } from "three";
+import { AdditiveBlending, CanvasTexture, Color, MeshBasicMaterial, MeshStandardMaterial, Vector2, type Group, type Mesh, type Object3D } from "three";
 import { projects } from "@/content/projects";
-import { RoundedBox } from "@react-three/drei";
 import { useGLB } from "./loaders";
 import { springOut, prefersReducedMotion, C, smooth, useCanvasTexture, useEased, useIsAt, display } from "./helpers";
 import { surfaceMaterial, useSurface, type Surface } from "./surfaces";
@@ -143,15 +142,26 @@ function swingDoors(cabinet: Object3D, angle: number) {
   if (right) right.rotation.y = angle;
 }
 
+// The case's lining, matched by the light bake (blender/agent-cabinet/cabinet/bake_cabinet.py):
+// a royal-navy back, a shade lighter than the room's navy so the case reads lit,
+// and the cream linen deck the trophies stand on.
+const BACKING = "#18275a";
+const DECK = "#e3d9c3";
+
 /**
- * The cabinet itself, modelled in Blender: walnut body, glass shelves, LED,
- * brass plaques and two glass doors that swing open on the Projects page.
+ * The cabinet itself, modelled in Blender: a glazed case on a panelled walnut
+ * cupboard. The trophies stand on a linen deck behind two glass doors that
+ * swing open on the Projects page; their brass plaques run along the frieze
+ * below, and the cupboard and drawers beneath are closed, so nothing reads as
+ * an empty shelf.
  */
 function CabinetModel({ walnut }: { walnut: Surface }) {
   const open = useEased(useIsAt("/projects"), 3);
   const object = useModel("cabinet.glb", (mesh, mat) => {
     mesh.receiveShadow = true;
     if (mat.name === "Walnut") return surfaceMaterial(walnut, { color: "#5a3b24", roughness: 0.4, varnish: 0.6 });
+    if (mat.name === "Backing") return new MeshStandardMaterial({ color: BACKING, roughness: 0.9 });
+    if (mat.name === "Deck") return new MeshStandardMaterial({ color: DECK, roughness: 0.92 });
     if (mat.name === "LED") return new MeshBasicMaterial({ color: new Color(1.1, 1.05, 0.9), toneMapped: false });
     if (mat.name === "Glass") {
       // Clean glass: it only adds its reflections (stronger at glancing angles,
@@ -186,7 +196,7 @@ function CabinetModel({ walnut }: { walnut: Surface }) {
   }, { light: "cabinet" });
   useMemo(() => {
     // clicks pass through the glass and doors to the trophies
-    for (const n of ["DoorLeft", "DoorRight", "Shelves", "LED", "LEDChannel"]) object.getObjectByName(n)?.traverse((m: Object3D) => (m.raycast = noHit));
+    for (const n of ["DoorLeft", "DoorRight", "LED", "LEDChannel"]) object.getObjectByName(n)?.traverse((m: Object3D) => (m.raycast = noHit));
     // one plaque under each trophy
     for (let i = 0; i < 5; i++) {
       const plaque = object.getObjectByName(`Plaque${i}`);
@@ -199,6 +209,31 @@ function CabinetModel({ walnut }: { walnut: Surface }) {
   return <primitive object={object} />;
 }
 preloadModel("cabinet.glb");
+
+let footShadow: CanvasTexture | null = null;
+/**
+ * A soft contact shadow, as an alpha map (grey levels: three reads its green
+ * channel): darkest under the plinth, gone a few centimetres out.
+ */
+function getFootShadow() {
+  if (!footShadow) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const ctx = c.getContext("2d")!;
+    const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, "#ffffff");
+    g.addColorStop(0.45, "#e6e6e6");
+    g.addColorStop(0.6, "#808080");
+    g.addColorStop(0.8, "#242424");
+    g.addColorStop(1, "#000000");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    footShadow = new CanvasTexture(c);
+  }
+  return footShadow;
+}
+// the shadow's strength while the trophy stands on the deck
+const FOOT_SHADOW = 0.55;
 
 /** One project's trophy. Clickable from anywhere: it opens that project and lifts out. */
 const VARIETY: { size: number; turn: number }[] = [
@@ -215,6 +250,7 @@ function Trophy({ index, slug }: { index: number; slug: string }) {
   const selected = pathname === `/projects/${slug}`;
   const t = useEased(selected, 3);
   const ref = useRef<Group>(null);
+  const shadow = useRef<MeshBasicMaterial>(null);
   const spin = useRef(0);
 
   const home: [number, number, number] = [slotX(index), SHELF_Y, 0];
@@ -235,6 +271,8 @@ function Trophy({ index, slug }: { index: number; slug: string }) {
     spin.current = selected && !still ? spin.current + dt * 0.8 : spin.current * (1 - Math.min(dt * 3, 1));
     g.rotation.y = spin.current + variety.turn * (1 - k);
     g.scale.setScalar(SIZE * (variety.size + (1 - variety.size) * k) + k * 0.5);
+    // its shadow on the deck goes as it lifts off
+    if (shadow.current) shadow.current.opacity = FOOT_SHADOW * Math.max(0, 1 - t.current * 3);
   });
 
   return (
@@ -245,6 +283,11 @@ function Trophy({ index, slug }: { index: number; slug: string }) {
       position={home}
       labelPosition={[0, 0.62, 0.05]}
     >
+      {/* sat on the linen deck (its top is 2.5 mm under SHELF_Y), falling a touch behind, away from the LED */}
+      <mesh position={[0, -0.0015, -0.012]} rotation-x={-Math.PI / 2} raycast={noHit}>
+        <planeGeometry args={[0.3, 0.24]} />
+        <meshBasicMaterial ref={shadow} color="#000000" alphaMap={getFootShadow()} transparent opacity={FOOT_SHADOW} depthWrite={false} />
+      </mesh>
       <group ref={ref}>
         <Optional fallback={<Cup />}>
           <CabinetCup slug={slug} />
@@ -259,33 +302,6 @@ function Trophy({ index, slug }: { index: number; slug: string }) {
   );
 }
 
-
-const LOWER_SHELF_Y = 0.78;
-
-/**
- * The lower shelf: a folded club scarf. (Every trophy above is a real
- * project, so nothing here pretends to be one.)
- */
-function LowerShelf() {
-  const stripes = useCanvasTexture(256, 64, (ctx, w, h) => {
-    for (let i = 0; i < 8; i++) {
-      ctx.fillStyle = i % 2 ? C.lily : C.navy;
-      ctx.fillRect((i * w) / 8, 0, w / 8, h);
-    }
-  });
-  return (
-    <group position={[0, LOWER_SHELF_Y - 0.0025, 0]}>
-      {/* folded scarf: three soft layers */}
-      <group position={[0, 0, 0.02]} rotation-y={-0.12}>
-        {[0, 1, 2].map((i) => (
-          <RoundedBox key={i} args={[0.34, 0.022, 0.13]} radius={0.01} position={[i * 0.006, 0.012 + i * 0.022, i * 0.004]}>
-            <meshStandardMaterial map={stripes} roughness={0.95} />
-          </RoundedBox>
-        ))}
-      </group>
-    </group>
-  );
-}
 
 // The back panel's front face, and the span a downlight's scallop covers on it:
 // from just under the LED channel down to the trophy shelf.
@@ -353,15 +369,16 @@ export function TrophyCabinet() {
       </Optional>
       <pointLight position={[0, H - 0.3, 0.15]} intensity={2.5} distance={3} color="#ffe7bd" />
       {/* the soft arch each trophy's downlight throws on the back panel (it
-          replaces solid-looking light cones) */}
+          replaces solid-looking light cones). Light on navy cloth comes back
+          navy, only brighter, so the arch adds blue: a warm tint here read as
+          grey smudges on the lining. */}
       {SLOTS.map((x) => (
         <mesh key={x} position={[x, SCALLOP_TOP - SCALLOP_H / 2, BACK_Z + 0.002]} raycast={noHit}>
           <planeGeometry args={[SPACING, SCALLOP_H]} />
-          <meshBasicMaterial map={scallop} color="#ffd29a" transparent opacity={0.14} blending={AdditiveBlending} depthWrite={false} />
+          <meshBasicMaterial map={scallop} color="#5a74d6" transparent opacity={0.22} blending={AdditiveBlending} depthWrite={false} />
         </mesh>
       ))}
       <Sign text="PROJECTS" width={1.22} height={0.235} primary position={[0, H + 0.16, D / 2 - 0.06]} />
-      <LowerShelf />
 
       {projects.map((p, i) => (
         <Trophy key={p.slug} index={i} slug={p.slug} />
