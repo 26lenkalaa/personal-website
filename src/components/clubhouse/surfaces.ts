@@ -3,6 +3,7 @@
 // compressed to WebP in /public/textures. Each is a set of maps for a
 // MeshStandardMaterial: colour (or a grey detail to tint), relief (normal) and
 // shine (roughness).
+import { LOOK } from "./looks";
 import { useLoader } from "@react-three/fiber";
 import { useMemo } from "react";
 import { Color, MeshPhysicalMaterial, MeshStandardMaterial, Vector2, type Texture } from "three";
@@ -110,5 +111,7 @@ export function grained(material: MeshStandardMaterial, vinyl: Surface) {
   const m = material.clone();
   m.map = vinyl.map ?? null;
   m.color = tintFor("vinyl", `#${material.color.getHexString()}`);
+  // the night look's leather is a deeper navy: under its stronger spots the old blue read royal
+  if (LOOK.bake === "matchday") m.color.multiplyScalar(0.62);
   return m;
 }
