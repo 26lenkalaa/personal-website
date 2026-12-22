@@ -61,10 +61,13 @@ export const COLOURWAYS = {
   tanLeather: { upper: "#8a5a34", upper2: "#e9e6df", accent: "#e9e6df", laces: "#e9e6df", sole: "#2a1d12" },
 } satisfies Record<string, Colourway>;
 const LEGACY = assetUrl("/models/cleat.glb");
+// The room's boots are a few centimetres on screen, and there are about
+// twenty-six of them: lighter copies of the three models (blender/boot_lod.py,
+// same parts and UVs, about half the triangles) keep that from adding up.
 const FILES: Record<BootKind, string> = {
-  speed: assetUrl("/models/boot-speed.glb"),
-  control: assetUrl("/models/boot-control.glb"),
-  classic: assetUrl("/models/boot-classic.glb"),
+  speed: assetUrl("/models/boot-speed-lite.glb"),
+  control: assetUrl("/models/boot-control-lite.glb"),
+  classic: assetUrl("/models/boot-classic-lite.glb"),
 };
 
 /**
