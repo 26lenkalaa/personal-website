@@ -118,7 +118,7 @@ export function FocusCard({
             {noWebGL && (
               <p className="mb-4 rounded-[3px] bg-navy/[0.06] px-3 py-2 text-[15px] font-medium leading-snug text-navy">
                 This browser can&apos;t show the live 3D room, so this is a picture of it.{" "}
-                <Link href="/simple" className="font-semibold underline decoration-navy/40 underline-offset-4 hover:decoration-navy">
+                <Link href="/simple" className="inline-block font-semibold underline decoration-navy/40 underline-offset-4 hover:decoration-navy">
                   Everything is in the simple view
                 </Link>
                 .
