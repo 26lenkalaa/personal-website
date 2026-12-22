@@ -10,6 +10,7 @@ renders a preview, and exports a compressed glTF when `EXPORT=path.glb` is set.
 - `common.py`: shared helpers. `run_blender.sh`: runs one Blender job at a time.
 
 ## Re-baking the room lighting
-1. Temporarily copy `export-scene-hook.tsx.txt` to `src/components/clubhouse/_ExportScene.tsx`, mount `<ExportScene />` inside the Scene's Suspense, build, and open the page with `?export-scene`; save `window.__glb` (base64) as `room.glb`. Remove the hook again (never commit it).
-2. `Blender -b -P blender/bake_room.py` (with `room.glb` next to it), then `python3 blender/smooth_lightmaps.py <bake-out-dir>`.
-3. Update `SCALE` in `src/components/clubhouse/lightmaps.ts` from the bake's `bake.json`, and match each surface's exposure there.
+1. Temporarily copy `export-scene-hook.tsx.txt` to `src/components/clubhouse/_ExportScene.tsx`, mount `<ExportScene />` inside the Scene's Suspense, build and serve the site, and run `node blender/export_room.mjs <site-url>`: it saves `blender/room.glb` (and patches null accessor bounds, which Blender's importer refuses). Remove the hook again (never commit it).
+2. `blender/run_blender.sh bake_room.py` with `LOOK=matchday FIXED_SCALE=0.27843 NO_TV=1 PROPS=1` (the matchday look, in the units the site already uses). Each surface gets its light (direct + bounced) and an ambient-occlusion bake, mixed by `compose_lightmaps.py`; to re-mix them without baking again, `python3 blender/compose_lightmaps.py blender/out/lightmaps-matchday --strength <k>`.
+3. `python3 blender/smooth_lightmaps.py blender/out/lightmaps-matchday public/lightmaps/matchday` for the shell (it prints each map's gain), and `python3 blender/convert_prop_lightmaps.py blender/out/lightmaps-matchday/props public/lightmaps/matchday/props` for the props. The tunnel and cabinet have bake scripts of their own: keep their maps.
+4. Put the printed gains in `BAKES.matchday.gain` in `src/components/clubhouse/lightmaps.ts`, and check the overview's brightness against the last bake.

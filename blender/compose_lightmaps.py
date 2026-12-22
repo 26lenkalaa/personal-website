@@ -3,18 +3,22 @@
 bake_room.py calls this at the end of a bake. Run it on its own (plain Python, numpy
 only) to re-mix the .npy files a bake left, without baking again:
 
-    python3 blender/compose_lightmaps.py <bake-out-dir> [--strength 1.0]
+    python3 blender/compose_lightmaps.py <bake-out-dir> [--strength 1.5]
 
 then smooth_lightmaps.py (shell) and convert_prop_lightmaps.py (props) as usual.
-The light is multiplied by 1 - k + k * AO, where k = strength * AO_MIX[surface]:
-the AO darkens cavities, contact and corners, and leaves open surfaces as baked.
+The light is multiplied by AO ** k, where k = strength * AO_MIX[surface]: the AO
+darkens cavities, contact and corners, and leaves open surfaces (AO 1) as baked.
+Surfaces in KNEE have their highlights rolled off above that percentile of their light.
 """
 import json, os, struct, sys, zlib
 import numpy as np
 
-# share of the AO multiplied into each surface (default 1): the pale ceiling's
-# fittings would ring it with grime at full strength
-AO_MIX = {"shell-ceiling": 0.55, "shell-wall-back-left": 0.8}
+# how hard the AO bites on each surface (its exponent, times the strength; default 1):
+# the pale ceiling's fittings would ring it with grime at full strength
+AO_MIX = {"shell-ceiling": 0.5, "shell-wall-back-left": 0.8}
+# highlights rolled off above this percentile: the glowing fittings ring the ceiling
+# right round themselves with hot halos
+KNEE = {"shell-ceiling": 99}
 
 
 def write_png(path, rgb):
@@ -42,7 +46,14 @@ def blur5(px):
 def compose(name, light, ao, scale, strength=1.0):
     """Light (h, w, 3) and AO (h, w), Blender's bottom-up rows -> sRGB uint8, top row first."""
     k = strength * AO_MIX.get(name, 1.0)
-    px = blur5(light * (1 - k + k * ao)[:, :, None])
+    px = light * (np.clip(ao, 0, 1) ** k)[:, :, None]
+    if name in KNEE:
+        lum = px.mean(axis=2)
+        knee = float(np.percentile(lum, KNEE[name]))
+        over = np.maximum(lum - knee, 0)
+        rolled = np.where(lum > knee, knee + over / (1 + over / knee), lum)
+        px = px * (rolled / np.maximum(lum, 1e-6))[:, :, None]
+    px = blur5(px)
     v = np.clip(px * scale, 0, 1)
     v = np.where(v <= 0.0031308, v * 12.92, 1.055 * np.power(v, 1 / 2.4) - 0.055)
     return np.clip(v * 255 + 0.5, 0, 255).astype(np.uint8)[::-1]

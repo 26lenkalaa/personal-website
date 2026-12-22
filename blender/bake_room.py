@@ -6,12 +6,14 @@ shell; FIXED_SCALE=<n> stores light * n instead of working the scale out, so new
 prop maps match the shell maps already on the site (SCALE in lightmaps.ts).
 
 Depth: every surface also gets an ambient-occlusion bake (Cycles AO within AO_DIST
-metres, AO_DIST_PROPS on the props), multiplied into its light by AO_STRENGTH (times
+metres, AO_DIST_FLOOR on the floor, AO_DIST_PROPS on the props), multiplied into its light by AO_STRENGTH (times
 each surface's share in compose_lightmaps.AO_MIX), so furniture sits into the room:
 dark cavities under the bench and in the lockers, soft contact where things meet the
 floor and walls, and corners falling off. The bounced light alone leaves these nearly flat, because the
 spots and downlights reach almost everywhere. SPOT_RADIUS (default 0.12 m; it was
-0.25) sharpens the spots' contact shadows. The raw light and AO of each surface are
+0.25) sharpens the spots' contact shadows. The spots don't light the ceiling (light
+linking): they hang just under it, and the back spot's wide cone grazed it in a hot
+streak a recessed fitting wouldn't make. The raw light and AO of each surface are
 saved as .npy next to the PNGs, so compose_lightmaps.py can re-mix them without a
 re-bake.
 """
@@ -29,7 +31,10 @@ OUTD = os.path.join(HERE, "out", "lightmaps" + (f"-{LOOK}" if LOOK else ""))
 os.makedirs(OUTD, exist_ok=True)
 SAMPLES = int(os.environ.get("SAMPLES", "256"))
 AO_DIST = float(os.environ.get("AO_DIST", "0.6"))
+AO_DIST_FLOOR = float(os.environ.get("AO_DIST_FLOOR", "1.0"))  # wider pools round the furniture's feet
 AO_DIST_PROPS = float(os.environ.get("AO_DIST_PROPS", "0.35"))
+# ONLY=a,b bakes just those shell surfaces / prop groups (quick tests)
+ONLY = set(filter(None, os.environ.get("ONLY", "").split(",")))
 SPOT_RADIUS = float(os.environ.get("SPOT_RADIUS", "0.12"))
 # how much of the AO is multiplied into the light (1 = all of it, times each surface's
 # share in compose_lightmaps.AO_MIX)
@@ -93,7 +98,10 @@ for o in list(s.objects):
         removed += 1
         continue
     if m and "BSDF_PRINCIPLED" not in [n.type for n in m.node_tree.nodes]:
-        e = next(n for n in m.node_tree.nodes if n.type == "EMISSION")
+        e = next((n for n in m.node_tree.nodes if n.type == "EMISSION"), None)
+        if e is None:  # nothing to read a colour from: leave it as imported
+            print("unhandled material", m.name, "on", o.name, [n.type for n in m.node_tree.nodes])
+            continue
         col = list(e.inputs["Color"].default_value)[:3]
         lum = 0.2126 * col[0] + 0.7152 * col[1] + 0.0722 * col[2]
         nt = m.node_tree
@@ -114,7 +122,9 @@ print("removed see-through:", removed, "emitters:", emit)
 
 # --- the floor, walls and ceiling are drawn unlit on the site (with these very light maps), so
 # they export as "unlit" and must not be mistaken for light fixtures: give them their real colours
-ALBEDO = {"shell-floor": (0.045, 0.05, 0.08), "shell-ceiling": (0.1, 0.11, 0.16)}
+# (the floor: the charcoal carpet, #4e5055, in linear light; it was the old navy floor,
+# whose blue under the warm lights tinted the bounce on the ceiling magenta)
+ALBEDO = {"shell-floor": (0.076, 0.080, 0.091), "shell-ceiling": (0.1, 0.11, 0.16)}
 for o in s.objects:
     if o.type == "MESH" and o.name.startswith("shell-"):
         m = bpy.data.materials.new(o.name + "-albedo")
@@ -154,6 +164,7 @@ if LOOK == "matchday":
         s.collection.objects.link(ob)
         ob.location = b(p)
         ob.rotation_euler = (0, 0, 0)  # straight down
+spot_obs = []
 for i, (p, t, ang, inten, col) in enumerate(spots):
     L = bpy.data.lights.new(f"Spot{i}", "SPOT")
     L.energy = inten * 30
@@ -165,6 +176,18 @@ for i, (p, t, ang, inten, col) in enumerate(spots):
     s.collection.objects.link(ob)
     ob.location = b(p)
     ob.rotation_euler = (b(t) - b(p)).to_track_quat("-Z", "Y").to_euler()
+    spot_obs.append(ob)
+# the spots leave the ceiling alone (see the docstring): a receiver collection holding
+# only the ceiling, excluded, so everything else is still lit
+_ceiling = s.objects.get("shell-ceiling")
+if _ceiling:
+    _rc = bpy.data.collections.new("spots-skip-ceiling")
+    _rc.objects.link(_ceiling)
+    for _co in _rc.collection_objects:
+        _co.light_linking.link_state = "EXCLUDE"
+    for ob in spot_obs:
+        ob.light_linking.receiver_collection = _rc
+    print("spots unlink the ceiling:", len(spot_obs))
 
 world = bpy.data.worlds.new("W")
 world.use_nodes = True
@@ -211,6 +234,8 @@ def bake_light_and_ao(imgs, w, h, dist):
 
 baked, occl = {}, {}
 for name, (w, h) in ({} if ONLY_PROPS else SIZES).items():
+    if ONLY and name not in ONLY:
+        continue
     o = s.objects.get(name)
     if not o:
         print("missing", name)
@@ -225,7 +250,7 @@ for name, (w, h) in ({} if ONLY_PROPS else SIZES).items():
         x.select_set(False)
     o.select_set(True)
     bpy.context.view_layer.objects.active = o
-    px, ao = bake_light_and_ao([img], w, h, AO_DIST)
+    px, ao = bake_light_and_ao([img], w, h, AO_DIST_FLOOR if name == "shell-floor" else AO_DIST)
     baked[name] = px
     occl[name] = ao
     print("baked", name, "max", float(px.max()), "p99", float(np.percentile(px, 99)), "ao mean", float(ao.mean()))
@@ -248,6 +273,8 @@ prop_names = set()
 OWN_BAKE = {"tunnel", "cabinet"}
 for root in [o for o in s.objects if PROPS and o.name.startswith("bake:")]:
     group = root.name[len("bake:"):]
+    if ONLY and group not in ONLY:
+        continue
     if group in OWN_BAKE and os.environ.get("FORCE_OWN_BAKE") != "1":
         print("skipping", group, "(it has its own bake script; FORCE_OWN_BAKE=1 to bake it here)")
         continue
