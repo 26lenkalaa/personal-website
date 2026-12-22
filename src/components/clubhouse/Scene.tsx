@@ -2,13 +2,13 @@
 
 import { markRoomReady, resetRoomReady } from "@/lib/roomReady";
 import { usePath } from "@/lib/usePath";
-import { Environment, Lightformer } from "@react-three/drei";
+import { Environment, Lightformer, PerformanceMonitor } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { BrightnessContrast, DepthOfField, EffectComposer, HueSaturation, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode, type DepthOfFieldEffect } from "postprocessing";
 import { useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { PMREMGenerator, Vector3, type SpotLight, type Texture, type WebGLRenderTarget } from "three";
+import { MeshStandardMaterial, PMREMGenerator, Vector3, type Material, type Mesh, type SpotLight, type Texture, type WebGLRenderTarget } from "three";
 import { homeView, stationIndex } from "@/content/stations";
 import { LOOK } from "./looks";
 import { PrintEffect } from "./PrintEffect";
@@ -206,6 +206,47 @@ function FocusPuller({ effect, station }: { effect: React.RefObject<DepthOfField
   return null;
 }
 
+/**
+ * Without a GPU every pixel of every frame is shaded on the CPU, and the
+ * physically based extras (clearcoat on the lacquered walls and timber, sheen
+ * on the shirts and seats) roughly double a surface's cost. In software
+ * rendering, swap each MeshPhysicalMaterial for the plain standard material
+ * with the same colours and maps: the room keeps its look, minus the varnish
+ * glints. Models stream in after the first frame, so the scene is re-checked
+ * every second for its first minute; each material is converted once.
+ */
+const plain = new WeakMap<Material, Material>();
+function SoftwareMaterials() {
+  const scene = useThree((s) => s.scene);
+  const since = useRef(0);
+  const checks = useRef(0);
+  useFrame((_, delta) => {
+    since.current += delta;
+    if (since.current < 1 || checks.current > 60) return;
+    since.current = 0;
+    checks.current++;
+    scene.traverse((o) => {
+      const mesh = o as Mesh;
+      if (!mesh.isMesh) return;
+      const swap = (m: Material): Material => {
+        if (!(m as { isMeshPhysicalMaterial?: boolean }).isMeshPhysicalMaterial) return m;
+        let out = plain.get(m);
+        if (!out) {
+          const std = new MeshStandardMaterial().copy(m as MeshStandardMaterial);
+          // keep the sharper-lettering patch (crispMaps), which copy() leaves behind
+          std.onBeforeCompile = m.onBeforeCompile;
+          std.customProgramCacheKey = m.customProgramCacheKey;
+          out = std;
+          plain.set(m, out);
+        }
+        return out;
+      };
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
+    });
+  });
+  return null;
+}
+
 export default function Scene({ software = false }: { software?: boolean }) {
   const router = useRouter();
   const pathname = usePath();
@@ -226,6 +267,10 @@ export default function Scene({ software = false }: { software?: boolean }) {
     requestAnimationFrame(() => requestAnimationFrame(markRoomReady));
   }, []);
   useEffect(() => resetRoomReady, []);
+  // Resolution adapts to the device: start at the screen's density (up to 2x),
+  // and if frames run slow (a weak GPU, a big 4K window), step down towards 1x;
+  // step back up when there's headroom again. Software rendering stays at 1x.
+  const [dpr, setDpr] = useState(() => (software ? 1 : Math.min(window.devicePixelRatio || 1, 2)));
 
   return (
     <>
@@ -233,10 +278,10 @@ export default function Scene({ software = false }: { software?: boolean }) {
       // Hold rendering until shaders have compiled in the background.
       frameloop={ready ? "always" : "never"}
       shadows={!software}
-      // Up to 2x everywhere: phone screens are 3x, and the old 1.5x cap on phones
-      // stretched the room to twice its rendered size, so lettering looked soft.
-      // Phones skip MSAA instead, which is where their frame time would go.
-      dpr={software ? 1 : [1, 2]}
+      // Up to 2x (phone screens are 3x; a 1.5x cap made lettering soft), lowered
+      // by the PerformanceMonitor below when a device can't keep up. Phones skip
+      // MSAA instead, which is where their frame time would go.
+      dpr={dpr}
       // A near plane this tight was wasting depth precision and made layered
       // surfaces (wall washes, decals) flicker; nothing gets closer than ~0.4m.
       camera={{ position: homeView.position, fov: 45, near: 0.3, far: 40 }}
@@ -248,6 +293,14 @@ export default function Scene({ software = false }: { software?: boolean }) {
         if (focused) router.push("/");
       }}
     >
+      {!software ? (
+        <PerformanceMonitor
+          onDecline={() => setDpr((d) => Math.max(1, +(d - 0.25).toFixed(2)))}
+          onIncline={() => setDpr((d) => Math.min(Math.min(window.devicePixelRatio || 1, 2), +(d + 0.25).toFixed(2)))}
+          flipflops={3}
+          onFallback={() => setDpr(1)}
+        />
+      ) : null}
       <color attach="background" args={[LOOK.sky]} />
       <fog attach="fog" args={[LOOK.sky, ...LOOK.fog]} />
             <Suspense fallback={null}>
@@ -266,6 +319,7 @@ export default function Scene({ software = false }: { software?: boolean }) {
         {/* not in software rendering, where every capture is drawn on the CPU */}
         <RoomReflections active={ready && !software} onCaptured={setBounce} />
         <Ball />
+        {software ? <SoftwareMaterials /> : null}
         {/* Soft reflections for the metal and gold, generated locally */}
         <Environment resolution={128} frames={1} environmentIntensity={0.45}>
           <Lightformer intensity={3} position={[0, 4, 0]} rotation-x={Math.PI / 2} scale={[8, 4, 1]} />
