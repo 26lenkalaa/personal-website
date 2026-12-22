@@ -66,7 +66,27 @@ whole room costs today. Phase 3 bakes it instead.
 - Look target and measured baselines: `docs/realism/look-target.md`.
   Screenshots of every view: `docs/realism/baseline/`.
 
-### Phase 2: materials on everything (1-2 sessions)
+### Phase 2: materials on everything (first pass done 2026-12-21)
+
+Done, on `visual-realism`:
+- **Room reflections.** Once the room has drawn, it's captured into a cube map
+  from the middle of the room and used as the environment. Chrome, gold, glass
+  and varnish reflect the real room, and the props get the room's own bounced
+  light, so the artificial fill lights are turned down to match (measured: the
+  lockers are exactly as bright as before). One capture, so no per-frame cost.
+  It's skipped in software rendering, where the old fill stays.
+- **Clear varnish** on the oak and walnut, and **satin lacquer** on the navy
+  locker frames and ends.
+- Frame time 5.5 ms (baseline 5.1). Lettering unchanged.
+
+Finding: with all fill lights off, the lockers are still 93% as bright. The
+five live spotlights do almost all of the lighting, so material finishes can
+only show as much as that light lets them. The big visible step is Phase 3.
+The rest of Phase 2 (detail baked from high-poly models: cushion seams, shirt
+folds, bevels) moves into the same Blender session as the Phase 3 light bake,
+since both start from the same scene export.
+
+Original scope:
 
 - A physically based set for every material: navy lacquered panels,
   chrome and brushed steel, rubber, vinyl cushions, glass, gold, ceiling tiles

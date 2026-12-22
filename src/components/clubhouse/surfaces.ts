@@ -5,7 +5,7 @@
 // shine (roughness).
 import { useLoader } from "@react-three/fiber";
 import { useMemo } from "react";
-import { Color, MeshStandardMaterial, Vector2, type Texture } from "three";
+import { Color, MeshPhysicalMaterial, MeshStandardMaterial, Vector2, type Texture } from "three";
 import { assetUrl } from "@/lib/assets";
 import { SurfaceLoader } from "./loaders";
 
@@ -51,9 +51,10 @@ const scaledRoughness = (s: Surface, roughness: number) => (s.roughnessMap ? Mat
 
 /**
  * A material made of this surface: its maps, tinted to `color` (a hex the
- * surface should average out at), at an overall `roughness`.
+ * surface should average out at), at an overall `roughness`. `varnish` (0-1)
+ * adds a clear glossy coat over it, like lacquered or varnished wood.
  */
-export function surfaceMaterial(s: Surface, { color, roughness }: { color?: string; roughness: number }) {
+export function surfaceMaterial(s: Surface, { color, roughness, varnish }: { color?: string; roughness: number; varnish?: number }) {
   const params = {
     map: s.map,
     normalMap: s.normalMap,
@@ -62,7 +63,20 @@ export function surfaceMaterial(s: Surface, { color, roughness }: { color?: stri
     roughness: scaledRoughness(s, roughness),
     ...(color ? { color: s.map ? tintFor(s.name, color) : new Color(color) } : {}),
   };
-  return new MeshStandardMaterial(params);
+  return varnish ? new MeshPhysicalMaterial({ ...params, clearcoat: varnish, clearcoatRoughness: 0.22 }) : new MeshStandardMaterial(params);
+}
+
+/**
+ * Satin lacquer over a model's own colour (the navy locker frames and ends):
+ * a clear coat that picks up the strip lights, over a softer base.
+ */
+export function lacquer(material: MeshStandardMaterial) {
+  return new MeshPhysicalMaterial({
+    color: material.color.clone(),
+    roughness: Math.max(material.roughness, 0.45),
+    clearcoat: 0.6,
+    clearcoatRoughness: 0.16,
+  });
 }
 
 /**

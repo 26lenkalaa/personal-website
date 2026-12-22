@@ -363,7 +363,7 @@ function Scarf() {
 function ShelfModel({ walnut }: { walnut: Surface }) {
   const object = useModel("bookshelf.glb", (mesh, mat) => {
     mesh.receiveShadow = true;
-    if (mat.name === "Walnut") return surfaceMaterial(walnut, { color: "#6e4c31", roughness: 0.45 });
+    if (mat.name === "Walnut") return surfaceMaterial(walnut, { color: "#6e4c31", roughness: 0.45, varnish: 0.4 });
     if (mat.name === "WalnutBack") return surfaceMaterial(walnut, { color: "#3b2819", roughness: 0.7 });
   }, { merge: true });
   return <primitive object={object} />;

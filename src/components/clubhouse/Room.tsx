@@ -177,7 +177,7 @@ function useWallDetails(oak?: Surface) {
       mesh.geometry = footprintUVs(mesh.geometry);
       return slotMaterials().trim;
     }
-    if (mat.name === "Oak" && oak) return surfaceMaterial(oak, { color: C.wood, roughness: 0.45 });
+    if (mat.name === "Oak" && oak) return surfaceMaterial(oak, { color: C.wood, roughness: 0.45, varnish: 0.45 });
   });
   return (name: string) => object.getObjectByName(name) as Mesh;
 }

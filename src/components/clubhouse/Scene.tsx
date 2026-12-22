@@ -8,7 +8,7 @@ import { EffectComposer, SMAA, ToneMapping, Vignette } from "@react-three/postpr
 import { ToneMappingMode } from "postprocessing";
 import { useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import type { SpotLight } from "three";
+import { PMREMGenerator, Vector3, type SpotLight, type Texture, type WebGLRenderTarget } from "three";
 import { homeView, stationIndex } from "@/content/stations";
 import { Ball } from "./Ball";
 import { Bookshelf } from "./Bookshelf";
@@ -84,6 +84,47 @@ function Warmup({ onReady }: { onReady: () => void }) {
   return null;
 }
 
+// Where the room's reflections are captured from: the middle of the room, at eye height.
+const PROBE = new Vector3(0, 1.6, 1.5);
+
+/**
+ * Reflections of this room. Once the room has drawn, it's rendered into a cube
+ * map from the middle of the room and used as the environment, so chrome,
+ * gold, glass and varnish reflect the real strip lights, walls and lockers
+ * instead of a generic studio. One capture, so it costs nothing per frame.
+ */
+function RoomReflections({ active, onCaptured }: { active: boolean; onCaptured: (captured: boolean) => void }) {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  useEffect(() => {
+    if (!active) return;
+    let target: WebGLRenderTarget | undefined;
+    let previous: Texture | null = null;
+    // a moment after the first frames, so every texture has been uploaded
+    const timer = setTimeout(() => {
+      const pmrem = new PMREMGenerator(gl);
+      previous = scene.environment;
+      target = pmrem.fromScene(scene, 0.02, 0.3, 30, { size: 256, position: PROBE });
+      pmrem.dispose();
+      scene.environment = target.texture;
+      // At full strength it's the room's own bounced light on every prop, so
+      // the artificial fill lights below are turned down to match (measured:
+      // the lockers come out as bright as before).
+      scene.environmentIntensity = 1;
+      onCaptured(true);
+    }, 1200);
+    return () => {
+      clearTimeout(timer);
+      if (target) {
+        if (scene.environment === target.texture) scene.environment = previous;
+        target.dispose();
+        onCaptured(false);
+      }
+    };
+  }, [active, gl, scene, onCaptured]);
+  return null;
+}
+
 /**
  * Shadows are re-rendered only for a few seconds after the page changes (when
  * the shirt, trophies, notebook or board are moving), not every frame.
@@ -104,13 +145,16 @@ function ShadowManager() {
   return null;
 }
 
-function Lights() {
+function Lights({ bounce }: { bounce: boolean }) {
   return (
     <>
-      {/* Low, cool fill so corners fall off into shade; the spots do the work.
-          (A strong even fill is what made the room look flat.) */}
-      <ambientLight intensity={0.18} color="#c3ccec" />
-      <hemisphereLight args={["#f1f2f6", "#161a28", 0.6]} />
+      {/* A little cool fill so corners fall off into shade; the spots do the
+          work, and the room's own reflections (RoomReflections) add the bounce.
+          (A strong even fill is what made the room look flat.) Until the
+          reflections are captured, and in software rendering, the fill stays
+          at its old strength and the generated environment below stands in. */}
+      <ambientLight intensity={bounce ? 0.06 : 0.18} color="#c3ccec" />
+      <hemisphereLight args={["#f1f2f6", "#161a28", bounce ? 0.25 : 0.6]} />
       {/* main overhead light, the only one that casts shadows */}
       <Spot position={[0, 3.3, 1.2]} target={FLOOR_TARGET} angle={1.1} intensity={34} color="#fff7ee" castShadow />
       {/* warm pools on the lockers and the cabinet */}
@@ -134,6 +178,8 @@ export default function Scene({ software = false }: { software?: boolean }) {
   // stall the page, so draw at 1x with no realtime shadows or extra smoothing
   // passes; the tone mapping stays, so colours match.
   const [ready, setReady] = useState(false);
+  // whether the room's own light (RoomReflections) has been captured yet
+  const [bounce, setBounce] = useState(false);
   const onReady = useCallback(() => {
     setReady(true);
     // Tell the page the room is up once its first frames have actually drawn.
@@ -165,7 +211,7 @@ export default function Scene({ software = false }: { software?: boolean }) {
       <color attach="background" args={["#070b1a"]} />
       <fog attach="fog" args={["#070b1a", 20, 40]} />
             <Suspense fallback={null}>
-        <Lights />
+        <Lights bounce={bounce} />
         <Room />
         <Lockers />
         <TrophyCabinet />
@@ -176,6 +222,8 @@ export default function Scene({ software = false }: { software?: boolean }) {
         <Personal />
         <Warmup onReady={onReady} />
         <ShadowManager />
+        {/* not in software rendering, where every capture is drawn on the CPU */}
+        <RoomReflections active={ready && !software} onCaptured={setBounce} />
         <Ball />
         {/* Soft reflections for the metal and gold, generated locally */}
         <Environment resolution={128} frames={1} environmentIntensity={0.45}>

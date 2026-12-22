@@ -109,7 +109,7 @@ function CabinetModel({ walnut }: { walnut: Surface }) {
   const open = useEased(useIsAt("/projects"), 3);
   const object = useModel("cabinet.glb", (mesh, mat) => {
     mesh.receiveShadow = true;
-    if (mat.name === "Walnut") return surfaceMaterial(walnut, { color: "#5a3b24", roughness: 0.4 });
+    if (mat.name === "Walnut") return surfaceMaterial(walnut, { color: "#5a3b24", roughness: 0.4, varnish: 0.6 });
     if (mat.name === "LED") return new MeshBasicMaterial({ color: new Color(1.1, 1.05, 0.9), toneMapped: false });
     if (mat.name === "Glass") {
       // Clean glass: it only adds its reflections (stronger at glancing angles,

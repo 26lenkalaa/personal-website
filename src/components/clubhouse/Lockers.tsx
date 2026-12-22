@@ -5,7 +5,7 @@ import { useRef } from "react";
 import { AdditiveBlending, Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, type Group, type Texture } from "three";
 import { site } from "@/content/site";
 import { springOut, rng, useCanvasTexture, useEased, useGlowTexture, useIsAt } from "./helpers";
-import { surfaceMaterial, useSurface, type Surface } from "./surfaces";
+import { lacquer, surfaceMaterial, useSurface, type Surface } from "./surfaces";
 
 // The lockers' and bench's oak, as it looked before the photographic texture.
 const OAK = "#8c6a4b";
@@ -269,7 +269,8 @@ function LockerModel({ oak, back, mine }: { oak: Surface; back: Texture; mine: b
       tex.needsUpdate = true;
       return new MeshStandardMaterial({ map: tex, roughness: 0.6 });
     }
-    if (mat.name === "Oak") return surfaceMaterial(oak, { color: OAK, roughness: 0.5 });
+    if (mat.name === "Oak") return surfaceMaterial(oak, { color: OAK, roughness: 0.5, varnish: 0.45 });
+    if (mat.name === "Navy" && mat instanceof MeshStandardMaterial) return lacquer(mat);
     if (mat.name === "Downlight") {
       mesh.castShadow = false;
       return new MeshBasicMaterial({ color: mine ? new Color(1.1, 1.1, 1.15) : new Color(1, 1, 1.05), toneMapped: false });
@@ -285,7 +286,7 @@ function LockerModel({ oak, back, mine }: { oak: Surface; back: Texture; mine: b
 preloadModel("locker.glb");
 
 function LockerEnds() {
-  return <primitive object={useModel("locker-ends.glb", undefined, { merge: true })} />;
+  return <primitive object={useModel("locker-ends.glb", (_, mat) => (mat.name === "Navy" && mat instanceof MeshStandardMaterial ? lacquer(mat) : undefined), { merge: true })} />;
 }
 preloadModel("locker-ends.glb");
 
@@ -327,7 +328,7 @@ function Locker({ index, oak, back }: { index: number; oak: Surface; back: Textu
 function BenchModel({ oak }: { oak: Surface }) {
   const object = useModel("bench.glb", (mesh, mat) => {
     mesh.receiveShadow = true;
-    if (mat.name === "Oak") return surfaceMaterial(oak, { color: OAK, roughness: 0.5 });
+    if (mat.name === "Oak") return surfaceMaterial(oak, { color: OAK, roughness: 0.5, varnish: 0.45 });
     // the strip glows, unlit, as before
     if (mat.name === "LED") return new MeshBasicMaterial({ color: new Color(0.6, 0.72, 1.0), toneMapped: false });
   }, { merge: true });
