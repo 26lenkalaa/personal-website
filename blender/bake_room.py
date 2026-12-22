@@ -1,21 +1,44 @@
 """Bake the room's lighting (direct + bounced, no albedo) onto the floor, walls and ceiling,
 and (PROPS=1) onto every prop exported as "bake:<group>", into its second UV layer.
 
-Env: SAMPLES (default 64); PROPS=1 also bakes the props; ONLY_PROPS=1 skips the
+Env: SAMPLES (default 256); PROPS=1 also bakes the props; ONLY_PROPS=1 skips the
 shell; FIXED_SCALE=<n> stores light * n instead of working the scale out, so new
 prop maps match the shell maps already on the site (SCALE in lightmaps.ts).
+
+Depth: every surface also gets an ambient-occlusion bake (Cycles AO within AO_DIST
+metres, AO_DIST_FLOOR on the floor, AO_DIST_PROPS on the props), multiplied into its light by AO_STRENGTH (times
+each surface's share in compose_lightmaps.AO_MIX), so furniture sits into the room:
+dark cavities under the bench and in the lockers, soft contact where things meet the
+floor and walls, and corners falling off. The bounced light alone leaves these nearly flat, because the
+spots and downlights reach almost everywhere. SPOT_RADIUS (default 0.12 m; it was
+0.25) sharpens the spots' contact shadows. The spots don't light the ceiling (light
+linking): they hang just under it, and the back spot's wide cone grazed it in a hot
+streak a recessed fitting wouldn't make. The raw light and AO of each surface are
+saved as .npy next to the PNGs, so compose_lightmaps.py can re-mix them without a
+re-bake.
 """
-import bpy, math, os, json
+import bpy, math, os, json, sys
 import numpy as np
 from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import compose_lightmaps  # noqa: E402
 # LOOK=matchday bakes the night look: warmer, stronger spots, dimmer strips and
 # downlights along the walls (into out/lightmaps-matchday)
 LOOK = os.environ.get("LOOK", "")
 OUTD = os.path.join(HERE, "out", "lightmaps" + (f"-{LOOK}" if LOOK else ""))
 os.makedirs(OUTD, exist_ok=True)
-SAMPLES = int(os.environ.get("SAMPLES", "64"))
+SAMPLES = int(os.environ.get("SAMPLES", "256"))
+AO_DIST = float(os.environ.get("AO_DIST", "0.6"))
+AO_DIST_FLOOR = float(os.environ.get("AO_DIST_FLOOR", "1.0"))  # wider pools round the furniture's feet
+AO_DIST_PROPS = float(os.environ.get("AO_DIST_PROPS", "0.35"))
+# ONLY=a,b bakes just those shell surfaces / prop groups (quick tests)
+ONLY = set(filter(None, os.environ.get("ONLY", "").split(",")))
+SPOT_RADIUS = float(os.environ.get("SPOT_RADIUS", "0.12"))
+# how much of the AO is multiplied into the light (1 = all of it, times each surface's
+# share in compose_lightmaps.AO_MIX)
+AO_STRENGTH = float(os.environ.get("AO_STRENGTH", compose_lightmaps.STRENGTH))
 PROPS = os.environ.get("PROPS") == "1" or os.environ.get("ONLY_PROPS") == "1"
 ONLY_PROPS = os.environ.get("ONLY_PROPS") == "1"
 FIXED_SCALE = float(os.environ["FIXED_SCALE"]) if os.environ.get("FIXED_SCALE") else None
@@ -75,7 +98,10 @@ for o in list(s.objects):
         removed += 1
         continue
     if m and "BSDF_PRINCIPLED" not in [n.type for n in m.node_tree.nodes]:
-        e = next(n for n in m.node_tree.nodes if n.type == "EMISSION")
+        e = next((n for n in m.node_tree.nodes if n.type == "EMISSION"), None)
+        if e is None:  # nothing to read a colour from: leave it as imported
+            print("unhandled material", m.name, "on", o.name, [n.type for n in m.node_tree.nodes])
+            continue
         col = list(e.inputs["Color"].default_value)[:3]
         lum = 0.2126 * col[0] + 0.7152 * col[1] + 0.0722 * col[2]
         nt = m.node_tree
@@ -96,7 +122,9 @@ print("removed see-through:", removed, "emitters:", emit)
 
 # --- the floor, walls and ceiling are drawn unlit on the site (with these very light maps), so
 # they export as "unlit" and must not be mistaken for light fixtures: give them their real colours
-ALBEDO = {"shell-floor": (0.045, 0.05, 0.08), "shell-ceiling": (0.1, 0.11, 0.16)}
+# (the floor: the charcoal carpet, #4e5055, in linear light; it was the old navy floor,
+# whose blue under the warm lights tinted the bounce on the ceiling magenta)
+ALBEDO = {"shell-floor": (0.076, 0.080, 0.091), "shell-ceiling": (0.1, 0.11, 0.16)}
 for o in s.objects:
     if o.type == "MESH" and o.name.startswith("shell-"):
         m = bpy.data.materials.new(o.name + "-albedo")
@@ -136,17 +164,30 @@ if LOOK == "matchday":
         s.collection.objects.link(ob)
         ob.location = b(p)
         ob.rotation_euler = (0, 0, 0)  # straight down
+spot_obs = []
 for i, (p, t, ang, inten, col) in enumerate(spots):
     L = bpy.data.lights.new(f"Spot{i}", "SPOT")
     L.energy = inten * 30
     L.spot_size = min(ang * 2, math.pi)
     L.spot_blend = 0.85
     L.color = col
-    L.shadow_soft_size = 0.25
+    L.shadow_soft_size = SPOT_RADIUS
     ob = bpy.data.objects.new(f"Spot{i}", L)
     s.collection.objects.link(ob)
     ob.location = b(p)
     ob.rotation_euler = (b(t) - b(p)).to_track_quat("-Z", "Y").to_euler()
+    spot_obs.append(ob)
+# the spots leave the ceiling alone (see the docstring): a receiver collection holding
+# only the ceiling, excluded, so everything else is still lit
+_ceiling = s.objects.get("shell-ceiling")
+if _ceiling:
+    _rc = bpy.data.collections.new("spots-skip-ceiling")
+    _rc.objects.link(_ceiling)
+    for _co in _rc.collection_objects:
+        _co.light_linking.link_state = "EXCLUDE"
+    for ob in spot_obs:
+        ob.light_linking.receiver_collection = _rc
+    print("spots unlink the ceiling:", len(spot_obs))
 
 world = bpy.data.worlds.new("W")
 world.use_nodes = True
@@ -179,8 +220,22 @@ SIZES = {  # texels: about 1-2 cm each; lighting is smooth
     "shell-wall-back-right": (1024, 448),
     "shell-wall-back-left": (64, 256),
 }
-baked = {}
+def bake_light_and_ao(imgs, w, h, dist):
+    """Bake the selected objects' light (direct + bounced) and then their AO into the
+    active image nodes (imgs, all w x h); returns both as float arrays."""
+    bpy.ops.object.bake(type="DIFFUSE")
+    light = np.array(imgs[0].pixels[:], dtype=np.float32).reshape(h, w, 4)[:, :, :3].copy()
+    s.world.light_settings.distance = dist
+    for im in imgs:
+        im.pixels = np.zeros(w * h * 4, np.float32).tolist()
+    bpy.ops.object.bake(type="AO")
+    ao = np.array(imgs[0].pixels[:], dtype=np.float32).reshape(h, w, 4)[:, :, 0].copy()
+    return light, ao
+
+baked, occl = {}, {}
 for name, (w, h) in ({} if ONLY_PROPS else SIZES).items():
+    if ONLY and name not in ONLY:
+        continue
     o = s.objects.get(name)
     if not o:
         print("missing", name)
@@ -195,10 +250,10 @@ for name, (w, h) in ({} if ONLY_PROPS else SIZES).items():
         x.select_set(False)
     o.select_set(True)
     bpy.context.view_layer.objects.active = o
-    bpy.ops.object.bake(type="DIFFUSE")
-    px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)[:, :, :3]
+    px, ao = bake_light_and_ao([img], w, h, AO_DIST_FLOOR if name == "shell-floor" else AO_DIST)
     baked[name] = px
-    print("baked", name, "max", float(px.max()), "p99", float(np.percentile(px, 99)))
+    occl[name] = ao
+    print("baked", name, "max", float(px.max()), "p99", float(np.percentile(px, 99)), "ao mean", float(ao.mean()))
 
 # --- the props: each "bake:<group>" model gets one light map, in its second UV layer
 def meshes_under(root):
@@ -211,8 +266,18 @@ def meshes_under(root):
     return out
 
 prop_names = set()
+# Props with their own bake script, whose light this room-wide bake would get
+# wrong (the tunnel's light columns are lights there, plain pictures here):
+#   tunnel  -> agent-architecture/tunnel_v3.py
+#   cabinet -> agent-cabinet/cabinet/bake_cabinet.py
+OWN_BAKE = {"tunnel", "cabinet"}
 for root in [o for o in s.objects if PROPS and o.name.startswith("bake:")]:
     group = root.name[len("bake:"):]
+    if ONLY and group not in ONLY:
+        continue
+    if group in OWN_BAKE and os.environ.get("FORCE_OWN_BAKE") != "1":
+        print("skipping", group, "(it has its own bake script; FORCE_OWN_BAKE=1 to bake it here)")
+        continue
     kind = group.rsplit("-", 1)[0] if group.rsplit("-", 1)[-1].isdigit() else group
     size = PROP_SIZES.get(kind, 512)
     meshes = [m for m in meshes_under(root) if len(m.data.uv_layers) >= 2 and m.material_slots]
@@ -234,29 +299,24 @@ for root in [o for o in s.objects if PROPS and o.name.startswith("bake:")]:
             mat.node_tree.nodes.active = node
         m.select_set(True)
     bpy.context.view_layer.objects.active = meshes[0]
-    bpy.ops.object.bake(type="DIFFUSE")
-    px = np.array(img.pixels[:], dtype=np.float32).reshape(size, size, 4)[:, :, :3]
+    px, ao = bake_light_and_ao([img], size, size, AO_DIST_PROPS)
     baked[group] = px
+    occl[group] = ao
     prop_names.add(group)
-    print("baked prop", group, len(meshes), "meshes", "p99", float(np.percentile(px, 99)))
+    print("baked prop", group, len(meshes), "meshes", "p99", float(np.percentile(px, 99)), "ao mean", float(ao.mean()))
 
-# one shared scale for every surface, so they match; then sRGB-encode into 8-bit PNGs
+# the raw light and AO, for compose_lightmaps.py to re-mix without baking again
+for name, px in baked.items():
+    d = PROPS_OUTD if name in prop_names else OUTD
+    np.save(os.path.join(d, name + ".light.npy"), px)
+    np.save(os.path.join(d, name + ".ao.npy"), occl[name])
+
+# one shared scale for every surface, so they match; then mix in the AO and
+# sRGB-encode into 8-bit PNGs (compose_lightmaps.py)
 allpx = np.concatenate([p.reshape(-1, 3) for p in baked.values()])
 scale = FIXED_SCALE or 0.92 / float(np.percentile(allpx, 99.7))
 for name, px in baked.items():
-    h, w, _ = px.shape
-    # a light blur hides sampling noise (lighting is smooth anyway)
-    k = np.array([1, 4, 6, 4, 1], np.float32) / 16
-    for axis in (0, 1):
-        px = np.apply_along_axis(lambda r: np.convolve(np.pad(r, 2, mode="edge"), k, mode="valid"), axis, px)
-    v = np.clip(px * scale, 0, 1)
-    v = np.where(v <= 0.0031308, v * 12.92, 1.055 * np.power(v, 1 / 2.4) - 0.055)
-    out = bpy.data.images.new(name + "-8", w, h, alpha=False)
-    out.colorspace_settings.name = "Non-Color"
-    rgba = np.concatenate([v, np.ones((h, w, 1), np.float32)], axis=2)
-    out.pixels = rgba.ravel().tolist()
-    out.filepath_raw = os.path.join(PROPS_OUTD if name in prop_names else OUTD, name + ".png")
-    out.file_format = "PNG"
-    out.save()
+    d = PROPS_OUTD if name in prop_names else OUTD
+    compose_lightmaps.write_png(os.path.join(d, name + ".png"), compose_lightmaps.compose(name, px, occl[name], scale, AO_STRENGTH))
 json.dump({"scale": scale}, open(os.path.join(OUTD, "bake.json"), "w"))
 print("scale", scale)

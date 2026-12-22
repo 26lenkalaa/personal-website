@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/pageMetadata";
+import { canonical } from "../sitePaths";
+import { setPost } from "../blog/smartQuotes";
 import Image from "next/image";
 import Link from "next/link";
 import { ProjectDiagram, diagramTitle } from "@/components/ProjectDiagram";
@@ -12,7 +14,7 @@ import { site } from "@/content/site";
 import { withBase } from "@/lib/withBase";
 import { Arrow } from "@/components/Arrow";
 
-export const metadata: Metadata = pageMetadata("Simple view", "/simple/");
+export const metadata: Metadata = { ...pageMetadata("Simple view", "/simple/"), ...canonical("/simple") };
 
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
@@ -32,7 +34,7 @@ function Entries({ items }: { items: typeof site.experience }) {
         <li key={item.role + item.org}>
           <div className="flex flex-wrap items-baseline justify-between gap-x-4">
             <p className="font-semibold">{item.role}</p>
-            <p className="text-sm text-navy/55">{item.when}</p>
+            <p className="text-sm text-navy/70">{item.when}</p>
           </div>
           <p className="text-navy/70">{item.org}</p>
           {item.note && <p className="mt-1 text-navy/80">{item.note}</p>}
@@ -98,7 +100,7 @@ export default function Simple() {
           className="sticky top-0 z-10 -mx-5 mt-10 flex gap-5 overflow-x-auto border-b border-navy/10 bg-paper px-5 py-3 font-label text-[16px] font-semibold tracking-[0.03em] shadow-[0_6px_12px_-10px_rgba(19,34,87,0.35)] [mask-image:linear-gradient(to_right,black_85%,transparent)] md:-mx-8 md:px-8 md:[mask-image:none]"
         >
           {["Projects", ...(posts.length ? ["Writing"] : []), "Experience", "Education", "Skills", "Contact"].map((s) => (
-            <a key={s} href={`#${slugify(s)}`} className="whitespace-nowrap text-navy/65 transition hover:text-navy">
+            <a key={s} href={`#${slugify(s)}`} className="whitespace-nowrap text-navy/75 transition hover:text-navy">
               {s}
             </a>
           ))}
@@ -143,7 +145,7 @@ export default function Simple() {
                           <Zoomable label={img.caption}>
                             <Image src={withBase(img.src)} alt={img.alt} width={img.width} height={img.height} className="h-auto w-full" />
                           </Zoomable>
-                          <figcaption className="bg-white px-3 py-2 text-xs text-navy/60">{img.caption}</figcaption>
+                          <figcaption className="bg-white px-3 py-2 text-xs text-navy/75">{img.caption}</figcaption>
                         </figure>
                       ))}
                     </div>
@@ -170,7 +172,7 @@ export default function Simple() {
           {posts.length > 0 && (
             <Section title="Writing">
               <div className="space-y-3">
-                {posts.map((post) => (
+                {posts.map(setPost).map((post) => (
                   // A box per post, closed until opened: the title, date and opening line show,
                   // the full text opens below. Native details, so it works without JavaScript
                   // and the browser's find-in-page can still open it.
@@ -178,7 +180,7 @@ export default function Simple() {
                     <summary className="flex cursor-pointer list-none items-start gap-4 px-5 py-4 [&::-webkit-details-marker]:hidden">
                       <div className="min-w-0 flex-1">
                         <h3 className="font-display text-[22px] font-bold leading-tight">{post.title}</h3>
-                        <p className="mt-1 text-sm text-navy/55">
+                        <p className="mt-1 text-sm text-navy/70">
                           <time dateTime={post.date}>{postDate(post.date)}</time>
                         </p>
                         <p className="mt-2 line-clamp-2 text-[15px] leading-relaxed text-navy/70 group-open:hidden">{post.body[0]}</p>
@@ -198,9 +200,9 @@ export default function Simple() {
                           ))}
                         </p>
                       )}
-                      {/* each post's own page, from its slug */}
+                      {/* each post's own page, from its slug; it leads back here (see PostView) */}
                       <Link
-                        href={`/blog/${post.slug}`}
+                        href={`/blog/${post.slug}?from=simple`}
                         className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy underline decoration-navy/25 underline-offset-4 transition hover:decoration-navy"
                       >
                         Read it on its own page <Arrow />
@@ -267,7 +269,7 @@ function Chevron() {
     <svg
       aria-hidden
       viewBox="0 0 16 16"
-      className="mt-1.5 h-4 w-4 shrink-0 text-navy/50 transition-transform group-open:rotate-180"
+      className="mt-1.5 h-4 w-4 shrink-0 text-navy/60 transition-transform group-open:rotate-180"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.8"

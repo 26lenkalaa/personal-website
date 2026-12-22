@@ -2,13 +2,13 @@
 
 import { markRoomReady, resetRoomReady } from "@/lib/roomReady";
 import { usePath } from "@/lib/usePath";
-import { Environment, Lightformer } from "@react-three/drei";
+import { Environment, Lightformer, PerformanceMonitor } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { BrightnessContrast, DepthOfField, EffectComposer, HueSaturation, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode, type DepthOfFieldEffect } from "postprocessing";
 import { useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { PMREMGenerator, Vector3, type SpotLight, type Texture, type WebGLRenderTarget } from "three";
+import { MeshLambertMaterial, type MeshStandardMaterial, PMREMGenerator, Vector3, type Material, type Mesh, type Object3D, type SpotLight, type Texture, type WebGLRenderTarget } from "three";
 import { homeView, stationIndex } from "@/content/stations";
 import { LOOK } from "./looks";
 import { PrintEffect } from "./PrintEffect";
@@ -74,19 +74,21 @@ const BOARD_TARGET: [number, number, number] = [4.35, 1.2, -1.3];
  * Compiles every shader in the background (where the browser supports it)
  * before the first frame, so the page doesn't freeze while they build.
  */
-function Warmup({ onReady }: { onReady: () => void }) {
+function Warmup({ onReady, software }: { onReady: () => void; software: boolean }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
   useEffect(() => {
     let alive = true;
+    // without a GPU, plain materials before compiling, or every shader is built twice
+    if (software) plainMaterials(scene);
     gl.compileAsync(scene, camera)
       .catch(() => undefined)
       .then(() => alive && onReady());
     return () => {
       alive = false;
     };
-  }, [gl, scene, camera, onReady]);
+  }, [gl, scene, camera, onReady, software]);
   return null;
 }
 
@@ -176,7 +178,8 @@ function Lights({ bounce }: { bounce: boolean }) {
 
 // How far each station's subject sits from its camera (About, Projects, Resume,
 // Blog, Contact), for the close-ups' depth of field.
-const FOCUS = [4.1, 4.3, 3.1, 3.3, 4.45];
+// (About sits 0.5 m further back for the motto; Contact walks down the tunnel to 2.2 m from the stadium screen)
+const FOCUS = [4.7, 4.3, 3.1, 3.3, 2.2];
 
 /**
  * Pulls focus like a camera operator: in a close-up the station's subject is
@@ -206,6 +209,88 @@ function FocusPuller({ effect, station }: { effect: React.RefObject<DepthOfField
   return null;
 }
 
+/**
+ * Without a GPU every pixel of every frame is shaded on the CPU, and the
+ * physically based extras (clearcoat on the lacquered walls and timber, sheen
+ * on the shirts and seats) roughly double a surface's cost. In software
+ * rendering, swap each MeshPhysicalMaterial for the plain standard material
+ * with the same colours and maps: the room keeps its look, minus the varnish
+ * glints. Models stream in after the first frame, so the scene is re-checked
+ * every second for its first minute; each material is converted once.
+ */
+const plain = new WeakMap<Material, Material>();
+/**
+ * The same surface as a Lambert material: colour, maps, baked light, emission
+ * and transparency carried over, without the physically based specular model,
+ * whose big shaders are what takes a CPU-only browser ten-plus seconds to
+ * compile. Metals lose their reflections, so they're lifted a little to
+ * still read as bright metal rather than going dark.
+ */
+function toLambert(m: MeshStandardMaterial) {
+  const out = new MeshLambertMaterial({
+    name: m.name,
+    color: m.color.clone().multiplyScalar(m.metalness > 0.5 ? 1.25 : 1),
+    map: m.map,
+    lightMap: m.lightMap,
+    lightMapIntensity: m.lightMapIntensity,
+    aoMap: m.aoMap,
+    aoMapIntensity: m.aoMapIntensity,
+    emissive: m.emissive.clone(),
+    emissiveMap: m.emissiveMap,
+    emissiveIntensity: m.emissiveIntensity,
+    normalMap: m.normalMap,
+    normalScale: m.normalScale.clone(),
+    alphaMap: m.alphaMap,
+    alphaTest: m.alphaTest,
+    transparent: m.transparent,
+    opacity: m.opacity,
+    side: m.side,
+    vertexColors: m.vertexColors,
+    flatShading: m.flatShading,
+    fog: m.fog,
+    toneMapped: m.toneMapped,
+    depthWrite: m.depthWrite,
+    depthTest: m.depthTest,
+    blending: m.blending,
+    polygonOffset: m.polygonOffset,
+    polygonOffsetFactor: m.polygonOffsetFactor,
+    polygonOffsetUnits: m.polygonOffsetUnits,
+  });
+  // keep the sharper-lettering patch (crispMaps)
+  out.onBeforeCompile = m.onBeforeCompile;
+  out.customProgramCacheKey = m.customProgramCacheKey;
+  return out;
+}
+function plainMaterials(scene: Object3D) {
+  scene.traverse((o) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh) return;
+    const swap = (m: Material): Material => {
+      if (!(m as { isMeshStandardMaterial?: boolean }).isMeshStandardMaterial) return m;
+      let out = plain.get(m);
+      if (!out) {
+        out = toLambert(m as MeshStandardMaterial);
+        plain.set(m, out);
+      }
+      return out;
+    };
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
+  });
+}
+function SoftwareMaterials() {
+  const scene = useThree((s) => s.scene);
+  const since = useRef(0);
+  const checks = useRef(0);
+  useFrame((_, delta) => {
+    since.current += delta;
+    if (since.current < 1 || checks.current > 60) return;
+    since.current = 0;
+    checks.current++;
+    plainMaterials(scene);
+  });
+  return null;
+}
+
 export default function Scene({ software = false }: { software?: boolean }) {
   const router = useRouter();
   const pathname = usePath();
@@ -226,6 +311,13 @@ export default function Scene({ software = false }: { software?: boolean }) {
     requestAnimationFrame(() => requestAnimationFrame(markRoomReady));
   }, []);
   useEffect(() => resetRoomReady, []);
+  // Resolution adapts to the device: start at the screen's density (up to 2x),
+  // and if frames run slow (a weak GPU, a big 4K window), step down towards 1x;
+  // step back up when there's headroom again.
+  // Without a GPU every pixel is shaded on the CPU, so the room draws at three
+  // quarters of the window's resolution there (about 45% fewer pixels); the
+  // lettering, cards and links are page text on top and stay sharp.
+  const [dpr, setDpr] = useState(() => (software ? 0.75 : Math.min(window.devicePixelRatio || 1, 2)));
 
   return (
     <>
@@ -233,10 +325,10 @@ export default function Scene({ software = false }: { software?: boolean }) {
       // Hold rendering until shaders have compiled in the background.
       frameloop={ready ? "always" : "never"}
       shadows={!software}
-      // Up to 2x everywhere: phone screens are 3x, and the old 1.5x cap on phones
-      // stretched the room to twice its rendered size, so lettering looked soft.
-      // Phones skip MSAA instead, which is where their frame time would go.
-      dpr={software ? 1 : [1, 2]}
+      // Up to 2x (phone screens are 3x; a 1.5x cap made lettering soft), lowered
+      // by the PerformanceMonitor below when a device can't keep up. Phones skip
+      // MSAA instead, which is where their frame time would go.
+      dpr={dpr}
       // A near plane this tight was wasting depth precision and made layered
       // surfaces (wall washes, decals) flicker; nothing gets closer than ~0.4m.
       camera={{ position: homeView.position, fov: 45, near: 0.3, far: 40 }}
@@ -248,6 +340,14 @@ export default function Scene({ software = false }: { software?: boolean }) {
         if (focused) router.push("/");
       }}
     >
+      {!software ? (
+        <PerformanceMonitor
+          onDecline={() => setDpr((d) => Math.max(1, +(d - 0.25).toFixed(2)))}
+          onIncline={() => setDpr((d) => Math.min(Math.min(window.devicePixelRatio || 1, 2), +(d + 0.25).toFixed(2)))}
+          flipflops={3}
+          onFallback={() => setDpr(1)}
+        />
+      ) : null}
       <color attach="background" args={[LOOK.sky]} />
       <fog attach="fog" args={[LOOK.sky, ...LOOK.fog]} />
             <Suspense fallback={null}>
@@ -261,18 +361,20 @@ export default function Scene({ software = false }: { software?: boolean }) {
         <Tunnel />
         <Props />
         <Personal />
-        <Warmup onReady={onReady} />
+        <Warmup onReady={onReady} software={software} />
         <ShadowManager />
         {/* not in software rendering, where every capture is drawn on the CPU */}
         <RoomReflections active={ready && !software} onCaptured={setBounce} />
         <Ball />
-        {/* Soft reflections for the metal and gold, generated locally */}
-        <Environment resolution={128} frames={1} environmentIntensity={0.45}>
+        {software ? <SoftwareMaterials /> : null}
+        {/* Soft reflections for the metal and gold, generated locally (not without a GPU:
+            the plain materials there don't reflect, and building it costs seconds) */}
+        {software ? null : <Environment resolution={128} frames={1} environmentIntensity={0.45}>
           <Lightformer intensity={3} position={[0, 4, 0]} rotation-x={Math.PI / 2} scale={[8, 4, 1]} />
           <Lightformer intensity={2} position={[-5, 2, 2]} rotation-y={Math.PI / 2} scale={[4, 2, 1]} />
           <Lightformer intensity={2} position={[5, 2, 2]} rotation-y={-Math.PI / 2} scale={[4, 2, 1]} />
           <Lightformer intensity={2.5} color="#ffe6c4" position={[0, 2, 9]} scale={[10, 3, 1]} />
-        </Environment>
+        </Environment>}
       </Suspense>
       <CameraRig />
       {!lite && !software ? <FocusPuller effect={dof} station={station} /> : null}
@@ -280,9 +382,11 @@ export default function Scene({ software = false }: { software?: boolean }) {
           noses) far better than SMAA alone, which left them stair-stepped and dotted.
           Phones keep SMAA only: their dense screens hide jaggies and MSAA costs fill rate. */}
       <EffectComposer multisampling={lite || software ? 0 : 4} enableNormalPass={false}>
-        {/* Close-ups get a soft background, like a real lens (desktop only: phones keep their frame time) */}
-        {/* mounted only in close-ups: the pass costs about 5 ms a frame even when nothing blurs */}
-        {!lite && !software && focused ? <DepthOfField ref={dof} focusDistance={FOCUS[station]} focusRange={3} bokehScale={0} /> : null}
+        {/* Close-ups get a soft background, like a real lens (desktop only: phones keep their frame time).
+            Always mounted on desktop, eased to no blur in the overview by FocusPuller: mounting it only
+            in close-ups rebuilt the multisampled composer on the way out, and on GPU Chrome and Safari
+            that left the canvas frozen on the close-up (invalid depth/stencil blit) while the page went home. */}
+        {!lite && !software ? <DepthOfField ref={dof} focusDistance={FOCUS[0]} focusRange={3} bokehScale={0} /> : null}
         {/* The composer switches the renderer's tone mapping off, so without this the
             room had none: highlights clipped flat (the white light strips) and the
             pale walls washed out. Neutral rolls highlights off gently while keeping

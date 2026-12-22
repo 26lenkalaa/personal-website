@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/pageMetadata";
+import { canonical } from "../sitePaths";
 import Link from "next/link";
 import { FocusCard } from "@/components/FocusCard";
 import { projects } from "@/content/projects";
 
-export const metadata: Metadata = pageMetadata("Projects", "/projects/");
+export const metadata: Metadata = { ...pageMetadata("Projects", "/projects/"), ...canonical("/projects") };
 
 export default function Projects() {
   return (
@@ -20,7 +21,7 @@ export default function Projects() {
               <span className="font-semibold text-navy transition group-hover:translate-x-0.5">
                 {p.title}
               </span>
-              {p.year && <span className="text-sm text-navy/50">{p.year}</span>}
+              {p.year && <span className="text-sm text-navy/70">{p.year}</span>}
             </Link>
           </li>
         ))}

@@ -2,15 +2,18 @@
 
 import { useLoader } from "@react-three/fiber";
 import { useMemo } from "react";
-import { AdditiveBlending, ClampToEdgeWrapping, Color, MeshBasicMaterial, MeshStandardMaterial, type Texture } from "three";
+import { ClampToEdgeWrapping, Color, MeshBasicMaterial, MeshStandardMaterial } from "three";
 import { assetUrl } from "@/lib/assets";
+import { drawCrestBadge } from "@/lib/crest";
 import { SurfaceLoader } from "./loaders";
-import { rng, useCanvasTexture, useGlowTexture } from "./helpers";
+import { rng, useCanvasTexture } from "./helpers";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
 import { ROOM, TUNNEL } from "./Room";
+import { tintFor, useSurface } from "./surfaces";
 import { preloadModel, useModel } from "./useModel";
 import { Optional } from "./Optional";
+import { StadiumScreen } from "./StadiumScreen";
 
 const LEN = 5;
 
@@ -169,100 +172,127 @@ function PaintedStadium() {
   );
 }
 
-/** Soft light spilling in from the pitch. */
-function LightSpill() {
-  const tex = useCanvasTexture(256, 256, (ctx, w, h) => {
-    const g = ctx.createRadialGradient(w / 2, h, 0, w / 2, h, h);
-    g.addColorStop(0, "rgba(220,235,255,0.55)");
-    g.addColorStop(1, "rgba(220,235,255,0)");
-    ctx.fillStyle = g;
+// The crest panels' glowing face, in metres: one bay of the wall (between two
+// light columns) inside its 3 cm bezel (blender/agent-architecture/tunnel_v3.py).
+const PANEL = { width: 0.688, height: 2.0 };
+// Where the crest sits on it: centred at eye height (1.45 m; the panel starts 15 cm up).
+const PANEL_CREST_Y = (2.15 - 1.45) / PANEL.height;
+
+/** The crest's serif (the motto's), for the initials on its banner. */
+const serif = () => getComputedStyle(document.documentElement).getPropertyValue("--font-cormorant").trim() || "Georgia, serif";
+
+/**
+ * A backlit crest panel's artwork: deep club navy, lit from behind so it glows
+ * softly round the crest, with a fine gold keyline inside the bezel.
+ */
+function useCrestPanel() {
+  const w = 344;
+  const h = Math.round((w * PANEL.height) / PANEL.width);
+  // the model's UVs run down the panel, to suit a canvas texture's default flip
+  return useCanvasTexture(w, h, (ctx) => {
+    const cy = h * PANEL_CREST_Y;
+    const field = ctx.createLinearGradient(0, 0, 0, h);
+    field.addColorStop(0, "#10172f");
+    field.addColorStop(PANEL_CREST_Y, "#18213f");
+    field.addColorStop(1, "#0d1328");
+    ctx.fillStyle = field;
     ctx.fillRect(0, 0, w, h);
+    // the light behind the diffuser, strongest behind the crest
+    const glow = ctx.createRadialGradient(w / 2, cy, 0, w / 2, cy, w * 1.15);
+    glow.addColorStop(0, "rgba(196,204,228,0.3)");
+    glow.addColorStop(0.55, "rgba(150,162,200,0.1)");
+    glow.addColorStop(1, "rgba(150,162,200,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#b8975a";
+    ctx.lineWidth = 5;
+    ctx.strokeRect(16, 16, w - 32, h - 32);
+    drawCrestBadge(ctx, w / 2, cy, w * 0.66, { font: serif() });
   });
-  return (
-    <>
-      {/* one veil, near the pitch end: three stacked veils turned the whole corridor milky */}
-      <mesh position={[0, TUNNEL.height / 2, -4.1]}>
-        <planeGeometry args={[TUNNEL.width, TUNNEL.height]} />
-        <meshBasicMaterial map={tex} transparent blending={AdditiveBlending} depthWrite={false} opacity={0.12} />
-      </mesh>
-    </>
-  );
 }
 
 /**
- * The portal, corridor and fittings, modelled in Blender: the navy portal with
- * its steel trim and gold pinstripe, padded walls, ribs, a ribbed rubber floor,
- * ceiling lights and floor guide lights. The lights glow unlit, and the floor
- * keeps its painted light (brightening towards the pitch), as before: real
- * lights in here were computed for every surface in the room.
+ * The light bars' diffuser: brightest at the front corner of each column,
+ * falling off across its sides and towards both ends, so it reads as light
+ * through frosted acrylic rather than a painted stripe.
  */
-function TunnelModel({ floorLight }: { floorLight: Texture }) {
+function useLightBar() {
+  return useCanvasTexture(32, 128, (ctx, w, h) => {
+    const across = ctx.createLinearGradient(0, 0, w, 0);
+    across.addColorStop(0, "#ffffff");
+    across.addColorStop(1, "#a8a8a8");
+    ctx.fillStyle = across;
+    ctx.fillRect(0, 0, w, h);
+    const along = ctx.createLinearGradient(0, 0, 0, h);
+    along.addColorStop(0, "#b4b4b4");
+    along.addColorStop(0.07, "#ffffff");
+    along.addColorStop(0.93, "#ffffff");
+    along.addColorStop(1, "#b4b4b4");
+    ctx.globalCompositeOperation = "multiply";
+    ctx.fillStyle = along;
+    ctx.fillRect(0, 0, w, h);
+  }, undefined, 1);
+}
+
+/** The crest badge over the exit: the drawing fills the canvas, which the badge's outline matches. */
+function useExitBadge() {
+  const w = 240;
+  return useCanvasTexture(w, w * 1.2, (ctx) => {
+    // outside the outline the gold of its rim, so the edge filters cleanly
+    ctx.fillStyle = "#c9a55a";
+    ctx.fillRect(0, 0, w, w * 1.2);
+    drawCrestBadge(ctx, w / 2, w * 0.6, w, { font: serif() });
+  });
+}
+
+/**
+ * The tunnel, modelled and lit in Blender (blender/agent-architecture/tunnel_v3.py):
+ * club-navy quilted padding in bays between backlit light columns, a navy
+ * band along the top of each wall with a gold edge line running to the exit,
+ * a light bar across the ceiling over each pair of columns, two backlit crest
+ * panels, and the crest between gold rules over the exit. The padding, band,
+ * ceiling and floor show their baked light (light columns, ceiling bars and
+ * the floodlit pitch); the lights and panels glow unlit, and only the gold
+ * is lit live. Nothing here casts shadows: it all sits behind the back wall.
+ */
+function TunnelModel() {
+  // the vinyl grain, about 30 cm a repeat (the padding's UVs are in metres)
+  const vinyl = useSurface("vinyl", [1 / 0.3, 1 / 0.3]);
+  const panel = useCrestPanel();
+  const badge = useExitBadge();
+  const bar = useLightBar();
   const object = useModel("tunnel.glb", (mesh, mat) => {
-    mesh.receiveShadow = true;
-    // the recessed LED lines in the ceiling glow flat and warm
-    if (mat.name === "LED") {
-      mesh.castShadow = false;
-      return new MeshBasicMaterial({ color: new Color(1.0, 0.95, 0.86), toneMapped: false });
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    // the ceiling bars and the grazing lines over the padding brighter than the
+    // frosted columns, all warm like the room's downlights
+    if (mat.name === "LED" || mat.name === "LEDGraze") return new MeshBasicMaterial({ name: "LED", color: new Color(1.0, 0.94, 0.84) });
+    if (mat.name.startsWith("LEDColumn")) return new MeshBasicMaterial({ name: "LEDColumn", map: bar, color: new Color(0.66, 0.61, 0.54) });
+    if (mat.name === "LEDCrest") return new MeshBasicMaterial({ name: "LEDCrest", map: panel, color: new Color(1.1, 1.1, 1.1) });
+    if (mat.name === "LEDBadge") return new MeshBasicMaterial({ name: "LEDBadge", map: badge, color: new Color(1.1, 1.1, 1.1) });
+    // leather: the photographed vinyl grain, tinted to the padding's navy (drawn with its baked light)
+    if (mat.name === "WallPad") {
+      mat.color = tintFor("vinyl", `#${mat.color.getHexString()}`);
+      mat.map = vinyl.map ?? null;
     }
-    // same UVs as the old floor plane, so the canvas keeps its default flip
-    if (mesh.name === "Floor") return new MeshBasicMaterial({ map: floorLight });
-    // mirror-polished gold reflects the dark room and reads as black; satin reads as gold
-    // the padded walls and panels a less electric navy, nearer the room's own
-    if (mat.name === "Padding" || mat.name === "WallNavy") mat.color.lerp(new Color(0.034, 0.03, 0.03), 0.5);
-    if (mat.name === "PortalGold") return new MeshStandardMaterial({ color: mat.color, metalness: 1, roughness: 0.34, envMapIntensity: 2 });
+    // mirror-polished gold reflects the dark tunnel and reads as black; satin reads as gold
+    if (mat.name === "PortalGold") return new MeshStandardMaterial({ name: "PortalGold", color: mat.color, metalness: 1, roughness: 0.34, envMapIntensity: 2 });
   }, { merge: true, light: "tunnel" });
   return <primitive object={object} />;
 }
 preloadModel("tunnel.glb");
 
 export function Tunnel() {
-  const { width: w, height: h } = TUNNEL;
-  const ribs = Array.from({ length: 6 }, (_, i) => -0.5 - i * 0.8);
-  // the corridor floor, brightening towards the floodlit pitch at the far end
-  const floorLight = useCanvasTexture(
-    64,
-    512,
-    (ctx, cw, ch) => {
-      const g = ctx.createLinearGradient(0, 0, 0, ch);
-      g.addColorStop(0, "#5d6a8a"); // far end, by the pitch
-      g.addColorStop(0.45, "#2a3247");
-      g.addColorStop(1, "#161c2c"); // near the room
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, cw, ch);
-      // darker along both walls
-      const side = ctx.createLinearGradient(0, 0, cw, 0);
-      side.addColorStop(0, "rgba(4,6,16,0.5)");
-      side.addColorStop(0.25, "rgba(4,6,16,0)");
-      side.addColorStop(0.75, "rgba(4,6,16,0)");
-      side.addColorStop(1, "rgba(4,6,16,0.5)");
-      ctx.fillStyle = side;
-      ctx.fillRect(0, 0, cw, ch);
-    },
-    undefined,
-    1,
-  );
-  const glow = useGlowTexture();
+  const h = TUNNEL.height;
   return (
     <Hotspot href="/contact" label="the tunnel" position={[TUNNEL.x, 0, ROOM.BACK]} labelPosition={[0, h + 0.7, 0.4]}>
       {/* Inside the hotspot, like the other signs, so clicking it opens Contact too. */}
       <Sign text="CONTACT" width={1.3} height={0.26} position={[0, 2.8, 0.03]} />
-      {/* portal, trim, corridor, ribs and lights: modelled in Blender */}
       <Optional>
-        <TunnelModel floorLight={floorLight} />
+        <TunnelModel />
       </Optional>
-      {/* the light each ceiling fitting throws on the ceiling around it */}
-      {ribs.map((z) => (
-        <group key={z} position={[0, 0, z]}>
-          {[-1, 1].map((side) => (
-            <mesh key={side} position={[0, h - 0.003, side * 0.16]} rotation-x={Math.PI / 2} rotation-z={side > 0 ? Math.PI : 0}>
-              <planeGeometry args={[w - 0.3, 0.3]} />
-              <meshBasicMaterial map={glow} color="#cdd9ff" transparent opacity={0.12} blending={AdditiveBlending} depthWrite={false} />
-            </mesh>
-          ))}
-        </group>
-      ))}
-      <LightSpill />
       <Stadium />
+      <StadiumScreen z={-LEN} />
     </Hotspot>
   );
 }

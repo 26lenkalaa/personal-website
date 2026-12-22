@@ -83,7 +83,7 @@ const diagrams: Record<string, Diagram> = {
       { id: "route", x: 280, y: 10, w: 230, label: "Next.js route", sub: "/about, /projects/…", tone: "navy" },
       { id: "camera", x: 10, y: 115, w: 230, label: "Camera rig", sub: "eases to the station", tone: "navy" },
       { id: "card", x: 280, y: 115, w: 230, label: "Focus card", sub: "slides in beside it", tone: "navy" },
-      { id: "scene", x: 10, y: 220, w: 230, label: "React Three Fiber room", sub: "procedural geometry", tone: "gold" },
+      { id: "scene", x: 10, y: 220, w: 230, label: "React Three Fiber room", sub: "Blender models · baked light", tone: "gold" },
       { id: "pages", x: 280, y: 220, w: 230, label: "Static export", sub: "GitHub Pages · lint + smoke test", tone: "soft" },
     ],
     edges: [
@@ -99,7 +99,7 @@ const diagrams: Record<string, Diagram> = {
 const fills = {
   navy: { bg: "#132257", fg: "#f5f7fb", sub: "rgba(245,247,251,0.72)" },
   gold: { bg: "#f6efdf", fg: "#132257", sub: "rgba(19,34,87,0.7)", stroke: "#c9a55a" },
-  soft: { bg: "#ffffff", fg: "#132257", sub: "rgba(19,34,87,0.6)", stroke: "rgba(19,34,87,0.18)" },
+  soft: { bg: "#ffffff", fg: "#132257", sub: "rgba(19,34,87,0.72)", stroke: "rgba(19,34,87,0.18)" },
 };
 
 /** Where the line from a box's centre toward (tx, ty) leaves the box. */
@@ -112,6 +112,32 @@ function edgePoint(n: Node, tx: number, ty: number) {
   const sy = dy === 0 ? Infinity : H / 2 / Math.abs(dy);
   const s = Math.min(sx, sy);
   return [cx + dx * s, cy + dy * s];
+}
+
+/**
+ * An arrow's label: above a sideways arrow, beside an upright one. A slanted
+ * arrow gets it beside its middle, on the open side, clear of the line
+ * (centred above it, the line ran through the word: TaBet's "forecasts").
+ */
+function EdgeLabel({ x1, y1, x2, y2, text }: { x1: number; y1: number; x2: number; y2: number; text: string }) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const mx = (x1 + x2) / 2;
+  const my = (y1 + y2) / 2;
+  const slanted = Math.min(Math.abs(dx), Math.abs(dy)) > 0.35 * Math.max(Math.abs(dx), Math.abs(dy));
+  const sideways = Math.abs(dx) > Math.abs(dy);
+  // a slanted line leaves the corner above it free on one side: up-right of
+  // a line running down to the right, up-left of one running down to the left
+  const pos: { x: number; y: number; anchor: "start" | "middle" | "end" } = slanted
+    ? { x: mx + (dx * dy > 0 ? 8 : -8), y: my - 2, anchor: dx * dy > 0 ? "start" : "end" }
+    : sideways
+      ? { x: mx, y: my - 5, anchor: "middle" }
+      : { x: mx + 6, y: my - 5, anchor: "start" };
+  return (
+    <text x={pos.x} y={pos.y} textAnchor={pos.anchor} fontSize={10.5} fill="#132257" fillOpacity={0.7} fontStyle="italic">
+      {text}
+    </text>
+  );
 }
 
 export function hasDiagram(slug: string) {
@@ -151,20 +177,7 @@ export function ProjectDiagram({ slug, idSuffix = "" }: { slug: string; idSuffix
                 strokeDasharray={e.dashed ? "5 4" : undefined}
                 markerEnd={`url(#${markerId})`}
               />
-              {e.label && (
-                // sideways arrows: label centred above the line; vertical ones: beside it
-                <text
-                  x={Math.abs(x2 - x1) > Math.abs(y2 - y1) ? (x1 + x2) / 2 : (x1 + x2) / 2 + 6}
-                  y={(y1 + y2) / 2 - 5}
-                  textAnchor={Math.abs(x2 - x1) > Math.abs(y2 - y1) ? "middle" : "start"}
-                  fontSize={10.5}
-                  fill="#132257"
-                  fillOpacity={0.7}
-                  fontStyle="italic"
-                >
-                  {e.label}
-                </text>
-              )}
+              {e.label && <EdgeLabel x1={x1} y1={y1} x2={x2} y2={y2} text={e.label} />}
             </g>
           );
         })}
@@ -194,7 +207,7 @@ export function ProjectDiagram({ slug, idSuffix = "" }: { slug: string; idSuffix
           );
         })}
       </svg>
-      <figcaption className="mt-2 px-1 text-xs text-navy/60">{d.title}</figcaption>
+      <figcaption className="mt-2 px-1 text-xs text-navy/75">{d.title}</figcaption>
     </figure>
   );
 }

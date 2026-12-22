@@ -2,7 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 // Runs against the static export (npm run build with PAGES_BASE_PATH set),
 // served the way GitHub Pages serves it.
-const PORT = 4173;
+// PORT lets several checkouts test their own builds side by side.
+const PORT = Number(process.env.PORT ?? 4173);
 
 // CI machines have no GPU: render WebGL in software (SwiftShader), which
 // Chrome no longer falls back to on its own. SOFTWARE_GL=1 tries it locally.
@@ -26,6 +27,10 @@ export default defineConfig({
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
   use: {
     baseURL: `http://localhost:${PORT}/personal-website/`,
+    // Software-GL machines (CI) get a pre-rendered still of the room by default;
+    // these tests are about the live 3D room, so ask for it. still.spec.ts
+    // clears this to test what a visitor without a GPU really gets.
+    storageState: { cookies: [], origins: [{ origin: new URL(`http://localhost:${PORT}`).origin, localStorage: [{ name: "room:3d", value: "1" }] }] },
     viewport: { width: 1280, height: 800 },
     trace: "retain-on-failure",
   },

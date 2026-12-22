@@ -7,7 +7,12 @@ Blender Z-up, metres. Origin = the cabinet group origin inside its Hotspot: floo
 width and depth. A three.js point (tx, ty, tz) is Blender (tx, -tz, ty); Blender -Y is the front (three +Z).
 All dimensions below are written in three.js coordinates and converted when verts are created.
 
-Nodes: Carcass, Backing, Shelves, LEDChannel, LED, Hardware, Hinges, DoorLeft, DoorRight, Plaque0..4.
+v3 (muse review: "cabinet lower shelves are dark/empty"): a glazed display case on a panelled cupboard. The
+lower half is closed walnut (two raised-and-fielded cupboard doors over the drawers), a frieze rail carries the
+brass plaques outside the glass, and the glass case above holds only the trophies, standing on a cream linen
+deck (the old upper shelf height, SHELF_Y 1.2). The lower glass shelf, its scarf and the plaque rail are gone.
+
+Nodes: Carcass, Backing, Deck, LEDChannel, LED, Hardware, Hinges, DoorLeft, DoorRight, Plaque0..4.
 DoorLeft / DoorRight origins sit exactly on their hinge axes; Plaque origins sit at the plaque centres.
 Each door is one mesh with three materials (DoorFrame, Glass, Brass), so three.js loads it as a group of
 three meshes that swing together.
@@ -19,8 +24,10 @@ lathed brass bar pulls with rosettes, spoon shelf supports, bevelled brass plaqu
 Normals: bevels and profiles are modelled, then a Weighted Normal pass keeps the big faces flat.
 
 UVs: "UVMap" (first) is per-face box projection in metres with the grain along u on the walnut and the navy
-backing, and a 0..1 front projection on the plaques; "UVLight" (second) is a light-map atlas shared by every
-object of the model (no overlaps, one 0..1 square). Objects without a texture get UVMap = a copy of UVLight.
+backing, and a 0..1 front projection on the plaques; "UVLight" (second) is a light-map atlas shared by the matte
+objects (walnut, backing, deck: no overlaps, one 0..1 square); the metal, glass and LED parts, which the site lights
+live, have it collapsed into a corner texel. Objects without a texture get UVMap = a copy of UVLight.
+Re-bake the cabinet's light map after any change here: bake_cabinet.py (next to this script).
 
 Export: meshopt, with the exponential position filter run at 16 bits instead of the exporter's 12 (12 bits put
 the top of the cabinet on a ~2 mm grid and would melt the mouldings; 16 bits is ~0.12 mm and decodes the same).
@@ -57,9 +64,9 @@ M["LED"] = material("LED", srgb("#ffe7bd"), 0.0, 0.5)
 _b = M["LED"].node_tree.nodes["Principled BSDF"]
 _b.inputs["Emission Color"].default_value = (*srgb("#ffe7bd"), 1.0)
 _b.inputs["Emission Strength"].default_value = 4.0
-M["ShelfGlass"] = material("ShelfGlass", srgb("#dfe8f5"), 0.0, 0.05)
+M["Deck"] = material("Deck", srgb("#e6dcc6"), 0.0, 0.9)    # cream linen the trophies stand on
 M["Glass"] = material("Glass", srgb("#e8f0ff"), 0.0, 0.02)
-for _n, _a in (("ShelfGlass", 0.4), ("Glass", 0.12)):
+for _n, _a in (("Glass", 0.12),):
     _m = M[_n]
     _m.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = _a
     try:
@@ -75,17 +82,23 @@ SX_IN, SX_OUT = 0.715, 0.785        # side inner / outer face
 ZB, ZF = -0.25, 0.25                # back / front of the case
 Y_FLOOR, Y_CEIL, Y_TOP = 0.40, 2.16, 2.25
 REB_W, REB_Z = 0.016, 0.234         # rebate in each side's front inner edge (door swing clearance)
-HINGE_Y, HINGE_Z = 1.3, 0.24
+HINGE_Z = 0.24
 BACK_ZF = -0.226                    # front face of the navy back boards
-SHELVES = [(1.1725, 1.1975), (0.7525, 0.7775)]   # upper (SHELF_Y 1.2), lower (LOWER_SHELF_Y 0.78)
-SHELF_X, SHELF_ZB, SHELF_ZF = 0.71, -0.22, 0.22
+# the glass case: its linen deck is the trophy shelf (SHELF_Y 1.2 in the site); the deck's front stays 8 mm
+# behind the glass doors so they swing clear
+DECK = dict(y0=1.1725, y1=1.1975, z0=BACK_ZF, z1=0.222)
+# frieze rail under the case, flush with the front, carrying the plaques
+FRIEZE = dict(y0=1.100, y1=1.178, z0=0.160, z1=ZF)
+# the cupboard: two walnut doors, inset flush between the sides (2 mm reveals, 6 mm at the meeting stiles)
+CUP = dict(y0=0.405, y1=1.096, u0=0.003, u1=0.712, z0=0.228, z1=ZF)
 SLOTS = [-0.52, -0.26, 0.0, 0.26, 0.52]
-PLAQ_W, PLAQ_H, PLAQ_D = 0.13, 0.03, 0.005
-PLAQ_Y, PLAQ_Z = 1.154, 0.21        # plaque centre (front face z = 0.2125)
+PLAQ_W, PLAQ_H, PLAQ_D = 0.15, 0.034, 0.005
+PLAQ_Y, PLAQ_Z = 1.139, ZF + 0.0025  # plaque centre, on the frieze (front face z = 0.255)
 PLAQ_CH = 0.0012                    # 45-degree bevel round the plaque face
-RAIL = dict(y0=1.1365, y1=1.1715, z0=0.186, z1=PLAQ_Z - PLAQ_D / 2)
 # doors: u = distance from the hinge axis toward the centre
-D_U0, D_U1, D_Y0, D_Y1 = 0.002, 0.712, 0.405, 2.155
+D_U0, D_U1, D_Y0, D_Y1 = 0.002, 0.712, 1.183, 2.155
+HINGE_Y = (D_Y0 + D_Y1) / 2
+HB0 = D_Y0 - 0.005                  # foot of the lower pivot barrel: it stands on the frieze rail (FRIEZE y1)
 D_Z0, D_Z1, D_FW = 0.23, 0.25, 0.017
 NOTCH_U, NOTCH_H = 0.0065, 0.033    # hinge-edge notch clearing the pivot barrels
 BARREL_R, BARREL_H = 0.005, 0.036
@@ -448,10 +461,30 @@ for s in (-1, 1):
         inset_panel(b, f[0], DRAWER_PANEL)
     carcass.append(make(bm, f"Drawer{s}", "Walnut", bevel=0.0035, segs=3, post=drawer_panel, grain="x"))
 
-# plaque rail under the front edge of the upper shelf
+# cupboard doors: inset flush between the sides, each a raised-and-fielded panel (6 cm stiles and rails,
+# ovolo sticking, a bevelled raise and a flat field), grain vertical as on a real frame-and-panel door
+CUP_PANEL = panel_steps(0.060, 0.0008, 0.0030, 5, 0.0012, 0.0030,
+                        field=[(0.012, 0.0), (0.030, 0.0045), (0.0012, 0.0010)])
+for s in (-1, 1):
+    bm = bmesh.new()
+    xs = sorted((s * CUP["u0"], s * CUP["u1"]))
+    bm_box(bm, xs[0], xs[1], CUP["y0"], CUP["y1"], CUP["z0"], CUP["z1"])
+
+    def cup_panel(b):
+        f = face_where(b, (0, 0, 1), lambda c: abs(c[2] - CUP["z1"]) < 1e-5)
+        assert len(f) == 1, len(f)
+        inset_panel(b, f[0], CUP_PANEL)
+    carcass.append(make(bm, f"Cupboard{s}", "Walnut", bevel=0.0025, segs=2, post=cup_panel, grain="y"))
+
+# frieze rail between the cupboard and the case: flush with the front, a quirk bead along its foot
 bm = bmesh.new()
-bm_box(bm, -SX_IN, SX_IN, RAIL["y0"], RAIL["y1"], RAIL["z0"], RAIL["z1"])
-carcass.append(make(bm, "Rail", "Walnut", bevel=0.0018, segs=3, grain="x"))
+bm_box(bm, -SX_IN, SX_IN, FRIEZE["y0"], FRIEZE["y1"], FRIEZE["z0"], FRIEZE["z1"])
+carcass.append(make(bm, "Frieze", "Walnut", bevel=0.0022, segs=3, grain="x"))
+bm = bmesh.new()
+_yc, _r = FRIEZE["y0"] + 0.009, 0.0035      # a D-section: half-round proud of the face, its flat back 0.4 mm in
+bm_prism(bm, [(_yc - _r * math.cos(math.pi * i / 8), FRIEZE["z1"] - 0.0004 + _r * math.sin(math.pi * i / 8)) for i in range(9)],
+         "x", -SX_IN, SX_IN)
+carcass.append(make(bm, "FriezeBead", "Walnut", sharp=60, grain="x"))
 
 CARCASS = join(carcass, "Carcass")
 
@@ -459,19 +492,20 @@ CARCASS = join(carcass, "Carcass")
 NB = 8
 bw = 2 * SX_IN / NB
 backs = []
-for i in range(NB):
+for i in range(NB):   # the case: boards from the deck up
     bm = bmesh.new()
-    bm_box(bm, -SX_IN + i * bw, -SX_IN + (i + 1) * bw, Y_FLOOR, Y_CEIL, ZB, BACK_ZF)
+    bm_box(bm, -SX_IN + i * bw, -SX_IN + (i + 1) * bw, DECK["y0"], Y_CEIL, ZB, BACK_ZF)
     backs.append(make(bm, f"Board{i}", "Backing", bevel=0.002, segs=2, grain="y"))
+# the cupboard's back: one plain panel (only ever seen through the door reveals)
+bm = bmesh.new()
+bm_box(bm, -SX_IN, SX_IN, Y_FLOOR, DECK["y0"], ZB, BACK_ZF)
+backs.append(make(bm, "CupboardBack", "Backing", grain="y"))
 BACKING = join(backs, "Backing")
 
-# ================================================================ 3. glass shelves (pencil-polished edges)
-sh = []
-for y0, y1 in SHELVES:
-    bm = bmesh.new()
-    bm_box(bm, -SHELF_X, SHELF_X, y0, y1, SHELF_ZB, SHELF_ZF)
-    sh.append(make(bm, f"Shelf{y0}", "ShelfGlass", bevel=0.0025, segs=3))
-SHELVES_OB = join(sh, "Shelves")
+# ================================================================ 3. the case deck: linen over a board, eased front edge
+bm = bmesh.new()
+bm_box(bm, -SX_IN, SX_IN, DECK["y0"], DECK["y1"], DECK["z0"], DECK["z1"])
+DECK_OB = make(bm, "Deck", "Deck", bevel=0.002, segs=2, grain="x")
 
 # ================================================================ 4. LED channel + LED
 CH = dict(x=0.70, y0=2.140, y1=Y_CEIL, z0=0.157, z1=0.183, t=0.0015, cav=2.1465)
@@ -493,20 +527,17 @@ bm = bmesh.new()
 bm_prism(bm, prof, "x", -0.69, 0.69)
 LED = make(bm, "LED", "LED", sharp=40, wn=False)
 
-# ================================================================ 5. brass hardware: shelf supports, drawer pulls, cornice line
+# ================================================================ 5. brass hardware: drawer and cupboard pulls, cornice line
 hw = []
-# spoon shelf supports: sleeve rosette on the side, pin, flat pad under the glass (0.2 mm clear of it)
-bm = bmesh.new()
-SUP = [(0.0, 0.0), (0.0048, 0.0), (0.0048, 0.0008), (0.0043, 0.0014), (0.0036, 0.0016), (0.0025, 0.0016),
-       (0.0025, 0.0110), (0.0019, 0.0116), (0.0, 0.0116)]
-for y0, _ in SHELVES:
-    for s in (-1, 1):
-        for z in (-0.16, 0.15):
-            yp = y0 - 0.0002 - 0.0022 - 0.0025      # pin axis: the pad rests on the pin
-            bm_lathe(bm, [(r, -s * a) for r, a in SUP], "x", (s * SX_IN, yp, z), 16)
-            xs = sorted((s * (SX_IN - 0.0035), s * (SX_IN - 0.0140)))
-            bm_box(bm, xs[0], xs[1], y0 - 0.0024, y0 - 0.0002, z - 0.005, z + 0.005)
-hw.append(make(bm, "Supports", "Brass", sharp=50))
+# cupboard pulls: upright domed bars on the meeting stiles, high on the doors (posts stand on the flat stile)
+CUP_BAR_Z = CUP["z1"] + 0.022
+for s in (-1, 1):
+    cx = s * (CUP["u0"] + 0.032)
+    bm = bmesh.new()
+    bm_lathe(bm, bar_prof(0.16, 0.0055, 0.0040), "y", (cx, 0.93, CUP_BAR_Z), 24)
+    for dy in (-0.06, 0.06):
+        bm_lathe(bm, standoff_prof(CUP["z1"] - 0.001, CUP_BAR_Z, rb=0.0040), "z", (cx, 0.93 + dy, 0.0), 20)
+    hw.append(make(bm, f"CupPull{s}", "Brass", sharp=50))
 # drawer bar pulls: domed bar on two posts with rosettes (posts stand on the sunk drawer field)
 BAR_Z = DRAWER_Z1 + 0.023
 for s in (-1, 1):
@@ -531,7 +562,7 @@ BARREL = lambda y0, y1: [(0.0, y0), (BARREL_R - 0.0006, y0), (BARREL_R, y0 + 0.0
 WASHER = lambda y0, y1: [(0.0, y0), (0.0058, y0), (0.0058, y1), (0.0, y1)]
 SCREW = [(0.0, -0.0003), (0.0014, -0.0003), (0.0014, 0.0001), (0.0012, 0.0005), (0.0007, 0.0008), (0.0, 0.0009)]
 for s in (-1, 1):
-    for y0, y1, wy in ((Y_FLOOR, Y_FLOOR + BARREL_H, Y_FLOOR + BARREL_H),
+    for y0, y1, wy in ((HB0, HB0 + BARREL_H, HB0 + BARREL_H),
                        (Y_CEIL - BARREL_H, Y_CEIL, Y_CEIL - BARREL_H - 0.0008)):
         bm = bmesh.new()
         bm_lathe(bm, BARREL(0.0, y1 - y0), "y", (s * SX_IN, y0, HINGE_Z), 20)
@@ -599,8 +630,8 @@ def door(s, name):
     up = D_U1 - D_FW / 2
     bar_z = D_Z1 + 0.022
     bm = bmesh.new()
-    bm_lathe(bm, bar_prof(0.32, 0.0055, 0.0045), "y", (X(up), 1.25, bar_z), 24)
-    for yy in (1.13, 1.37):
+    bm_lathe(bm, bar_prof(0.32, 0.0055, 0.0045), "y", (X(up), 1.56, bar_z), 24)
+    for yy in (1.44, 1.68):
         bm_lathe(bm, standoff_prof(D_Z1 - 0.001, bar_z, rb=0.0040), "z", (X(up), yy, 0.0), 20)
     parts.append(make(bm, name + "Pull", "Brass", sharp=50))
     ob = join(parts, name)
@@ -652,10 +683,10 @@ def sweep_check():
                 w = ob.location + R @ v
                 x, y3, z3 = w.x, w.z, -w.y
                 ax = s * x
-                if SX_IN + 1e-5 < ax < SX_OUT and ZB < z3 < ZF - 1e-5 and Y_FLOOR < y3 < Y_CEIL:
+                if SX_IN + 1e-5 < ax < SX_OUT and ZB < z3 < ZF - 1e-5 and HB0 < y3 < Y_CEIL:
                     if not (ax < SX_IN + REB_W and z3 > REB_Z):
                         bad += 1
-                if y3 < Y_FLOOR + BARREL_H + 0.0008 or y3 > Y_CEIL - BARREL_H - 0.0008:
+                if y3 < HB0 + BARREL_H + 0.0008 or y3 > Y_CEIL - BARREL_H - 0.0008:
                     r = math.hypot(x - s * SX_IN, z3 - HINGE_Z)
                     closest = min(closest, r)
                     if r < 0.0058:
@@ -697,17 +728,29 @@ print("=" * 78)
 
 
 # ================================================================ light-map UVs ("UVLight", second layer, one shared atlas)
+# The site draws only the matte parts with the baked light; metal, glass and the LED keep live light
+# (useModel.ts LIVE), so only these get room in the atlas (the rest get a UVLight collapsed into one corner
+# texel). The hardware's hundreds of little islands each cost a margin; out of the atlas they leave the walnut
+# several times the texels.
+MATTE = ("Walnut", "Backing", "Deck")
+
+
 def lightmap_uvs(objs):
     import numpy as np
     bpy.ops.object.select_all(action="DESELECT")
     copy = []
+    matte = [o for o in objs if any(m and m.name in MATTE for m in o.data.materials)]
     for o in objs:
         me = o.data
         if "UVMap" not in me.uv_layers:
             me.uv_layers.new(name="UVMap")
             copy.append(o)
         me.uv_layers.active = me.uv_layers.new(name="UVLight")
-        o.select_set(True)
+        if o in matte:
+            o.select_set(True)
+        else:
+            me.uv_layers["UVLight"].data.foreach_set("uv", [1.0 - 1.0 / 1024] * (2 * len(me.loops)))
+    objs_all, objs = objs, matte
     bpy.context.view_layer.objects.active = objs[0]
     ts = bpy.context.scene.tool_settings
     ts.use_uv_select_sync = True
@@ -715,9 +758,12 @@ def lightmap_uvs(objs):
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.02, scale_to_bounds=False)
     bpy.ops.uv.average_islands_scale()
-    bpy.ops.uv.pack_islands(rotate=True, margin_method="FRACTION", margin=0.004)
+    # 4 texels apart at 512: the bake dilates each island into its own half of the gap, and the blurs after it
+    # (bake_room.py's 5 taps, convert_prop_lightmaps.py's 3) then reach only 1/64 into a neighbour. At 0.004 (2
+    # texels), with the hardware's islands crowding the atlas, the frieze came out at 40% of the doors' light.
+    bpy.ops.uv.pack_islands(rotate=True, margin_method="FRACTION", margin=0.008)
     bpy.ops.object.mode_set(mode="OBJECT")
-    for o in objs:
+    for o in objs_all:
         me = o.data
         lm = me.uv_layers["UVLight"]
         a = np.empty(len(me.loops) * 2, dtype=np.float32)
@@ -828,18 +874,14 @@ def grain(mat, hexc, dark=0.72, light=1.2):
 
 
 def staging():
-    """Preview-only stand-ins (never exported): gold cups on the upper shelf, a ball on the lower one."""
+    """Preview-only stand-ins (never exported): four gold cups on the deck, where the site's trophies stand."""
     gold = material("ProxyGold", srgb("#d8b45a"), 1.0, 0.3)
     prof = [(0, 0), (0.075, 0), (0.075, 0.035), (0.05, 0.045), (0.05, 0.065), (0.016, 0.085), (0.014, 0.17),
             (0.03, 0.19), (0.085, 0.24), (0.1, 0.33), (0.094, 0.335), (0.02, 0.3), (0, 0.3)]
     k = 0.73
-    for x in SLOTS:
+    for x in (-0.48, -0.16, 0.16, 0.48):
         ob = lathe([(r * k, z * k) for r, z in prof], "ProxyCup", gold, 32)
-        ob.location = T(x, SHELVES[0][1], 0.0)
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=16, radius=0.11,
-                              matrix=Matrix.Translation(T(-0.34, SHELVES[1][1] + 0.15, 0.02)))
-    obj_from_bmesh(bm, "ProxyBall", material("ProxyBall", srgb("#eef0f4"), 0.0, 0.5))
+        ob.location = T(x, DECK["y1"], 0.0)
 
 
 def glass_preview(mat, hexc, rough):
@@ -865,23 +907,24 @@ def glass_preview(mat, hexc, rough):
 if os.environ.get("PREVIEW", "1") == "1":
     grain(M["Walnut"], "#5a3b24")
     glass_preview(M["Glass"], "#f4f8ff", 0.0)
-    glass_preview(M["ShelfGlass"], "#dfe8f5", 0.02)
     bpy.context.scene.view_settings.exposure = float(os.environ.get("EXPO", "-1.0"))
     tag = os.environ.get("TAG", "")
     cfg = {
         "three34": dict(elev=12, azim=32, dist_scale=1.62),
         "front": dict(elev=3, azim=0, dist_scale=1.62),
-        "plaques": dict(elev=8, azim=18, dist_scale=0.3, target=Vector(T(-0.26, 1.16, 0.21))),
+        "plaques": dict(elev=8, azim=18, dist_scale=0.3, target=Vector(T(-0.26, PLAQ_Y, PLAQ_Z))),
         "open": dict(elev=28, azim=18, dist_scale=1.7),
         "hinge": dict(elev=-10, azim=40, dist_scale=0.12, target=Vector(T(-0.72, 2.15, 0.25))),
-        "hingelo": dict(elev=25, azim=35, dist_scale=0.12, target=Vector(T(-0.72, 0.41, 0.25))),
+        "hingelo": dict(elev=25, azim=35, dist_scale=0.12, target=Vector(T(-0.72, HB0 + 0.01, 0.25))),
         "base": dict(elev=10, azim=30, dist_scale=0.35, target=Vector(T(-0.45, 0.25, 0.25))),
         "cornice": dict(elev=8, azim=40, dist_scale=0.14, target=Vector(T(-0.78, 2.2, 0.26))),
         "staged": dict(elev=8, azim=20, dist_scale=1.62),
         "side": dict(elev=10, azim=72, dist_scale=1.0),
         "hingeup": dict(elev=-30, azim=30, dist_scale=0.1, target=Vector(T(-0.72, 2.14, 0.25))),
         "led": dict(elev=-12, azim=10, dist_scale=0.2, target=Vector(T(-0.3, 2.14, 0.2))),
-        "hingeopen": dict(elev=55, azim=25, dist_scale=0.12, target=Vector(T(-0.72, 0.42, 0.25))),
+        "hingeopen": dict(elev=55, azim=25, dist_scale=0.12, target=Vector(T(-0.72, HB0 + 0.02, 0.25))),
+        "cupboard": dict(elev=6, azim=22, dist_scale=0.5, target=Vector(T(0.0, 0.85, 0.25))),
+        "waist": dict(elev=10, azim=28, dist_scale=0.32, target=Vector(T(-0.4, 1.16, 0.2))),
         "corner": dict(elev=14, azim=38, dist_scale=0.55, target=Vector(T(-0.55, 1.75, 0.2))),
     }
     views = [v for v in os.environ.get("VIEWS", "three34,open,plaques").split(",") if v]
@@ -923,8 +966,7 @@ if os.environ.get("EXPORT", "1") == "1":
             print(f"node {o.name:10s} loc three ({L.x:+.4f}, {L.z:+.4f}, {-L.y:+.4f}) tris={len(me.loop_triangles):5d} "
                   f"mats={[m.name for m in o.data.materials]} uv={[u.name for u in o.data.uv_layers]} | "
                   f"three x {lo[0]:+.4f}..{hi[0]:+.4f}  y {lo[2]:+.4f}..{hi[2]:+.4f}  z {-hi[1]:+.4f}..{-lo[1]:+.4f}")
-            if o.name == "Shelves":
-                ys = sorted({round(c.z, 5) for c in cs})
-                print("   shelf top/bottom heights (three y):", [y for y in ys if abs(y - 1.1975) < 0.002 or abs(y - 0.7775) < 0.002 or abs(y - 1.1725) < 0.002 or abs(y - 0.7525) < 0.002])
+            if o.name == "Deck":
+                print("   deck top (three y, the trophies' SHELF_Y less 2.5 mm):", round(max(c.z for c in cs), 4))
         print("total triangles:", tot)
         print("=" * 78)

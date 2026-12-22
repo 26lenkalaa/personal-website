@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/pageMetadata";
+import { canonical } from "../sitePaths";
 import { FocusCard } from "@/components/FocusCard";
 import Link from "next/link";
 import { Arrow } from "@/components/Arrow";
 import { posts } from "@/content/posts";
 import { postDate } from "@/lib/postFormat";
 
-export const metadata: Metadata = pageMetadata("Blog", "/blog/");
+export const metadata: Metadata = { ...pageMetadata("Blog", "/blog/"), ...canonical("/blog") };
 
 export default function Blog() {
   if (posts.length === 0) {
@@ -32,7 +33,7 @@ export default function Blog() {
             >
               <span className="flex items-baseline justify-between gap-4">
                 <span className="font-display text-[22px] font-bold leading-tight text-navy">{post.title}</span>
-                <span className="shrink-0 text-sm text-navy/55">{postDate(post.date)}</span>
+                <span className="shrink-0 text-sm text-navy/70">{postDate(post.date)}</span>
               </span>
               <span className="mt-1.5 block text-sm leading-relaxed text-navy/70">{post.summary}</span>
               <span className="mt-2.5 inline-flex items-center gap-1.5 font-label text-[15px] font-semibold tracking-[0.04em] text-navy">

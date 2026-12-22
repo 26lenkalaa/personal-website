@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { CanvasTexture, Color, SRGBColorSpace, type Material, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
+import { CanvasTexture, Color, Group, SRGBColorSpace, type Material, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
 import { assetUrl } from "@/lib/assets";
 import { useGLB } from "./loaders";
 import { mergeByMaterial } from "./useModel";
@@ -61,10 +61,13 @@ export const COLOURWAYS = {
   tanLeather: { upper: "#8a5a34", upper2: "#e9e6df", accent: "#e9e6df", laces: "#e9e6df", sole: "#2a1d12" },
 } satisfies Record<string, Colourway>;
 const LEGACY = assetUrl("/models/cleat.glb");
+// The room's boots are a few centimetres on screen, and there are about
+// twenty-six of them: lighter copies of the three models (blender/boot_lod.py,
+// same parts and UVs, about half the triangles) keep that from adding up.
 const FILES: Record<BootKind, string> = {
-  speed: assetUrl("/models/boot-speed.glb"),
-  control: assetUrl("/models/boot-control.glb"),
-  classic: assetUrl("/models/boot-classic.glb"),
+  speed: assetUrl("/models/boot-speed-lite.glb"),
+  control: assetUrl("/models/boot-control-lite.glb"),
+  classic: assetUrl("/models/boot-classic-lite.glb"),
 };
 
 /**
@@ -250,59 +253,107 @@ function upperTexture(style: BootStyle) {
   return tex;
 }
 
+/** A boot from its model, recoloured: a clone of `scene` with this style's materials (parts not yet merged). */
+function buildBoot(scene: Object3D, style: BootStyle) {
+  const o = scene.clone(true);
+  const upper2 = style.upper2 ?? style.upper;
+  const colour: Record<string, string> = style.kind
+    ? {
+        Upper: "#ffffff",
+        Collar: style.collar ?? style.upper,
+        Tongue: style.upper,
+        Laces: style.laces ?? style.accent,
+        Soleplate: style.sole,
+        Studs: style.studs ?? style.sole,
+        Heel: upper2,
+        Grip: upper2,
+        Accent: style.accent,
+        // the sockliner inside, and contrast stitching in the lace colour
+        Lining: "#e9e6df",
+        Stitching: style.laces ?? style.accent,
+      }
+    : { Upper: style.upper, Sole: style.sole, Accent: style.accent };
+  const copies = new Map<Material, MeshStandardMaterial>();
+  o.traverse((m: Object3D) => {
+    const mesh = m as Mesh;
+    if (!mesh.isMesh) return;
+    const source = mesh.material as MeshStandardMaterial;
+    let mat = copies.get(source);
+    if (!mat) {
+      mat = source.clone();
+      if (colour[mat.name]) mat.color.set(colour[mat.name]);
+      if (style.kind && mat.name === "Upper") {
+        mat.map = upperTexture(style);
+        if (style.metallic) {
+          mat.metalness = 0.65;
+          mat.roughness = 0.3;
+        }
+      }
+      if (style.mud) {
+        if (mat.name === "Sole" || mat.name === "Soleplate" || mat.name === "Studs") mat.color.lerp(MUD, 0.9);
+        if (mat.name === "Heel" || mat.name === "Collar") mat.color.lerp(MUD, 0.25);
+        if (!style.kind && (mat.name === "Upper" || mat.name === "Accent")) mat.color.lerp(MUD, 0.18).multiplyScalar(0.85);
+        mat.roughness = Math.min(1, mat.roughness + 0.3);
+      }
+      copies.set(source, mat);
+    }
+    mesh.material = mat;
+    mesh.castShadow = true;
+  });
+  // the models' toes point to -z and their studs sit just below the origin
+  o.rotation.y = Math.PI;
+  o.position.y = 0.0085;
+  return o;
+}
+
 function BootModel({ style }: { style: BootStyle }) {
   const { scene } = useGLB(style.kind ? FILES[style.kind] : LEGACY);
+  // one draw per material, not one per stud
+  const object = useMemo(() => mergeByMaterial(buildBoot(scene, style)), [scene, style]);
+  return <primitive object={object} />;
+}
+
+/** One boot of a set: where it stands (its studs on y) and which way its toe turns from +z. */
+export type PlacedBoot = { style: BootStyle; at: [number, number, number]; turn: number };
+
+/**
+ * A rack of boots drawn as one: every boot is placed, then parts that draw
+ * alike (across boots too, such as a pair's two uppers) are merged, so a pair
+ * costs the draws of one boot. For boots that never move.
+ */
+export function BootSet({ boots }: { boots: PlacedBoot[] }) {
+  return (
+    <Optional>
+      <BootSetModel boots={boots} />
+    </Optional>
+  );
+}
+
+function BootSetModel({ boots }: { boots: PlacedBoot[] }) {
+  const speed = useGLB(FILES.speed).scene;
+  const control = useGLB(FILES.control).scene;
+  const classic = useGLB(FILES.classic).scene;
+  const legacy = useGLB(LEGACY).scene;
   const object = useMemo(() => {
-    const o = scene.clone(true);
-    const upper2 = style.upper2 ?? style.upper;
-    const colour: Record<string, string> = style.kind
-      ? {
-          Upper: "#ffffff",
-          Collar: style.collar ?? style.upper,
-          Tongue: style.upper,
-          Laces: style.laces ?? style.accent,
-          Soleplate: style.sole,
-          Studs: style.studs ?? style.sole,
-          Heel: upper2,
-          Grip: upper2,
-          Accent: style.accent,
-          // the sockliner inside, and contrast stitching in the lace colour
-          Lining: "#e9e6df",
-          Stitching: style.laces ?? style.accent,
-        }
-      : { Upper: style.upper, Sole: style.sole, Accent: style.accent };
-    const copies = new Map<Material, MeshStandardMaterial>();
-    o.traverse((m: Object3D) => {
-      const mesh = m as Mesh;
-      if (!mesh.isMesh) return;
-      const source = mesh.material as MeshStandardMaterial;
-      let mat = copies.get(source);
-      if (!mat) {
-        mat = source.clone();
-        if (colour[mat.name]) mat.color.set(colour[mat.name]);
-        if (style.kind && mat.name === "Upper") {
-          mat.map = upperTexture(style);
-          if (style.metallic) {
-            mat.metalness = 0.65;
-            mat.roughness = 0.3;
-          }
-        }
-        if (style.mud) {
-          if (mat.name === "Sole" || mat.name === "Soleplate" || mat.name === "Studs") mat.color.lerp(MUD, 0.9);
-          if (mat.name === "Heel" || mat.name === "Collar") mat.color.lerp(MUD, 0.25);
-          if (!style.kind && (mat.name === "Upper" || mat.name === "Accent")) mat.color.lerp(MUD, 0.18).multiplyScalar(0.85);
-          mat.roughness = Math.min(1, mat.roughness + 0.3);
-        }
-        copies.set(source, mat);
-      }
-      mesh.material = mat;
-      mesh.castShadow = true;
-    });
-    // one draw per material, not one per stud
-    return mergeByMaterial(o);
-  }, [scene, style]);
-  // the models' toes point to -z and their studs sit just below the origin
-  return <primitive object={object} rotation-y={Math.PI} position-y={0.0085} />;
+    const scenes: Record<BootKind | "legacy", Object3D> = { speed, control, classic, legacy };
+    const root = new Group();
+    for (const b of boots) {
+      const spot = new Group();
+      spot.position.set(...b.at);
+      spot.rotation.y = b.turn;
+      spot.add(buildBoot(scenes[b.style.kind ?? "legacy"], b.style));
+      root.add(spot);
+    }
+    mergeByMaterial(root);
+    // drop the groups the merge emptied
+    const prune = (o: Object3D) => {
+      for (const c of [...o.children]) prune(c);
+      if (o !== root && !o.children.length && !(o as Mesh).isMesh) o.removeFromParent();
+    };
+    prune(root);
+    return root;
+  }, [boots, speed, control, classic, legacy]);
+  return <primitive object={object} />;
 }
 
 useGLB.preload(LEGACY);

@@ -51,3 +51,6 @@ next-env.d.ts
 /blender/__pycache__/
 /blender/room.glb
 /blender/agent-jerseys/shirt_raw.glb
+
+# agents' git worktrees
+/.claude/worktrees/

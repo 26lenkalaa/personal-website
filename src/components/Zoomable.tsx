@@ -45,9 +45,13 @@ export function Zoomable({
         className="m-auto w-[min(1100px,94vw)] max-w-none overflow-visible bg-transparent p-0 backdrop:bg-night/85 backdrop:backdrop-blur-sm"
       >
         {/* On phones the figure is drawn wider than the screen, so it can be
-            panned and pinch-zoomed instead of squeezed to fit. */}
+            panned and pinch-zoomed instead of squeezed to fit. Larger screens
+            fit the whole figure in the window, its height included (a tall
+            diagram at full width ran off the bottom and needed a scroll). */}
         <div className="max-h-[85vh] touch-pan-x touch-pan-y touch-pinch-zoom overflow-auto overscroll-contain rounded-2xl bg-lily">
-          <div className="max-sm:w-[200%]">{enlarged ?? children}</div>
+          <div className="max-sm:w-[200%] sm:[&_img]:mx-auto sm:[&_img]:max-h-[85vh] sm:[&_img]:w-auto sm:[&_svg]:max-h-[calc(85vh-3.5rem)]">
+            {enlarged ?? children}
+          </div>
         </div>
         <button
           type="button"

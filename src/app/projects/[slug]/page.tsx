@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/pageMetadata";
+import { canonical } from "../../sitePaths";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import Image from "next/image";
@@ -23,7 +24,7 @@ export async function generateMetadata({
   if (!p) return { title: "Project" };
   // The site's own project shares the brand's name; avoid "Abhi's Clubhouse · Abhi's Clubhouse".
   const title = p.title === site.brand ? "How this site was built" : p.title;
-  return pageMetadata(title, `/projects/${p.slug}/`, p.summary);
+  return { ...pageMetadata(title, `/projects/${p.slug}/`, p.summary), ...canonical(`/projects/${p.slug}`) };
 }
 
 // Reading the URL happens inside Suspense so navigating between trophies stays instant.
@@ -56,12 +57,12 @@ async function Project({
       back={{ href: "/projects", label: "Back to the cabinet" }}
       prev={
         n > 1
-          ? { href: `/projects/${prev.slug}`, label: prev.title }
+          ? { href: `/projects/${prev.slug}`, label: `Previous project: ${prev.title}` }
           : undefined
       }
       next={
         n > 1
-          ? { href: `/projects/${next.slug}`, label: next.title }
+          ? { href: `/projects/${next.slug}`, label: `Next project: ${next.title}` }
           : undefined
       }
       more={
@@ -83,7 +84,7 @@ async function Project({
                   className="h-auto w-full"
                 />
               </Zoomable>
-              <figcaption className="bg-white px-3 py-2 text-xs text-navy/60">
+              <figcaption className="bg-white px-3 py-2 text-xs text-navy/75">
                 {img.caption}
               </figcaption>
             </figure>
@@ -97,8 +98,9 @@ async function Project({
       }
     >
       <p>{project.summary}</p>
+      {/* what Read more opens; gone once it's open */}
       {hasDiagram(project.slug) && (
-        <p className="mt-2 text-sm text-navy/55">
+        <p className="mt-2 text-sm text-navy/70 group-data-[expanded]/card:hidden">
           {project.images?.length
             ? `Diagram, ${project.images.length > 1 ? "screenshots" : "an example"} and the full write-up`
             : "Diagram and the full write-up"}{" "}

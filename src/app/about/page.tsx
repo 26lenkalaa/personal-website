@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/pageMetadata";
+import { canonical } from "../sitePaths";
 import Image from "next/image";
 import { FocusCard } from "@/components/FocusCard";
 import { site } from "@/content/site";
 import { withBase } from "@/lib/withBase";
 
-export const metadata: Metadata = pageMetadata("About", "/about/");
+export const metadata: Metadata = { ...pageMetadata("About", "/about/"), ...canonical("/about") };
 
 export default function About() {
   const facts = [
@@ -28,7 +29,7 @@ export default function About() {
           <dl className="mt-6 grid grid-cols-3 gap-4 text-sm">
             {facts.map(([k, v]) => (
               <div key={k}>
-                <dt className="text-navy/50">{k}</dt>
+                <dt className="text-navy/70">{k}</dt>
                 <dd className="mt-0.5 font-semibold text-navy">{v}</dd>
               </div>
             ))}

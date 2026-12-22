@@ -4,8 +4,9 @@ import dynamic from "next/dynamic";
 import { TYPE } from "./looks";
 import Link from "next/link";
 import { BallLoader } from "@/components/SoccerBall";
-import { setSoftwareRenderer } from "@/lib/renderTier";
-import { markRoomReady, useRoomReady } from "@/lib/roomReady";
+import { force3DRoom, getWebGLSupport, remember3DRoom, setSoftwareRenderer } from "@/lib/renderTier";
+import { markRoomReady, resetRoomReady, useRoomReady } from "@/lib/roomReady";
+import { StillRoom } from "./StillRoom";
 import { usePath } from "@/lib/usePath";
 import { Component, useEffect, useState, type ReactNode } from "react";
 
@@ -16,20 +17,6 @@ const Scene = dynamic(
   () => import("./Scene").catch(() => new Promise((resolve) => setTimeout(resolve, 1200)).then(() => import("./Scene"))),
   { ssr: false, loading: () => null },
 );
-
-/** "none" if the browser can't draw 3D; "software" if it draws it without a GPU. */
-function webGLSupport(): "none" | "software" | "gpu" {
-  try {
-    const gl = document.createElement("canvas").getContext("webgl2") ?? document.createElement("canvas").getContext("webgl");
-    if (!gl) return "none";
-    const info = gl.getExtension("WEBGL_debug_renderer_info");
-    const renderer = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
-    gl.getExtension("WEBGL_lose_context")?.loseContext(); // free the probe's context
-    return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(renderer) ? "software" : "gpu";
-  } catch {
-    return "none";
-  }
-}
 
 /**
  * The room's textures letter in Archivo and Inter (and its labels use the
@@ -140,32 +127,51 @@ export function ClubhouseCanvas() {
     return () => clearTimeout(t);
   }, []);
   // Canvas textures draw text with the page fonts, so wait until they've loaded.
-  const [ready, setReady] = useState<"wait" | "gpu" | "software" | "no-webgl">("wait");
+  // Without a GPU (software WebGL) or without WebGL, the room is a pre-rendered
+  // still ("still"), unless the visitor or a test asked for the live room.
+  const [ready, setReady] = useState<"wait" | "gpu" | "software" | "no-webgl" | "still">("wait");
+  const [canLoad3D, setCanLoad3D] = useState(false);
   useEffect(() => {
     let alive = true;
     loadRoomFonts().then(() => {
       if (!alive) return;
-      const support = webGLSupport();
+      const support = getWebGLSupport();
       setSoftwareRenderer(support === "software");
-      setReady(support === "none" ? "no-webgl" : support);
+      setCanLoad3D(support === "software");
+      if (support === "gpu" || (support === "software" && force3DRoom())) setReady(support);
+      else setReady("still");
     });
     return () => {
       alive = false;
     };
   }, []);
 
-  if (pathname.startsWith("/simple")) return null;
+  if (pathname === "/simple") return null; // exact: /simple/<other> is a 404 the server renders the room for
   return (
-    <div className="fixed inset-0 z-0">
+    <>
+    <div data-room className="fixed inset-0 z-0">
       {(ready === "gpu" || ready === "software") && (
         <RoomErrorBoundary>
           <Scene software={ready === "software"} />
         </RoomErrorBoundary>
       )}
       {ready === "no-webgl" && <NoWebGL />}
+      {ready === "still" && (
+        <StillRoom
+          onLoad3D={
+            canLoad3D
+              ? () => {
+                  remember3DRoom();
+                  resetRoomReady(); // the loader shows again until the room has drawn
+                  setReady("software");
+                }
+              : undefined
+          }
+        />
+      )}
       {/* One loader for the whole wait (fonts, 3D code, shaders), so the ball
           never restarts mid-bounce; it fades out once the room has drawn. */}
-      {ready !== "no-webgl" && (
+      {ready !== "no-webgl" && ready !== "still" && (
         <div
           aria-hidden={roomReady}
           inert={roomReady}
@@ -186,5 +192,6 @@ export function ClubhouseCanvas() {
         </div>
       )}
     </div>
+    </>
   );
 }

@@ -103,6 +103,19 @@ export function Gamepad() {
           const from = at >= 0 ? at : n > 0 ? -1 : stations.length;
           router.push(stations[(from + n + stations.length) % stations.length].href);
         };
+        // An enlarged diagram or screenshot is open over the page: the back
+        // button closes it (a made-up Escape key doesn't close a native
+        // dialog), and nothing navigates away underneath it.
+        const dialog = document.querySelector<HTMLDialogElement>("dialog[open]");
+        if (dialog) {
+          if (press(EAST, b(EAST))) dialog.close();
+          press(LB, b(LB));
+          press(RB, b(RB));
+          // the bottom button presses what has focus in it (its Close button)
+          if (press(SOUTH, b(SOUTH))) (document.activeElement as HTMLElement | null)?.click?.();
+          frame = requestAnimationFrame(tick);
+          return;
+        }
         if (press(LB, b(LB))) step(-1);
         if (press(RB, b(RB))) step(1);
         if (at < 0) {
@@ -115,7 +128,11 @@ export function Gamepad() {
           if (right) key("ArrowRight");
           if (press(SOUTH, b(SOUTH))) (document.activeElement as HTMLElement | null)?.click?.();
         }
-        if (press(EAST, b(EAST)) && path !== "/") key("Escape");
+        if (press(EAST, b(EAST))) {
+          // the simple view has no Escape of its own: back to the room
+          if (path.startsWith("/simple")) router.push("/");
+          else if (path !== "/") key("Escape");
+        }
       }
       frame = requestAnimationFrame(tick);
     };
@@ -129,7 +146,12 @@ export function Gamepad() {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed bottom-24 right-4 z-30 hidden rounded-[3px] border border-lily/15 bg-navy-deep/95 px-3 py-2 font-label text-[15px] tracking-[0.04em] text-lily md:block"
+      // In the room, low on the right, where nothing else is. Zoomed in, the
+      // card stands on the right with its footer (the previous/next arrows)
+      // low down, so the hints go to the top corner, clear of it.
+      className={`pointer-events-none fixed z-30 hidden rounded-[3px] border border-lily/15 bg-navy-deep/95 px-3 py-2 font-label text-[15px] tracking-[0.04em] text-lily md:block ${
+        inRoom ? "bottom-24 right-4" : "right-4 top-4 md:right-6 md:top-6"
+      }`}
     >
       {inRoom ? (
         <span>

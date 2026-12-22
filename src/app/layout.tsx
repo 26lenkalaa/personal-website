@@ -1,11 +1,14 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, Cormorant_Garamond } from "next/font/google";
 import "./globals.css";
 import { ClubhouseCanvas } from "@/components/clubhouse/ClubhouseCanvas";
-import { HUD } from "@/components/HUD";
+import { HUD, HUDDock } from "@/components/HUD";
 import { Providers } from "@/components/Providers";
+import { Analytics } from "@/components/Analytics";
+import { Sound } from "@/components/Sound";
 import { site } from "@/content/site";
 import { siteDescription } from "@/lib/pageMetadata";
+import { sitePaths } from "./sitePaths";
 
 // Two typefaces throughout: Cormorant Garamond (headings and reading text) and
 // Barlow Condensed (signs, labels, navigation, kit lettering). Only they are on the first screen, so
@@ -50,6 +53,17 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title: site.brand, description },
 };
 
+// Phone browsers paint their toolbar in this colour: the HUD's navy, instead
+// of a light bar over a dark site.
+export const viewport: Viewport = { themeColor: "#0c1636" };
+
+// Without JavaScript the room can't load, but every card and the post are in
+// the page's HTML. Their entrance animations start them hidden (they fade in
+// once the camera arrives), so without JavaScript they stayed hidden: this
+// shows them as they are (marked data-enter). The cover hides the room's
+// loading screen, which would otherwise wait forever.
+const noScriptStyle = "[data-enter]{opacity:1!important;transform:none!important}";
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -57,11 +71,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${barlow.variable} ${cormorant.variable} antialiased`}
     >
       <body className="bg-night font-sans text-lily">
+        <noscript dangerouslySetInnerHTML={{ __html: `<style>${noScriptStyle}</style><div class="fixed inset-0 z-[1] bg-night"></div>` }} />
         <Providers>
           <ClubhouseCanvas />
-          <HUD />
+          {/* the corner, then the page (a card), then the bottom bar: the order Tab takes */}
+          <HUD paths={sitePaths} />
           {children}
+          <HUDDock paths={sitePaths} />
+          {/* last in the Tab order: an extra, after the page and its links */}
+          <Sound />
         </Providers>
+        <Analytics />
       </body>
     </html>
   );

@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/pageMetadata";
+import { canonical } from "../sitePaths";
 import { FocusCard } from "@/components/FocusCard";
 import { site } from "@/content/site";
 import { Arrow } from "@/components/Arrow";
 
-export const metadata: Metadata = pageMetadata("Contact", "/contact/");
+export const metadata: Metadata = { ...pageMetadata("Contact", "/contact/"), ...canonical("/contact") };
 
 export default function Contact() {
   return (
-    <FocusCard eyebrow="Contact" title="Get in touch">
+    // The tunnel's big screen announces a signing; this is the transfer desk.
+    <FocusCard eyebrow="Transfer enquiries" title="Get in touch">
       <p>Email is the best way to reach me. I&apos;m also around on these:</p>
       <a
         href={`mailto:${site.email}`}
