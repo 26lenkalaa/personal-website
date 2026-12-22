@@ -13,7 +13,10 @@ test.describe("loading reliability", () => {
   /** Fails requests for `file` (all of them, or only the first) and counts them. */
   async function failRequests(page: Page, file: string, onlyFirst: boolean) {
     const seen: string[] = [];
-    await page.route((url) => url.pathname.endsWith(`/${file}`), (route) => {
+    // light maps may sit in a look's own folder (lightmaps/<look>/...)
+    const lightmap = file.startsWith("lightmaps/") ? file.slice("lightmaps/".length) : null;
+    const matches = (path: string) => path.endsWith(`/${file}`) || (lightmap !== null && /\/lightmaps\/(?:[\w-]+\/)?/.test(path) && path.endsWith(`/${lightmap}`));
+    await page.route((url) => matches(url.pathname), (route) => {
       seen.push(route.request().url());
       return onlyFirst && seen.length > 1 ? route.continue() : route.abort("failed");
     });
