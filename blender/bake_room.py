@@ -1,21 +1,39 @@
 """Bake the room's lighting (direct + bounced, no albedo) onto the floor, walls and ceiling,
 and (PROPS=1) onto every prop exported as "bake:<group>", into its second UV layer.
 
-Env: SAMPLES (default 64); PROPS=1 also bakes the props; ONLY_PROPS=1 skips the
+Env: SAMPLES (default 256); PROPS=1 also bakes the props; ONLY_PROPS=1 skips the
 shell; FIXED_SCALE=<n> stores light * n instead of working the scale out, so new
 prop maps match the shell maps already on the site (SCALE in lightmaps.ts).
+
+Depth: every surface also gets an ambient-occlusion bake (Cycles AO within AO_DIST
+metres, AO_DIST_PROPS on the props), multiplied into its light by AO_STRENGTH (times
+each surface's share in compose_lightmaps.AO_MIX), so furniture sits into the room:
+dark cavities under the bench and in the lockers, soft contact where things meet the
+floor and walls, and corners falling off. The bounced light alone leaves these nearly flat, because the
+spots and downlights reach almost everywhere. SPOT_RADIUS (default 0.12 m; it was
+0.25) sharpens the spots' contact shadows. The raw light and AO of each surface are
+saved as .npy next to the PNGs, so compose_lightmaps.py can re-mix them without a
+re-bake.
 """
-import bpy, math, os, json
+import bpy, math, os, json, sys
 import numpy as np
 from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import compose_lightmaps  # noqa: E402
 # LOOK=matchday bakes the night look: warmer, stronger spots, dimmer strips and
 # downlights along the walls (into out/lightmaps-matchday)
 LOOK = os.environ.get("LOOK", "")
 OUTD = os.path.join(HERE, "out", "lightmaps" + (f"-{LOOK}" if LOOK else ""))
 os.makedirs(OUTD, exist_ok=True)
-SAMPLES = int(os.environ.get("SAMPLES", "64"))
+SAMPLES = int(os.environ.get("SAMPLES", "256"))
+AO_DIST = float(os.environ.get("AO_DIST", "0.6"))
+AO_DIST_PROPS = float(os.environ.get("AO_DIST_PROPS", "0.35"))
+SPOT_RADIUS = float(os.environ.get("SPOT_RADIUS", "0.12"))
+# how much of the AO is multiplied into the light (1 = all of it, times each surface's
+# share in compose_lightmaps.AO_MIX)
+AO_STRENGTH = float(os.environ.get("AO_STRENGTH", "1"))
 PROPS = os.environ.get("PROPS") == "1" or os.environ.get("ONLY_PROPS") == "1"
 ONLY_PROPS = os.environ.get("ONLY_PROPS") == "1"
 FIXED_SCALE = float(os.environ["FIXED_SCALE"]) if os.environ.get("FIXED_SCALE") else None
@@ -142,7 +160,7 @@ for i, (p, t, ang, inten, col) in enumerate(spots):
     L.spot_size = min(ang * 2, math.pi)
     L.spot_blend = 0.85
     L.color = col
-    L.shadow_soft_size = 0.25
+    L.shadow_soft_size = SPOT_RADIUS
     ob = bpy.data.objects.new(f"Spot{i}", L)
     s.collection.objects.link(ob)
     ob.location = b(p)
@@ -179,7 +197,19 @@ SIZES = {  # texels: about 1-2 cm each; lighting is smooth
     "shell-wall-back-right": (1024, 448),
     "shell-wall-back-left": (64, 256),
 }
-baked = {}
+def bake_light_and_ao(imgs, w, h, dist):
+    """Bake the selected objects' light (direct + bounced) and then their AO into the
+    active image nodes (imgs, all w x h); returns both as float arrays."""
+    bpy.ops.object.bake(type="DIFFUSE")
+    light = np.array(imgs[0].pixels[:], dtype=np.float32).reshape(h, w, 4)[:, :, :3].copy()
+    s.world.light_settings.distance = dist
+    for im in imgs:
+        im.pixels = np.zeros(w * h * 4, np.float32).tolist()
+    bpy.ops.object.bake(type="AO")
+    ao = np.array(imgs[0].pixels[:], dtype=np.float32).reshape(h, w, 4)[:, :, 0].copy()
+    return light, ao
+
+baked, occl = {}, {}
 for name, (w, h) in ({} if ONLY_PROPS else SIZES).items():
     o = s.objects.get(name)
     if not o:
@@ -195,10 +225,10 @@ for name, (w, h) in ({} if ONLY_PROPS else SIZES).items():
         x.select_set(False)
     o.select_set(True)
     bpy.context.view_layer.objects.active = o
-    bpy.ops.object.bake(type="DIFFUSE")
-    px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)[:, :, :3]
+    px, ao = bake_light_and_ao([img], w, h, AO_DIST)
     baked[name] = px
-    print("baked", name, "max", float(px.max()), "p99", float(np.percentile(px, 99)))
+    occl[name] = ao
+    print("baked", name, "max", float(px.max()), "p99", float(np.percentile(px, 99)), "ao mean", float(ao.mean()))
 
 # --- the props: each "bake:<group>" model gets one light map, in its second UV layer
 def meshes_under(root):
@@ -242,29 +272,24 @@ for root in [o for o in s.objects if PROPS and o.name.startswith("bake:")]:
             mat.node_tree.nodes.active = node
         m.select_set(True)
     bpy.context.view_layer.objects.active = meshes[0]
-    bpy.ops.object.bake(type="DIFFUSE")
-    px = np.array(img.pixels[:], dtype=np.float32).reshape(size, size, 4)[:, :, :3]
+    px, ao = bake_light_and_ao([img], size, size, AO_DIST_PROPS)
     baked[group] = px
+    occl[group] = ao
     prop_names.add(group)
-    print("baked prop", group, len(meshes), "meshes", "p99", float(np.percentile(px, 99)))
+    print("baked prop", group, len(meshes), "meshes", "p99", float(np.percentile(px, 99)), "ao mean", float(ao.mean()))
 
-# one shared scale for every surface, so they match; then sRGB-encode into 8-bit PNGs
+# the raw light and AO, for compose_lightmaps.py to re-mix without baking again
+for name, px in baked.items():
+    d = PROPS_OUTD if name in prop_names else OUTD
+    np.save(os.path.join(d, name + ".light.npy"), px)
+    np.save(os.path.join(d, name + ".ao.npy"), occl[name])
+
+# one shared scale for every surface, so they match; then mix in the AO and
+# sRGB-encode into 8-bit PNGs (compose_lightmaps.py)
 allpx = np.concatenate([p.reshape(-1, 3) for p in baked.values()])
 scale = FIXED_SCALE or 0.92 / float(np.percentile(allpx, 99.7))
 for name, px in baked.items():
-    h, w, _ = px.shape
-    # a light blur hides sampling noise (lighting is smooth anyway)
-    k = np.array([1, 4, 6, 4, 1], np.float32) / 16
-    for axis in (0, 1):
-        px = np.apply_along_axis(lambda r: np.convolve(np.pad(r, 2, mode="edge"), k, mode="valid"), axis, px)
-    v = np.clip(px * scale, 0, 1)
-    v = np.where(v <= 0.0031308, v * 12.92, 1.055 * np.power(v, 1 / 2.4) - 0.055)
-    out = bpy.data.images.new(name + "-8", w, h, alpha=False)
-    out.colorspace_settings.name = "Non-Color"
-    rgba = np.concatenate([v, np.ones((h, w, 1), np.float32)], axis=2)
-    out.pixels = rgba.ravel().tolist()
-    out.filepath_raw = os.path.join(PROPS_OUTD if name in prop_names else OUTD, name + ".png")
-    out.file_format = "PNG"
-    out.save()
+    d = PROPS_OUTD if name in prop_names else OUTD
+    compose_lightmaps.write_png(os.path.join(d, name + ".png"), compose_lightmaps.compose(name, px, occl[name], scale, AO_STRENGTH))
 json.dump({"scale": scale}, open(os.path.join(OUTD, "bake.json"), "w"))
 print("scale", scale)
