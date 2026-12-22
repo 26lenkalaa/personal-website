@@ -25,3 +25,32 @@ export function setSoftwareRenderer(value: boolean) {
 export function isSoftwareRenderer() {
   return software;
 }
+
+const FORCE_KEY = "room:3d";
+
+/**
+ * Whether the visitor (or a test) asked for the live 3D room even on a machine
+ * without a GPU, where they would otherwise get the pre-rendered still. Set by
+ * `?room=3d` in the address, or by "room:3d" in localStorage or sessionStorage.
+ * A `?room=3d` is remembered for the tab, since the first navigation drops it.
+ */
+export function force3DRoom(): boolean {
+  try {
+    if (new URLSearchParams(window.location.search).get("room") === "3d") {
+      sessionStorage.setItem(FORCE_KEY, "1");
+      return true;
+    }
+    return localStorage.getItem(FORCE_KEY) === "1" || sessionStorage.getItem(FORCE_KEY) === "1";
+  } catch {
+    return false; // storage blocked
+  }
+}
+
+/** Remembers "load the 3D room anyway" for this tab, so a reload keeps it. */
+export function remember3DRoom() {
+  try {
+    sessionStorage.setItem(FORCE_KEY, "1");
+  } catch {
+    // storage blocked: this visit still gets it
+  }
+}

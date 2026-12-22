@@ -27,6 +27,10 @@ export default defineConfig({
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
   use: {
     baseURL: `http://localhost:${PORT}/personal-website/`,
+    // Software-GL machines (CI) get a pre-rendered still of the room by default;
+    // these tests are about the live 3D room, so ask for it. still.spec.ts
+    // clears this to test what a visitor without a GPU really gets.
+    storageState: { cookies: [], origins: [{ origin: new URL(`http://localhost:${PORT}`).origin, localStorage: [{ name: "room:3d", value: "1" }] }] },
     viewport: { width: 1280, height: 800 },
     trace: "retain-on-failure",
   },

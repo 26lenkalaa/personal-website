@@ -1,0 +1,73 @@
+{
+ "v": "4ef9bce31f",
+ "sets": {
+  "desktop": {
+   "w": 1920,
+   "h": 1200,
+   "images": {
+    "home": "d-home.webp",
+    "about": "d-about.webp",
+    "projects": "d-projects.webp",
+    "resume": "d-resume.webp",
+    "blog": "d-blog.webp",
+    "contact": "d-contact.webp"
+   },
+   "spots": {
+    "about": {
+     "x": 0.5011,
+     "y": 0.3921
+    },
+    "projects": {
+     "x": 0.7622,
+     "y": 0.3972
+    },
+    "resume": {
+     "x": 0.913,
+     "y": 0.3848
+    },
+    "blog": {
+     "x": 0.1318,
+     "y": 0.33
+    },
+    "contact": {
+     "x": 0.2489,
+     "y": 0.3257
+    }
+   }
+  },
+  "phone": {
+   "w": 780,
+   "h": 1688,
+   "images": {
+    "home": "p-home.webp",
+    "about": "p-about.webp",
+    "projects": "p-projects.webp",
+    "resume": "p-resume.webp",
+    "blog": "p-blog.webp",
+    "contact": "p-contact.webp"
+   },
+   "spots": {
+    "about": {
+     "x": 0.1146,
+     "y": 0.4806
+    },
+    "projects": {
+     "x": 0.8643,
+     "y": 0.4885
+    },
+    "resume": {
+     "x": 1.2156,
+     "y": 0.4927
+    },
+    "blog": {
+     "x": -1.0242,
+     "y": 0.4292
+    },
+    "contact": {
+     "x": -0.6819,
+     "y": 0.416
+    }
+   }
+  }
+ }
+}

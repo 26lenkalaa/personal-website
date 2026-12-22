@@ -17,6 +17,7 @@ const TYPES = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".ico": "image/vnd.microsoft.icon",
+  ".webp": "image/webp",
   ".pdf": "application/pdf",
   ".woff2": "font/woff2",
   ".txt": "text/plain; charset=utf-8",
