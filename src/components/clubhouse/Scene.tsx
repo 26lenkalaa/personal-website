@@ -15,7 +15,7 @@ import { PrintEffect } from "./PrintEffect";
 import { WarmthEffect } from "./WarmthEffect";
 import { Ball } from "./Ball";
 import { BootRoom } from "./BootRoom";
-import { CameraRig } from "./CameraRig";
+import { CameraRig, ignoreClick } from "./CameraRig";
 import { Lockers } from "./Lockers";
 import { Personal } from "./Personal";
 import { Props } from "./Props";
@@ -324,7 +324,10 @@ export default function Scene({ software = false }: { software?: boolean }) {
     <Canvas
       // Hold rendering until shaders have compiled in the background.
       frameloop={ready ? "always" : "never"}
-      shadows={!software}
+      // Plain PCF shadow maps: three r187 dropped the soft type (asking for it
+      // logged a warning on every load and gave this anyway). The spot's
+      // shadow radius keeps the edges soft.
+      shadows={software ? false : "percentage"}
       // Up to 2x (phone screens are 3x; a 1.5x cap made lettering soft), lowered
       // by the PerformanceMonitor below when a device can't keep up. Phones skip
       // MSAA instead, which is where their frame time would go.
@@ -335,9 +338,12 @@ export default function Scene({ software = false }: { software?: boolean }) {
       // Tone mapping itself happens in the effects chain below (the composer turns
       // the renderer's own off); this exposure feeds it.
       gl={{ antialias: false, toneMappingExposure: LOOK.exposure }}
-      // Clicking anything that isn't an object takes you back to the room.
-      onPointerMissed={() => {
-        if (focused) router.push("/");
+      // Clicking anything that isn't an object takes you back to the room
+      // (not while the camera is still gliding in: mid-move the spot under
+      // the pointer is often bare room, and an impatient second click there
+      // undid the first).
+      onPointerMissed={(e) => {
+        if (focused && !ignoreClick(null, e)) router.push("/");
       }}
     >
       {!software ? (

@@ -3,7 +3,7 @@
 import { usePath } from "@/lib/usePath";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { AdditiveBlending, CanvasTexture, Color, MeshBasicMaterial, MeshStandardMaterial, Vector2, type Group, type Mesh, type Object3D } from "three";
+import { AdditiveBlending, CanvasTexture, Color, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector2, type Group, type Object3D } from "three";
 import { projects } from "@/content/projects";
 import { useGLB } from "./loaders";
 import { springOut, prefersReducedMotion, C, smooth, useCanvasTexture, useEased, useIsAt, display } from "./helpers";
@@ -273,6 +273,7 @@ function Trophy({ index, slug }: { index: number; slug: string }) {
   const t = useEased(selected, 3);
   const ref = useRef<Group>(null);
   const shadow = useRef<MeshBasicMaterial>(null);
+  const hit = useRef<Mesh>(null);
   const spin = useRef(0);
 
   const home: [number, number, number] = [slotX(index), SHELF_Y, 0];
@@ -295,6 +296,14 @@ function Trophy({ index, slug }: { index: number; slug: string }) {
     g.scale.setScalar(SIZE * (variety.size + (1 - variety.size) * k) + k * 0.5);
     // its shadow on the deck goes as it lifts off
     if (shadow.current) shadow.current.opacity = FOOT_SHADOW * Math.max(0, 1 - t.current * 3);
+    // The generous click box only while it stands on the shelf. Lifted out,
+    // enlarged and spinning, the box grew with it and swept over the trophies
+    // beside it (the shield behind it got no clicks at all), and as the open
+    // page's own trophy it did nothing with them. Out here the cup itself is
+    // big enough to click, and takes clicks only where it's drawn.
+    const box = hit.current;
+    const onShelf = t.current < 0.02;
+    if (box && (box.raycast === noHit) === onShelf) box.raycast = onShelf ? Mesh.prototype.raycast : noHit;
   });
 
   return (
@@ -315,7 +324,7 @@ function Trophy({ index, slug }: { index: number; slug: string }) {
           <CabinetCup slug={slug} />
         </Optional>
         {/* invisible, generous click target: the cup itself is thin and hard to hit */}
-        <mesh position={[0, 0.18, 0]}>
+        <mesh ref={hit} position={[0, 0.18, 0]}>
           <boxGeometry args={[0.3, 0.46, 0.3]} />
           <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
         </mesh>
