@@ -60,8 +60,12 @@ function Nameplate({ number, name, mine }: { number: number; name: string; mine:
   return (
     <mesh position={[0, LH - 0.1, LD / 2 + 0.022]}>
       <planeGeometry args={plateSize(mine)} />
-      {/* matte, so the spotlights don't lay a sheen over the lettering; my
-          plate sits right under the brightest light, so it's a little dimmer */}
+      {LOOK.backlight ? (
+        // backlit acrylic: the panel glows a soft warm white behind the lettering
+        <meshBasicMaterial map={tex} color={new Color(0.9, 0.88, 0.84)} toneMapped={false} onBeforeCompile={crispOnCompile} />
+      ) : (
+      /* matte, so the spotlights don't lay a sheen over the lettering; my
+         plate sits right under the brightest light, so it's a little dimmer */
       <meshStandardMaterial
         map={tex}
         roughness={0.85}
@@ -69,6 +73,7 @@ function Nameplate({ number, name, mine }: { number: number; name: string; mine:
         color={mine ? "#c9ced8" : "#ffffff"}
         onBeforeCompile={crispOnCompile}
       />
+      )}
     </mesh>
   );
 }
