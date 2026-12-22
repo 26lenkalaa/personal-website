@@ -7,7 +7,7 @@ import { AdditiveBlending, CanvasTexture, Color, MeshBasicMaterial, MeshStandard
 import { projects } from "@/content/projects";
 import { useGLB } from "./loaders";
 import { springOut, prefersReducedMotion, C, smooth, useCanvasTexture, useEased, useIsAt, display } from "./helpers";
-import { surfaceMaterial, useSurface, type Surface } from "./surfaces";
+import { surfaceMaterial, useMetalEnvironment, useSurface, type Surface } from "./surfaces";
 import { preloadModel, useModel } from "./useModel";
 import { Hotspot } from "./Hotspot";
 import { Sign } from "./Sign";
@@ -86,18 +86,16 @@ function CabinetCup({ slug }: { slug: string }) {
     ctx.strokeStyle = "rgba(60,40,10,0.5)";
     ctx.lineWidth = 4;
     ctx.strokeRect(6, 6, w - 12, h - 12);
-    // the plaque's UVs run upwards, so the lettering is drawn flipped to read the right way up
-    ctx.save();
-    ctx.translate(0, h);
-    ctx.scale(1, -1);
+    // (the trophies' plaque UVs follow glTF, top row first like the canvas: the
+    // lettering was once drawn flipped for an older model and came out upside down)
     ctx.fillStyle = "#2a1d08";
     ctx.font = display(64, 700);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.letterSpacing = "3px";
     ctx.fillText(title.toUpperCase(), w / 2, h / 2 + 3, w - 40);
-    ctx.restore();
   });
+  const env = useMetalEnvironment();
   const object = useMemo(() => {
     const o = scene.clone(true);
     o.traverse((m: Object3D) => {
@@ -105,13 +103,28 @@ function CabinetCup({ slug }: { slug: string }) {
       if (!mesh.isMesh) return;
       const mat = (mesh.material as MeshStandardMaterial).clone();
       mat.envMapIntensity = 2.2;
-      // mirror-polished gold reflects the dark cabinet and reads as black; satin reads as gold
-      if (mat.name === "Gold") mat.roughness = 0.3;
-      // polished silver mirrored the cabinet lights and the shield lost its shape: satin it
+      // The polished metals reflect a lit room all round (useMetalEnvironment):
+      // the room's own reflections are black towards its open front, which is
+      // where a trophy faces, so gold read brown and silver flat white or black.
+      if (mat.name === "Gold" || mat.name === "Silver" || mat.name === "Plaque") mat.envMap = env;
+      // Gold's own warm, saturated reflectance (polished gold reflects about
+      // as much red as silver, much less blue), satin enough to keep its shape.
+      if (mat.name === "Gold") {
+        mat.color.setRGB(0.9, 0.6, 0.2);
+        mat.roughness = 0.26;
+        mat.envMapIntensity = 1.6;
+      }
+      // Silver as polished sterling: a bright, faintly cool reflectance. The
+      // CVC shield is a flat plate leaning back towards the cabinet's spotlight,
+      // which sits close to its mirror angle from the room, so at a satin
+      // finish the light's broad sheen covered the whole face and it read as a
+      // white card. Polished, the spotlight is a small glint (off the plate from
+      // the usual views) and the face shows the room's reflection instead, with
+      // the engraving dark against it.
       if (mat.name === "Silver") {
-        mat.color.set("#bfc5cd");
-        mat.roughness = 0.38;
-        mat.envMapIntensity = 1.3;
+        mat.color.setRGB(0.56, 0.58, 0.61);
+        mat.roughness = 0.11;
+        mat.envMapIntensity = 1.25;
       }
       // the engraving's dark fill, a touch deeper so the spectrum lines read
       if (mat.name === "Plinth") mat.color.set("#0c0e13");
@@ -121,14 +134,16 @@ function CabinetCup({ slug }: { slug: string }) {
         map.needsUpdate = true;
         mat.map = map;
         mat.color.set("#ffffff");
-        mat.metalness = 0.6;
-        mat.roughness = 0.4;
+        // brushed brass: the engraving stays legible under the reflections
+        mat.metalness = 0.75;
+        mat.roughness = 0.38;
+        mat.envMapIntensity = 1.1;
       }
       mesh.material = mat;
       mesh.castShadow = true;
     });
     return o;
-  }, [scene, plaque]);
+  }, [scene, plaque, env]);
   // the project trophies are slimmer than the old cup, so they stand a little larger
   return <primitive object={object} position-y={-0.0025 / SIZE} scale={1.3} />;
 }
@@ -157,8 +172,15 @@ const DECK = "#e3d9c3";
  */
 function CabinetModel({ walnut }: { walnut: Surface }) {
   const open = useEased(useIsAt("/projects"), 3);
+  const metal = useMetalEnvironment();
   const object = useModel("cabinet.glb", (mesh, mat) => {
     mesh.receiveShadow = true;
+    // the brass handles and plaque rails: satin brass reflecting a lit room (see useMetalEnvironment)
+    if (mat.name === "Brass") {
+      mat.envMap = metal;
+      mat.color.setRGB(0.8, 0.56, 0.22);
+      mat.envMapIntensity = 1.5;
+    }
     if (mat.name === "Walnut") return surfaceMaterial(walnut, { color: "#5a3b24", roughness: 0.4, varnish: 0.6 });
     if (mat.name === "Backing") return new MeshStandardMaterial({ color: BACKING, roughness: 0.9 });
     if (mat.name === "Deck") return new MeshStandardMaterial({ color: DECK, roughness: 0.92 });
