@@ -49,8 +49,10 @@ export function useModel(
 }
 
 // Materials that keep live lighting in a baked model: metal and glass (their look
-// is reflections and highlights) and the light fixtures.
-const LIVE = /^(Chrome|Steel|Gold|Brass|Silver|Glass|ShelfGlass|Aluminium|DoorFrame|Hinge|Metal|LED|Downlight|Lights|FloorLights|PortalGold)/;
+// is reflections and highlights), the light fixtures, and the upholstery, whose
+// tufting and channels only read with live light on their relief (a light map
+// coarse enough to ship smooths the dimples away).
+const LIVE = /^(Chrome|Steel|Gold|Brass|Silver|Glass|ShelfGlass|Aluminium|DoorFrame|Hinge|Metal|LED|Downlight|Lights|FloorLights|PortalGold|Cushion|Leather|Piping|Stitch|Padding)/;
 
 /**
  * A matte material redrawn with baked light: its own colour map (photographic

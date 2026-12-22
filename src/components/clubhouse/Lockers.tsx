@@ -5,7 +5,7 @@ import { useRef } from "react";
 import { AdditiveBlending, Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, type Group, type Texture } from "three";
 import { site } from "@/content/site";
 import { springOut, rng, useCanvasTexture, useEased, useGlowTexture, useIsAt } from "./helpers";
-import { lacquer, surfaceMaterial, useSurface, type Surface } from "./surfaces";
+import { grained, lacquer, surfaceMaterial, useSurface, type Surface } from "./surfaces";
 
 // The lockers' and bench's oak, as it looked before the photographic texture.
 const OAK = "#8c6a4b";
@@ -258,7 +258,7 @@ function useCubicleBack() {
   );
 }
 
-function LockerModel({ index, oak, back, mine }: { index: number; oak: Surface; back: Texture; mine: boolean }) {
+function LockerModel({ index, oak, vinyl, back, mine }: { index: number; oak: Surface; vinyl: Surface; back: Texture; mine: boolean }) {
   const object = useModel("locker.glb", (mesh, mat) => {
     mesh.receiveShadow = true;
     // the rail sits in line with the shirts, so the hanger hooks rest on it
@@ -271,6 +271,7 @@ function LockerModel({ index, oak, back, mine }: { index: number; oak: Surface; 
     }
     if (mat.name === "Oak") return surfaceMaterial(oak, { color: OAK, roughness: 0.5, varnish: 0.45 });
     if (mat.name === "Navy" && mat instanceof MeshStandardMaterial) return lacquer(mat);
+    if ((mat.name === "Cushion" || mat.name === "Piping") && mat instanceof MeshStandardMaterial) return grained(mat, vinyl);
     if (mat.name === "Downlight") {
       mesh.castShadow = false;
       return new MeshBasicMaterial({ color: mine ? new Color(1.1, 1.1, 1.15) : new Color(1, 1, 1.05), toneMapped: false });
@@ -290,13 +291,13 @@ function LockerEnds() {
 }
 preloadModel("locker-ends.glb");
 
-function Locker({ index, oak, back }: { index: number; oak: Surface; back: Texture }) {
+function Locker({ index, oak, vinyl, back }: { index: number; oak: Surface; vinyl: Surface; back: Texture }) {
   const mine = index === MINE;
   return (
     <group position={[lockerX(index), 0, 0]}>
       {/* the cubicle: frame, header, slatted back, shelf, rail, quilted seat; modelled in Blender */}
       <Optional>
-        <LockerModel index={index} oak={oak} back={back} mine={mine} />
+        <LockerModel index={index} oak={oak} vinyl={vinyl} back={back} mine={mine} />
       </Optional>
       <ShelfItem index={index} />
       {/* the hanger stays on the rail when my shirt lifts out */}
@@ -325,10 +326,11 @@ function Locker({ index, oak, back }: { index: number; oak: Surface; back: Textu
   );
 }
 
-function BenchModel({ oak }: { oak: Surface }) {
+function BenchModel({ oak, vinyl }: { oak: Surface; vinyl: Surface }) {
   const object = useModel("bench.glb", (mesh, mat) => {
     mesh.receiveShadow = true;
     if (mat.name === "Oak") return surfaceMaterial(oak, { color: OAK, roughness: 0.5, varnish: 0.45 });
+    if (mat.name === "Leather" && mat instanceof MeshStandardMaterial) return grained(mat, vinyl);
     // the strip glows, unlit, as before
     if (mat.name === "LED") return new MeshBasicMaterial({ color: new Color(0.6, 0.72, 1.0), toneMapped: false });
   }, { merge: true, light: "bench" });
@@ -336,14 +338,14 @@ function BenchModel({ oak }: { oak: Surface }) {
 }
 preloadModel("bench.glb");
 
-function Bench({ oak }: { oak: Surface }) {
+function Bench({ oak, vinyl }: { oak: Surface; vinyl: Surface }) {
   const width = N * (LW + GAP);
   const glow = useGlowTexture();
   return (
     <group position={[0, 0, LD / 2 + 0.3]}>
       {/* upholstered top, oak shelf, steel legs and LED strip: modelled in Blender */}
       <Optional>
-        <BenchModel oak={oak} />
+        <BenchModel oak={oak} vinyl={vinyl} />
       </Optional>
       {/* the LED's glow on the floor */}
       <mesh position={[0, 0.006, 0.45]} rotation-x={-Math.PI / 2}>
@@ -357,6 +359,8 @@ function Bench({ oak }: { oak: Surface }) {
 export function Lockers() {
   // photographic oak (see surfaces.ts)
   const oak = useSurface("oak", [1, 2.4], 0.7);
+  // vinyl grain on the upholstery, a few centimetres per repeat over each model's layout
+  const vinyl = useSurface("vinyl", [22, 22]);
   const back = useCubicleBack();
   return (
     <Hotspot
@@ -367,9 +371,9 @@ export function Lockers() {
       labelPosition={[lockerX(MINE), LH + 0.35, 0.4]}
     >
       {Array.from({ length: N }, (_, i) => (
-        <Locker key={i} index={i} oak={oak} back={back} />
+        <Locker key={i} index={i} oak={oak} vinyl={vinyl} back={back} />
       ))}
-      <Bench oak={oak} />
+      <Bench oak={oak} vinyl={vinyl} />
       <Optional>
         <LockerEnds />
       </Optional>

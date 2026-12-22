@@ -1,5 +1,5 @@
 // Photographic surfaces for the room: CC0 scans from Poly Haven (polyhaven.com):
-// oak_veneer_01, american_walnut_veneer, white_plaster_02 and dirty_carpet,
+// oak_veneer_01, american_walnut_veneer, white_plaster_02, dirty_carpet and leather_white (vinyl grain),
 // compressed to WebP in /public/textures. Each is a set of maps for a
 // MeshStandardMaterial: colour (or a grey detail to tint), relief (normal) and
 // shine (roughness).
@@ -14,8 +14,9 @@ const MAPS: Record<string, readonly (string | null)[]> = {
   walnut: ["walnut-color", "walnut-normal", "walnut-rough"],
   plaster: ["plaster-detail", null, null],
   carpet: ["carpet-detail", null, null],
+  vinyl: ["vinyl-detail", null, null],
 };
-export type SurfaceName = "oak" | "walnut" | "plaster" | "carpet";
+export type SurfaceName = "oak" | "walnut" | "plaster" | "carpet" | "vinyl";
 
 export type Surface = {
   name: SurfaceName;
@@ -35,6 +36,7 @@ const MEAN_COLOUR: Partial<Record<SurfaceName, [number, number, number]>> = {
   walnut: [0.597, 0.597, 0.597],
   plaster: [0.808, 0.808, 0.808],
   carpet: [0.683, 0.683, 0.683],
+  vinyl: [0.817, 0.817, 0.817],
 };
 const MEAN_ROUGHNESS: Partial<Record<SurfaceName, number>> = { oak: 0.531, walnut: 0.557 };
 const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -101,4 +103,12 @@ export function useSurface(name: SurfaceName, repeat: [number, number] = [1, 1],
     const [map, normal, rough] = files;
     return { name, map: copy(map), normalMap: copy(normal), roughnessMap: copy(rough), normalScale: new Vector2(relief, relief) };
   }, [name, files, loaded, rx, ry, relief]);
+}
+
+/** A copy of a model's own upholstery material with a photographed vinyl grain in its colour. */
+export function grained(material: MeshStandardMaterial, vinyl: Surface) {
+  const m = material.clone();
+  m.map = vinyl.map ?? null;
+  m.color = tintFor("vinyl", `#${material.color.getHexString()}`);
+  return m;
 }
