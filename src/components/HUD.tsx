@@ -1,5 +1,6 @@
 "use client";
 
+import { getWebGLSupport } from "@/lib/renderTier";
 import { useRoomReady } from "@/lib/roomReady";
 import { usePath } from "@/lib/usePath";
 import { AnimatePresence, m } from "motion/react";
@@ -20,30 +21,13 @@ function useHydrated() {
   return useSyncExternalStore(never, () => true, () => false);
 }
 
-let webglMissing: boolean | null = null;
 /**
- * True if this browser can't draw WebGL at all, so the room never comes. The
- * site then still has to work as plain pages: the cards stand on their own and
- * the overview lists every section. Checked once, after hydration.
+ * True if this browser can't draw WebGL at all, so the live room never comes
+ * (a still of it shows instead, see StillRoom). Uses the one shared probe in
+ * renderTier, checked once, after hydration.
  */
 export function useNoWebGL() {
-  return useSyncExternalStore(
-    never,
-    () => {
-      if (webglMissing === null) {
-        try {
-          const canvas = document.createElement("canvas");
-          const gl = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
-          webglMissing = !gl;
-          gl?.getExtension("WEBGL_lose_context")?.loseContext(); // free the probe's context
-        } catch {
-          webglMissing = true;
-        }
-      }
-      return webglMissing;
-    },
-    () => false,
-  );
+  return useSyncExternalStore(never, () => getWebGLSupport() === "none", () => false);
 }
 
 /**

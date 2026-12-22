@@ -79,19 +79,14 @@ export function FocusCard({
 
   return (
     <>
-      {/* Without WebGL: a plain backdrop over the room's fallback message
-          (the card says the same), under the bottom bar. */}
-      {noWebGL && <div aria-hidden className="fixed inset-0 z-[5] bg-night" />}
       {/* Beside the object on landscape screens; at the bottom, under it, on
           phones and on portrait tablets, where beside it left the object a
           sliver of the width (CameraRig frames each case to match). Beside it,
           no taller than leaves the bottom bar clear on short windows (a phone
           on its side), where it used to cover the bar's next link. */}
-      <div
-        className={`pointer-events-none fixed inset-x-3 bottom-24 z-20 flex justify-center md:portrait:inset-x-6 md:landscape:bottom-auto md:landscape:top-0 md:landscape:h-full md:landscape:items-center ${
-          noWebGL ? "" : "md:landscape:inset-x-auto md:landscape:right-8"
-        }`}
-      >
+      {/* Without WebGL the still of the room (StillRoom) stands behind the card,
+          so the card keeps its usual place beside or under its object. */}
+      <div className="pointer-events-none fixed inset-x-3 bottom-24 z-20 flex justify-center md:portrait:inset-x-6 md:landscape:inset-x-auto md:landscape:right-8 md:landscape:bottom-auto md:landscape:top-0 md:landscape:h-full md:landscape:items-center">
         <m.section
           // CameraRig measures this to frame the object above the card on phones and portrait tablets.
           data-focus-card=""
@@ -122,7 +117,7 @@ export function FocusCard({
           <div className="relative overflow-y-auto p-6 md:p-7">
             {noWebGL && (
               <p className="mb-4 rounded-[3px] bg-navy/[0.06] px-3 py-2 text-[15px] font-medium leading-snug text-navy">
-                This browser can&apos;t show the 3D room.{" "}
+                This browser can&apos;t show the live 3D room, so this is a picture of it.{" "}
                 <Link href="/simple" className="font-semibold underline decoration-navy/40 underline-offset-4 hover:decoration-navy">
                   Everything is in the simple view
                 </Link>
