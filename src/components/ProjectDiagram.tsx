@@ -83,7 +83,7 @@ const diagrams: Record<string, Diagram> = {
       { id: "route", x: 280, y: 10, w: 230, label: "Next.js route", sub: "/about, /projects/…", tone: "navy" },
       { id: "camera", x: 10, y: 115, w: 230, label: "Camera rig", sub: "eases to the station", tone: "navy" },
       { id: "card", x: 280, y: 115, w: 230, label: "Focus card", sub: "slides in beside it", tone: "navy" },
-      { id: "scene", x: 10, y: 220, w: 230, label: "React Three Fiber room", sub: "procedural geometry", tone: "gold" },
+      { id: "scene", x: 10, y: 220, w: 230, label: "React Three Fiber room", sub: "Blender models · baked light", tone: "gold" },
       { id: "pages", x: 280, y: 220, w: 230, label: "Static export", sub: "GitHub Pages · lint + smoke test", tone: "soft" },
     ],
     edges: [

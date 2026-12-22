@@ -4,6 +4,7 @@ import "./globals.css";
 import { ClubhouseCanvas } from "@/components/clubhouse/ClubhouseCanvas";
 import { HUD, HUDDock } from "@/components/HUD";
 import { Providers } from "@/components/Providers";
+import { Analytics } from "@/components/Analytics";
 import { site } from "@/content/site";
 import { siteDescription } from "@/lib/pageMetadata";
 import { sitePaths } from "./sitePaths";
@@ -77,6 +78,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {children}
           <HUDDock paths={sitePaths} />
         </Providers>
+        <Analytics />
       </body>
     </html>
   );

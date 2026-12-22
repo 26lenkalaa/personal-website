@@ -29,6 +29,8 @@ jobs:
       - run: npm run build
         env:
           PAGES_BASE_PATH: /personal-website
+          # visit counts (GoatCounter, cookie-free); empty until the repository variable is set
+          NEXT_PUBLIC_GOATCOUNTER: ${{ vars.GOATCOUNTER_CODE }}
       - run: npm run lint
       - run: npm run test:smoke
       - uses: actions/upload-pages-artifact@v3
