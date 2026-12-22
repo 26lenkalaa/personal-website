@@ -18,12 +18,13 @@ import {
 } from "three";
 import { MeshReflectorMaterial } from "@react-three/drei";
 import { site } from "@/content/site";
-import { LOOK } from "./looks";
+import { LOOK, TYPE } from "./looks";
 import { LIGHTMAP_DIR, LIGHTMAPS, lightmapIntensity, type LightmapName } from "./lightmaps";
 import { preloadModel, useModel } from "./useModel";
 import {
   C,
   display,
+  face,
   rng,
   useCanvasMask,
   useCanvasTexture,
@@ -184,8 +185,8 @@ function drawMotto(ctx: CanvasRenderingContext2D, w: number, h: number, blur = 0
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   // 1.4x the old cap height and the heaviest weight, so it reads from the door
-  ctx.font = display(134, 900);
-  ctx.letterSpacing = "20px";
+  ctx.font = face("motto", 134);
+  ctx.letterSpacing = `${Math.round(134 * (TYPE.motto.tracking ?? 0.15))}px`;
   const line = "MAN IS BUT A THINKING REED";
   const width = ctx.measureText(line).width;
   ctx.translate(w / 2, h / 2);

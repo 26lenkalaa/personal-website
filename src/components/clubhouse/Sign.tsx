@@ -1,7 +1,8 @@
 "use client";
 
 import { MeshStandardMaterial, type BufferGeometry, type Texture } from "three";
-import { C, display, useCanvasTexture } from "./helpers";
+import { C, face, useCanvasTexture } from "./helpers";
+import { TYPE } from "./looks";
 import { crispMaps, preloadModel, useModel } from "./useModel";
 import { Optional } from "./Optional";
 
@@ -123,8 +124,9 @@ export function Sign({
       ctx.fillStyle = "#1b212b";
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = C.lily;
-      ctx.font = display(h * 0.5 * k, 800);
-      ctx.letterSpacing = `${Math.round(h * 0.14 * k)}px`;
+      const size = h * 0.5 * k;
+      ctx.font = face("sign", size);
+      ctx.letterSpacing = `${Math.round(size * (TYPE.sign.tracking ?? 0.28))}px`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(text, w / 2 + h * 0.07 * k, h / 2 + h * 0.03 * k);

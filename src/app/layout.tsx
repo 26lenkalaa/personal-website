@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Archivo, Graduate, Inter, Permanent_Marker } from "next/font/google";
+import { Archivo, Barlow_Condensed, Big_Shoulders, Cormorant_Garamond, Graduate, Inter, Permanent_Marker } from "next/font/google";
 import "./globals.css";
 import { ClubhouseCanvas } from "@/components/clubhouse/ClubhouseCanvas";
 import { HUD } from "@/components/HUD";
@@ -12,6 +12,11 @@ import { siteDescription } from "@/lib/pageMetadata";
 // before drawing (see ClubhouseCanvas), and pages load them as they use them.
 const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: ["wdth"], preload: false });
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
+// The room's lettering by role (see TYPE in clubhouse/looks.ts): kit names and
+// numbers, wall signs and the motto. Loaded by the room before it draws.
+const shoulders = Big_Shoulders({ variable: "--font-shoulders", subsets: ["latin"], preload: false });
+const barlow = Barlow_Condensed({ variable: "--font-barlow", subsets: ["latin"], weight: ["500", "600", "700", "800"], preload: false });
+const cormorant = Cormorant_Garamond({ variable: "--font-cormorant", subsets: ["latin"], weight: ["500", "600", "700"], preload: false });
 // The personal touches: a marker for the team sheet and labels, in block capitals
 // the way a coach writes.
 const marker = Permanent_Marker({ variable: "--nf-marker", subsets: ["latin"], weight: "400", preload: false });
@@ -56,7 +61,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${archivo.variable} ${inter.variable} ${marker.variable} ${varsity.variable} antialiased`}
+      className={`${archivo.variable} ${shoulders.variable} ${barlow.variable} ${cormorant.variable} ${inter.variable} ${marker.variable} ${varsity.variable} antialiased`}
     >
       <body className="bg-night font-sans text-lily">
         <Providers>

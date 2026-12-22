@@ -3,6 +3,7 @@ import { isSoftwareRenderer } from "@/lib/renderTier";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { CanvasTexture, MathUtils, RepeatWrapping, SRGBColorSpace } from "three";
+import { TYPE, type Type } from "./looks";
 
 export const C = {
   navy: "#132257",
@@ -28,6 +29,11 @@ function cssFont(variable: string, fallback: string) {
 /** Canvas font strings using the page's fonts. */
 export const display = (size: number, weight = 800) =>
   `${weight} ${size}px ${cssFont("--font-archivo", "Helvetica, sans-serif")}`;
+/** Canvas font string for one of the room's lettering roles (TYPE in looks.ts). */
+export const face = (role: keyof Type, size: number) => {
+  const f = TYPE[role];
+  return `${f.weight} ${size}px ${cssFont(f.family, "Helvetica, sans-serif")}`;
+};
 export const text = (size: number, weight = 500) =>
   `${weight} ${size}px ${cssFont("--font-inter", "Helvetica, sans-serif")}`;
 

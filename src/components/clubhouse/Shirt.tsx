@@ -2,7 +2,7 @@
 
 import { site } from "@/content/site";
 import { MeshStandardMaterial, type Texture } from "three";
-import { C, display, useCanvasTexture } from "./helpers";
+import { C, display, face, useCanvasTexture } from "./helpers";
 import { crispMaps, preloadModel, useModel } from "./useModel";
 import { Optional } from "./Optional";
 
@@ -76,7 +76,7 @@ export function drawKitNumber(
 ) {
   ctx.save();
   ctx.fontStretch = "condensed";
-  ctx.font = display(height * 1.38, 800);
+  ctx.font = face("number", height * 1.38);
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   ctx.letterSpacing = `${Math.round(height * 0.02)}px`;
@@ -123,7 +123,7 @@ export function drawKitName(
   const label = name.toUpperCase();
   // Setting the font resets the stretch, so it's always set second.
   const setFont = (size: number) => {
-    ctx.font = display(size, 800);
+    ctx.font = face("kit", size);
     ctx.fontStretch = stretch;
   };
   setFont(100);

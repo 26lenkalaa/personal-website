@@ -126,3 +126,48 @@ function pick(): Look {
 
 /** The look for this page load. */
 export const LOOK: Look = pick();
+
+// Typefaces for the room's lettering, by role, chosen with ?type=<name>.
+export type Face = { family: string; weight: number; tracking?: number };
+export type Type = { kit: Face; number: Face; sign: Face; motto: Face };
+const archivo = (weight: number): Face => ({ family: "--font-archivo", weight });
+export const TYPES: Record<string, Type> = {
+  // as shipped: Archivo ExtraBold everywhere
+  archivo: { kit: archivo(800), number: archivo(800), sign: archivo(800), motto: archivo(900) },
+  // broadcast graphics: one clean condensed family throughout
+  broadcast: {
+    kit: { family: "--font-barlow", weight: 700 },
+    number: { family: "--font-barlow", weight: 700 },
+    sign: { family: "--font-barlow", weight: 600, tracking: 0.22 },
+    motto: { family: "--font-barlow", weight: 700, tracking: 0.12 },
+  },
+  // stadium: condensed signage for kits and signs, a classical serif for Pascal
+  terrace: {
+    kit: { family: "--font-shoulders", weight: 800 },
+    number: { family: "--font-shoulders", weight: 800 },
+    sign: { family: "--font-barlow", weight: 600, tracking: 0.24 },
+    motto: { family: "--font-cormorant", weight: 600, tracking: 0.14 },
+  },
+  // editorial: condensed kits, serif signs and motto, like a club museum
+  editorial: {
+    kit: { family: "--font-barlow", weight: 700 },
+    number: { family: "--font-barlow", weight: 700 },
+    sign: { family: "--font-cormorant", weight: 700, tracking: 0.18 },
+    motto: { family: "--font-cormorant", weight: 600, tracking: 0.14 },
+  },
+  // the chosen set: stadium-signage numerals, a clean condensed league face for
+  // names and signs, and a classical serif for Pascal's line
+  clubhouse: {
+    kit: { family: "--font-barlow", weight: 700 },
+    number: { family: "--font-shoulders", weight: 800 },
+    sign: { family: "--font-barlow", weight: 600, tracking: 0.24 },
+    motto: { family: "--font-cormorant", weight: 700, tracking: 0.1 },
+  },
+};
+function pickType(): Type {
+  if (typeof window === "undefined") return TYPES.clubhouse;
+  const name = new URLSearchParams(window.location.search).get("type");
+  return (name && TYPES[name]) || TYPES.clubhouse;
+}
+/** The typefaces for this page load. */
+export const TYPE: Type = pickType();

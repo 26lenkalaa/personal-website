@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { TYPE } from "./looks";
 import Link from "next/link";
 import { BallLoader } from "@/components/SoccerBall";
 import { setSoftwareRenderer } from "@/lib/renderTier";
@@ -39,6 +40,7 @@ function loadRoomFonts() {
   const root = getComputedStyle(document.documentElement);
   const face = (v: string) => root.getPropertyValue(v).trim();
   const wanted = [`800 64px ${face("--font-archivo")}`, `500 64px ${face("--font-inter")}`, `400 64px ${face("--nf-marker")}`];
+  for (const f of Object.values(TYPE)) wanted.push(`${f.weight} 64px ${face(f.family)}`);
   return Promise.all(wanted.map((f) => document.fonts.load(f).catch(() => []))).then(() => document.fonts.ready);
 }
 
