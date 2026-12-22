@@ -35,11 +35,12 @@ const FORCE_KEY = "room:3d";
  * A `?room=3d` is remembered for the tab, since the first navigation drops it.
  */
 export function force3DRoom(): boolean {
+  // the address comes first and on its own: with storage blocked it must still work
+  if (new URLSearchParams(window.location.search).get("room") === "3d") {
+    remember3DRoom();
+    return true;
+  }
   try {
-    if (new URLSearchParams(window.location.search).get("room") === "3d") {
-      sessionStorage.setItem(FORCE_KEY, "1");
-      return true;
-    }
     return localStorage.getItem(FORCE_KEY) === "1" || sessionStorage.getItem(FORCE_KEY) === "1";
   } catch {
     return false; // storage blocked

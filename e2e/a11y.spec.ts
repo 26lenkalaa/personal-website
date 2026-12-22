@@ -208,7 +208,8 @@ test.describe("without WebGL", () => {
 
   test("the first screen lists every section", async ({ page }) => {
     await page.goto("");
-    await expect(page.getByRole("link", { name: "Open the simple view" })).toBeVisible();
+    // the room's still stands in, its spots as links
+    await expect(page.getByRole("link", { name: "About: my locker" })).toBeVisible();
     for (const name of ["About", "Projects", "Resume", "Blog", "Contact"]) {
       await expect(page.getByRole("link", { name, exact: true }).last()).toBeVisible();
     }
@@ -256,7 +257,8 @@ test.describe("with storage blocked", () => {
   });
 
   test("the team sheet still tucks away and comes back", async ({ page }) => {
-    await page.goto("");
+    // the tests' stored "live room" choice can't be read here, so ask for it in the address
+    await page.goto("?room=3d");
     await waitForRoom(page);
     await page.getByRole("button", { name: "Hide the team sheet" }).click();
     await expect(page.getByRole("button", { name: "Show the team sheet" })).toBeVisible();

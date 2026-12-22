@@ -313,8 +313,11 @@ export default function Scene({ software = false }: { software?: boolean }) {
   useEffect(() => resetRoomReady, []);
   // Resolution adapts to the device: start at the screen's density (up to 2x),
   // and if frames run slow (a weak GPU, a big 4K window), step down towards 1x;
-  // step back up when there's headroom again. Software rendering stays at 1x.
-  const [dpr, setDpr] = useState(() => (software ? 1 : Math.min(window.devicePixelRatio || 1, 2)));
+  // step back up when there's headroom again.
+  // Without a GPU every pixel is shaded on the CPU, so the room draws at three
+  // quarters of the window's resolution there (about 45% fewer pixels); the
+  // lettering, cards and links are page text on top and stay sharp.
+  const [dpr, setDpr] = useState(() => (software ? 0.75 : Math.min(window.devicePixelRatio || 1, 2)));
 
   return (
     <>

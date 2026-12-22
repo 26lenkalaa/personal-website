@@ -8,7 +8,6 @@ import { force3DRoom, getWebGLSupport, remember3DRoom, setSoftwareRenderer } fro
 import { markRoomReady, resetRoomReady, useRoomReady } from "@/lib/roomReady";
 import { StillRoom } from "./StillRoom";
 import { usePath } from "@/lib/usePath";
-import { Sound } from "@/components/Sound";
 import { Component, useEffect, useState, type ReactNode } from "react";
 
 
@@ -150,7 +149,6 @@ export function ClubhouseCanvas() {
   if (pathname === "/simple") return null; // exact: /simple/<other> is a 404 the server renders the room for
   return (
     <>
-    <Sound />
     <div data-room className="fixed inset-0 z-0">
       {(ready === "gpu" || ready === "software") && (
         <RoomErrorBoundary>

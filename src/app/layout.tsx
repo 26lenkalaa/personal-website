@@ -5,6 +5,7 @@ import { ClubhouseCanvas } from "@/components/clubhouse/ClubhouseCanvas";
 import { HUD, HUDDock } from "@/components/HUD";
 import { Providers } from "@/components/Providers";
 import { Analytics } from "@/components/Analytics";
+import { Sound } from "@/components/Sound";
 import { site } from "@/content/site";
 import { siteDescription } from "@/lib/pageMetadata";
 import { sitePaths } from "./sitePaths";
@@ -77,6 +78,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <HUD paths={sitePaths} />
           {children}
           <HUDDock paths={sitePaths} />
+          {/* last in the Tab order: an extra, after the page and its links */}
+          <Sound />
         </Providers>
         <Analytics />
       </body>
