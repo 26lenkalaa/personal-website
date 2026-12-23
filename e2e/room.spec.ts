@@ -133,11 +133,14 @@ test.describe("the 3D room", () => {
       const size = page.viewportSize()!;
       const clip = { x: Math.max(0, x - 80), y, width: 160, height: Math.min(size.height * 0.45, size.height - y) };
       const shot = () => page.screenshot({ clip });
-      // once the lens has pulled focus (two looks half a second apart agree)...
+      // once the room has settled (the lens has pulled focus, a software
+      // room's last textures are in): two looks 1.2 s apart agree. (Half a
+      // second was too short on a slow software phone, where a frame can take
+      // that long.) A swing would still show: its period is 1.55 s.
       await expect
         .poll(async () => {
           const before = await shot();
-          await afterFrames(page, 3, 500);
+          await afterFrames(page, 3, 1200);
           return (await shot()).equals(before);
         })
         .toBe(true);

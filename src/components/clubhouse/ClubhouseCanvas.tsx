@@ -128,6 +128,12 @@ export function ClubhouseCanvas({ paths }: { /** every real page's path, as the 
   const notFound = !paths.includes(pathname.replace(/\/index\.html$/, "") || "/");
   // Every page but the overview has a card over the room (a blog post covers it).
   const withCard = pathname !== "/";
+  // A blog post opened straight from a link (a shared post) is read on its
+  // own: the room, 3 MB behind a page that covers it, waits until the reader
+  // leaves the posts, as it does on the simple view. Its still stands behind
+  // the post meanwhile. (A post opened from the room keeps the room.)
+  const onPost = /^\/blog\/[^/]+$/.test(pathname);
+  const [landedOnPost] = useState(onPost);
   useEffect(() => {
     if (!roomReady) return;
     try {
@@ -147,7 +153,8 @@ export function ClubhouseCanvas({ paths }: { /** every real page's path, as the 
   // connection with the still that's on screen meanwhile, and its code with the
   // page's first paint.
   const [awake, setAwake] = useState(false);
-  const wanted = hydrated && !onSimple && !notFound;
+  const readingOnly = landedOnPost && onPost && !awake;
+  const wanted = hydrated && !onSimple && !notFound && !readingOnly;
   useEffect(() => {
     if (!wanted || awake) return;
     let idle = 0;
@@ -215,13 +222,13 @@ export function ClubhouseCanvas({ paths }: { /** every real page's path, as the 
   const loading = tier === "wait" || !roomReady;
   const [slowAfter, setSlowAfter] = useState<string | null>(null);
   useEffect(() => {
-    if (!loading || onSimple || notFound) return;
+    if (!loading || onSimple || notFound || readingOnly) return;
     const t = setTimeout(() => setSlowAfter(run), tier === "software" ? 40000 : 12000);
     return () => clearTimeout(t);
-  }, [loading, onSimple, notFound, tier, run]);
+  }, [loading, onSimple, notFound, readingOnly, tier, run]);
   const slow = slowAfter === run;
-  // not under a not-found page's card: its still is backdrop enough
-  const showLoader = loading && !notFound;
+  // not under a not-found page's card, nor a post read on its own: the still is backdrop enough
+  const showLoader = loading && !notFound && !readingOnly;
 
   // A live room that never comes up mustn't leave the loader up for good (a
   // lost graphics context can stall it silently): after a while the still
@@ -270,14 +277,16 @@ export function ClubhouseCanvas({ paths }: { /** every real page's path, as the 
   // back to it should show the overview at once: its picture is fetched
   // while the page is idle (just the picture; the room itself isn't).
   const resting = onSimple && !awake;
+  // (the way back from a post read on its own is the blog board: its picture, likewise)
+  const warmFor = resting ? "/" : readingOnly ? "/blog" : null;
   useEffect(() => {
-    if (!resting) return;
+    if (!warmFor) return;
     let idle = 0;
     let timer = 0;
     // once the page has loaded and gone quiet (a second later where the browser can't tell when it's idle)
     const warm = () => {
-      if ("requestIdleCallback" in window) idle = requestIdleCallback(() => warmStill("/"), { timeout: 5000 });
-      else timer = setTimeout(() => warmStill("/"), 1000) as unknown as number;
+      if ("requestIdleCallback" in window) idle = requestIdleCallback(() => warmStill(warmFor), { timeout: 5000 });
+      else timer = setTimeout(() => warmStill(warmFor), 1000) as unknown as number;
     };
     if (document.readyState === "complete") warm();
     else window.addEventListener("load", warm, { once: true });
@@ -286,7 +295,7 @@ export function ClubhouseCanvas({ paths }: { /** every real page's path, as the 
       if (idle) cancelIdleCallback(idle);
       clearTimeout(timer);
     };
-  }, [resting]);
+  }, [warmFor]);
 
   const toStill = () => {
     forget3DRoom();
