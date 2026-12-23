@@ -3,7 +3,8 @@
 import { usePath } from "@/lib/usePath";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { AdditiveBlending, CanvasTexture, Color, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector2, type Group, type Object3D } from "three";
+import { AdditiveBlending, BufferAttribute, CanvasTexture, Color, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoColorSpace, SRGBColorSpace, Vector2, type BufferGeometry, type Group, type Object3D } from "three";
+import { isSoftwareRenderer } from "@/lib/renderTier";
 import { projects } from "@/content/projects";
 import { useGLB } from "./loaders";
 import { springOut, prefersReducedMotion, C, smooth, useCanvasTexture, useEased, useIsAt, display } from "./helpers";
@@ -77,6 +78,169 @@ const TROPHY_FILES: Record<string, string> = {
 };
 const CUP_FILE = assetUrl("/models/cabinet-cup.glb");
 
+// The CVC shield's silver face (blender/agent-cups/project_trophies.py, build_cvc):
+// a heater shield W x H with its point at s = 0, tilted back about x and set
+// into its stand at (y, z), in Blender's axes. Its spectrum is cut into the
+// metal from s 0.10 to 0.24, between a double rule at 0.262 and the point.
+const SHIELD = { w: 0.176, h: 0.296, tilt: (13 * Math.PI) / 180, y: -0.012, z: 0.049 };
+const SHIELD_SLUG = "cvc-spectrum-analysis";
+
+/**
+ * Lays the shield face's texture coordinates flat across it (u across, v from
+ * the point up), from the build's own placement, since the model has none.
+ */
+function flattenShield(geometry: BufferGeometry) {
+  if (geometry.attributes.uv) return;
+  const pos = geometry.attributes.position;
+  const uv = new Float32Array(pos.count * 2);
+  const c = Math.cos(SHIELD.tilt);
+  const sn = Math.sin(SHIELD.tilt);
+  for (let i = 0; i < pos.count; i++) {
+    // three's (x, y, z) is Blender's (x, z, -y); undo the stand's offset, then the tilt
+    const by = -pos.getZ(i) - SHIELD.y;
+    const bz = pos.getY(i) - SHIELD.z;
+    uv[2 * i] = pos.getX(i) / SHIELD.w + 0.5;
+    uv[2 * i + 1] = (by * sn + bz * c) / SHIELD.h;
+  }
+  geometry.setAttribute("uv", new BufferAttribute(uv, 2));
+}
+
+/** Three reeds fanning out, the club's emblem (the motto's thinking reed), as engraved strokes. */
+function engraveReeds(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
+  ctx.save();
+  ctx.translate(x, y + size / 2);
+  ctx.lineCap = "round";
+  for (const [lean, tall] of [[-1, 0.84], [0, 1], [1, 0.84]] as const) {
+    // from a shared root, each stem bowing out and ending in a long leaf-shaped head
+    const tipX = lean * size * 0.55;
+    const tipY = -size * tall;
+    ctx.lineWidth = size * 0.075;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(lean * size * 0.08, -size * 0.45, tipX * 0.82, tipY * 0.7);
+    ctx.stroke();
+    ctx.save();
+    ctx.translate(tipX * 0.9, tipY * 0.83);
+    ctx.rotate(Math.atan2(tipX * 0.18, -tipY * 0.3));
+    ctx.beginPath();
+    ctx.ellipse(0, 0, size * 0.08, size * 0.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/**
+ * The shield's engraving: the club's reeds in the arch over the cut spectrum,
+ * and the project's name under it, filled dark as engraved silverware is, with
+ * its year when the project has one. White leaves the polished silver as it is.
+ * The same drawing is its metal map (the fill is lacquer, not metal), and its
+ * edges give the cuts' walls (cutNormals).
+ */
+function useShieldEngraving(slug: string) {
+  return useMemo(() => {
+    if (slug !== SHIELD_SLUG) return null;
+    const project = projects.find((p) => p.slug === slug);
+    // pixels per metre, and the canvas's size (its y runs down from the shield's top)
+    const k = isSoftwareRenderer() ? 1500 : 3000;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(SHIELD.w * k);
+    canvas.height = Math.round(SHIELD.h * k);
+    const ctx = canvas.getContext("2d")!;
+    const X = (x: number) => canvas.width / 2 + x * k;
+    const Y = (s: number) => (SHIELD.h - s) * k;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const ink = "#22252c";
+    ctx.fillStyle = ink;
+    ctx.strokeStyle = ink;
+    const vars = getComputedStyle(document.documentElement);
+    const serifFont = vars.getPropertyValue("--font-cormorant").trim() || "Georgia, serif";
+    const label = vars.getPropertyValue("--font-barlow").trim() || "Helvetica, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    // the reeds in the arch, over the double rule
+    engraveReeds(ctx, X(0), Y(0.2815), 0.02 * k);
+    // the name under the spectrum's ticks: what it measured, then the tool, large
+    const [first, ...rest] = (project?.title ?? "").split(" ");
+    const small = rest.join(" ").toUpperCase();
+    if (small) {
+      ctx.font = `700 ${0.0105 * k}px ${label}`;
+      ctx.letterSpacing = `${0.0016 * k}px`;
+      ctx.fillText(small, X(0.0008), Y(0.084), 0.13 * k);
+    }
+    ctx.font = `700 ${0.037 * k}px ${serifFont}`;
+    ctx.letterSpacing = `${0.003 * k}px`;
+    ctx.fillText(first.toUpperCase(), X(0.0015), Y(0.049), 0.1 * k);
+    ctx.letterSpacing = "0px";
+    // under it the year, or a short rule with a diamond in it
+    if (project?.year) {
+      ctx.font = `700 ${0.009 * k}px ${label}`;
+      ctx.fillText(project.year, X(0), Y(0.031));
+    } else {
+      ctx.lineWidth = 0.0011 * k;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(X(side * 0.005), Y(0.035));
+        ctx.lineTo(X(side * 0.02), Y(0.035));
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(X(0), Y(0.035) - 0.003 * k);
+      ctx.lineTo(X(0.003), Y(0.035));
+      ctx.lineTo(X(0), Y(0.035) + 0.003 * k);
+      ctx.lineTo(X(-0.003), Y(0.035));
+      ctx.closePath();
+      ctx.fill();
+    }
+    const map = new CanvasTexture(canvas);
+    map.colorSpace = SRGBColorSpace;
+    map.anisotropy = 16;
+    return { map, normalMap: cutNormals(canvas, k) };
+  }, [slug]);
+}
+
+/**
+ * A normal map for the engraving: the lettering's edges, softened by about
+ * half a millimetre, read as the walls of a shallow cut. (A bump map does this
+ * from screen-space slopes, which grow as the shield shrinks on screen: from
+ * across the room every letter sparkled at its edges. A normal map's mip
+ * levels average out instead.)
+ */
+function cutNormals(engraving: HTMLCanvasElement, k: number) {
+  const { width: w, height: h } = engraving;
+  const soft = document.createElement("canvas");
+  soft.width = w;
+  soft.height = h;
+  const sctx = soft.getContext("2d", { willReadFrequently: true })!;
+  sctx.filter = `blur(${Math.max(1, 0.0005 * k)}px)`;
+  sctx.drawImage(engraving, 0, 0);
+  const height = sctx.getImageData(0, 0, w, h).data;
+  const out = sctx.createImageData(w, h);
+  const at = (x: number, y: number) => height[4 * (Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x)))] / 255;
+  // how steep the cut's walls are
+  const steep = 1.5;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      // the canvas's y runs down the shield, its v up
+      const dx = (at(x + 1, y) - at(x - 1, y)) * steep;
+      const dy = (at(x, y + 1) - at(x, y - 1)) * steep;
+      const l = Math.hypot(dx, dy, 1);
+      const i = 4 * (y * w + x);
+      out.data[i] = ((-dx / l) * 0.5 + 0.5) * 255;
+      out.data[i + 1] = ((dy / l) * 0.5 + 0.5) * 255;
+      out.data[i + 2] = ((1 / l) * 0.5 + 0.5) * 255;
+      out.data[i + 3] = 255;
+    }
+  }
+  sctx.filter = "none";
+  sctx.putImageData(out, 0, 0);
+  const normals = new CanvasTexture(soft);
+  normals.colorSpace = NoColorSpace;
+  normals.anisotropy = 16;
+  return normals;
+}
+
 function CabinetCup({ slug }: { slug: string }) {
   const { scene } = useGLB(TROPHY_FILES[slug] ?? CUP_FILE);
   const title = projects.find((p) => p.slug === slug)?.title ?? "";
@@ -96,6 +260,7 @@ function CabinetCup({ slug }: { slug: string }) {
     ctx.fillText(title.toUpperCase(), w / 2, h / 2 + 3, w - 40);
   });
   const env = useMetalEnvironment();
+  const engraving = useShieldEngraving(slug);
   const object = useMemo(() => {
     const o = scene.clone(true);
     o.traverse((m: Object3D) => {
@@ -125,6 +290,12 @@ function CabinetCup({ slug }: { slug: string }) {
         mat.color.setRGB(0.56, 0.58, 0.61);
         mat.roughness = 0.11;
         mat.envMapIntensity = 1.25;
+        if (engraving) {
+          flattenShield(mesh.geometry);
+          mat.map = engraving.map;
+          mat.metalnessMap = engraving.map;
+          mat.normalMap = engraving.normalMap;
+        }
       }
       // the engraving's dark fill, a touch deeper so the spectrum lines read
       if (mat.name === "Plinth") mat.color.set("#0c0e13");
@@ -143,7 +314,7 @@ function CabinetCup({ slug }: { slug: string }) {
       mesh.castShadow = true;
     });
     return o;
-  }, [scene, plaque, env]);
+  }, [scene, plaque, env, engraving]);
   // the project trophies are slimmer than the old cup, so they stand a little larger
   return <primitive object={object} position-y={-0.0025 / SIZE} scale={1.3} />;
 }

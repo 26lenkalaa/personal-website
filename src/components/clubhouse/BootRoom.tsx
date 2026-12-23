@@ -27,6 +27,8 @@ const H = 2.3;
 // Clear of the wall slats behind it.
 export const BOOTROOM_POS: [number, number, number] = [-4.3, 0, -2.2];
 export const BOOTROOM_ROT = Math.PI / 2 - 0.25;
+// the crown board's front edge (from the model)
+const CROWN_FRONT = -0.07;
 // the cork board's face (from the model)
 const BOARD = { x: 0, y: 1.655, z: -0.19, w: 1.54, h: 0.97 };
 const PIN_Z = BOARD.z + 0.004;
@@ -677,8 +679,11 @@ export function BootRoom() {
         <planeGeometry args={[BOARD.w, BOARD.h * 0.9]} />
         <meshBasicMaterial map={getWash()} color="#ffd9a6" transparent opacity={0.22} blending={AdditiveBlending} depthWrite={false} />
       </mesh>
-      {/* square to the unit, standing on its crown (the bottom edge clears it by a centimetre) */}
-      <Sign text="BLOG" width={0.98} height={0.245} position={[0, H + 0.01 + 0.1225, 0]} />
+      {/* Square to the unit, standing on its crown board (H, 14 cm deep from
+          z -0.21 to -0.07), a couple of centimetres back from its front edge.
+          It used to stand 7 cm in front of the crown, a centimetre up, with
+          nothing under it: from the room it hovered over the unit. */}
+      <Sign text="BLOG" width={0.98} height={0.245} position={[0, H + 0.001 + 0.1225, CROWN_FRONT - 0.03]} />
 
       {ordered.map((post, i) => (
         <Clipping key={post.slug} post={post} index={i} />
