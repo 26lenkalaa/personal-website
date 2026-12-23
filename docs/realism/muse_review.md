@@ -77,3 +77,16 @@ The reviewer flagged two checker artefacts, both confirmed against the source: a
 Unverified: mobile, share metadata, the LinkedIn profile, sound, kicking the ball with a mouse click.
 
 EAFC verdict: closer (lit jumbotron, padded tunnel, mounted signs, closed cabinet, paired boots). Cloth, carpet, and floating signs and trophies keep it from fully landing.
+
+Actions (round 7):
+
+- Stadium screen in the still view: already lit. The Contact still (desktop and phone) shows the "LENKALA 19" screen; the home still is too far away to read it.
+- Floor: the crest now sits in a woven centre circle, set back so it's whole at every common size (1280x720 up to 1920x1200, and phones both ways). Warm pools of light from the downlights fall on the carpet. If the circle doesn't fit, the overview framing raises the room first and only then widens the lens a little. No new furniture.
+- Shirts: re-simulated so the sleeves hang down with weight and the shoulders slope over the hanger. Folds show as light and shade, with a polyester sheen on GPU, and each shirt casts a soft shadow on its locker.
+- Signs: RESUME is clamped to a header bar across the whiteboard's posts and rests on the board. BLOG stands on the hutch's crown, the way PROJECTS sits on the cabinet.
+- Trophies: the "floating gold cup" was Son's Golden Boot, held up on rods above its plinth; it now stands on its studs. The bench honours sat about 1 cm into the cushions; they now rest on them with contact shadows. The CVC shield is engraved (reeds, "SPECTRUM ANALYSIS", "CVC"). The honours stay on the bench, as the owner asked.
+- Boots: the pink pair is now berry pink to plum, with a white soleplate, studs, white laces and a navy collar.
+- Loading: every page's HTML carries its station's still, so there's no dark blank beat; the live room fades in over it. The live-3D choice is remembered across tabs and visits, and GPU-less visitors get a "Switch to the quick view" control. The room is kept, paused, behind the simple view, so coming back is instant. In software, the loader says up front that drawing takes a few seconds.
+- Simple view: the sticky nav is opaque at every width. The narrow-screen fade was a mask on the whole bar; it's on the links now.
+- "write-upunder": the hint is now one string. It was three text nodes, which some DOM readers join without the space.
+- Ball: a mouse click kicks it (now covered by a test), and the "Kick me" label no longer flickers at the panel seams.
