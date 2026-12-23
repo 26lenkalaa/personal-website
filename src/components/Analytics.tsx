@@ -5,14 +5,14 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 /**
- * Privacy-friendly visit counts (GoatCounter): no cookies, no personal data,
- * no cross-site tracking, and it honours Do Not Track. Off unless the site is
- * built with NEXT_PUBLIC_GOATCOUNTER set to the account's code (the "xyz" in
- * xyz.goatcounter.com); the deploy reads it from the repository variable
- * GOATCOUNTER_CODE. Each section (/about, /projects/<slug>, ...) counts as a
- * page view, so it shows which parts of the room visitors actually open.
+ * Privacy-friendly visit counts (GoatCounter, 26lenkalaa.goatcounter.com): no
+ * cookies, no personal data, no cross-site tracking. Each section (/about,
+ * /projects/<slug>, ...) counts as a page view, so it shows which parts of the
+ * room visitors actually open. The account code can be overridden at build
+ * time with NEXT_PUBLIC_GOATCOUNTER (the deploy passes the repository variable
+ * GOATCOUNTER_CODE, if set).
  */
-const CODE = process.env.NEXT_PUBLIC_GOATCOUNTER;
+const CODE = process.env.NEXT_PUBLIC_GOATCOUNTER || "26lenkalaa";
 
 type GoatCounter = { count?: (vars: { path: string; title?: string }) => void; no_onload?: boolean };
 
