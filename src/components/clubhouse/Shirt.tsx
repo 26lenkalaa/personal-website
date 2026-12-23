@@ -234,24 +234,25 @@ const NUMBER_Y = 362;
 const NAME_Y = 66 + (NUMBER_Y - NUMBER_H / 2 - 66) * 0.25;
 
 /**
- * The home kit's sublimated pattern, dyed tonally into the cloth, the same on
- * all five shirts (and on the front of mine). Intricate up close, calm across
- * the room: fine lines a shade darker than the cream, so the names and
- * numbers on top stay perfectly clear. Switch to compare:
- *   "reeds"    a bed of slender reeds and bulrushes rising from the hem, after
- *              the crest's three reeds and the motto ("man is but a thinking reed")
- *   "ripple"   fine contour lines, like water moving round the reeds
- *   "jacquard" a woven chevron jacquard with fine gold pinstripes
- *   "none"     plain, as before
- * Every option shares the trims: navy side panels with gold piping, navy cuffs
- * and collar tipped in gold.
+ * The home kit's design, the same on all five shirts (and on the front of
+ * mine): an original, art-led print in the club's cream, navy and warm gold,
+ * bold enough to read across the room. Behind the names, numbers, crest and
+ * sponsor it's washed back (quietZones), so the lettering stays perfectly clear.
+ * Switch to compare:
+ *   "canne"  reeds (the crest's three, the motto's "thinking reed"): big
+ *            art-deco fronds and bulrushes sweeping up from the hem over one
+ *            shoulder, in navy and gold linework
+ *   "lago"   a lake's surface mapped: contour lines in navy and gold flowing
+ *            across the body, crowding into a navy rise at the hem; navy sleeves
+ *   "arco"   a navy band of slender Venetian arches with gold piping across the
+ *            body, their reflections rippling below as on a canal; navy sleeves
+ *   "reeds"  the quiet version: fine tonal reeds rising from the hem
+ *   "none"   plain
+ * Every option shares the trims: navy side panels with gold piping, navy
+ * cuffs and collar tipped in gold.
  */
-export type KitPattern = "reeds" | "ripple" | "jacquard" | "none";
-export const KIT_PATTERN: KitPattern = "reeds";
-const kitPattern = (): KitPattern => {
-  const q = typeof location !== "undefined" ? new URLSearchParams(location.search).get("kit") : null;
-  return q === "reeds" || q === "ripple" || q === "jacquard" || q === "none" ? q : KIT_PATTERN;
-};
+export type KitPattern = "canne" | "lago" | "arco" | "reeds" | "none";
+export const KIT_PATTERN: KitPattern = "canne";
 
 /** The tonal ink: a warm grey-brown that, laid thinly over the cream, reads as a darker cream. */
 const INK = "112,98,70";
@@ -337,88 +338,278 @@ function drawReeds(ctx: CanvasRenderingContext2D) {
   ctx.restore();
 }
 
-/** Fine contour lines like moving water: every fifth a little stronger, quieter behind the number. */
-function drawRipple(ctx: CanvasRenderingContext2D, w: number) {
+const NAVY_RGB = "19,34,87";
+const GOLD_RGB = "181,145,63";
+
+/**
+ * Canne: three great reeds, as on the crest, sweeping up from the hem towards
+ * one shoulder in the manner of an art-deco print: bold navy stems ending in
+ * gold-edged bulrush heads, long gold leaves arcing off them, and a fan of
+ * fine gold rays behind, like a 1920s sunburst. On the front it's mirrored,
+ * so the heads rise clear of the crest.
+ */
+function drawCanne(ctx: CanvasRenderingContext2D, w: number, side: "back" | "front") {
   ctx.save();
-  ctx.lineWidth = 1.05;
-  const gap = 9;
-  for (let k = 0; k * gap < 640; k++) {
-    const y0 = -24 + k * gap;
-    const strong = k % 5 === 0;
-    const a = (0.09 + 0.1 * Math.min(1, Math.max(0, (y0 - 380) / 200)) + 0.06 * Math.min(1, Math.max(0, (240 - y0) / 180))) * (strong ? 1.6 : 1);
-    ctx.strokeStyle = `rgba(${INK},${a.toFixed(3)})`;
+  if (side === "front") {
+    ctx.translate(w, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  // the sunburst: fine gold rays fanning up from the hem's corner
+  ctx.strokeStyle = `rgba(${GOLD_RGB},0.55)`;
+  ctx.lineWidth = 1.5;
+  for (let k = 0; k < 9; k++) {
+    const a = (-28 - k * 6.5) * (Math.PI / 180);
     ctx.beginPath();
-    for (let x = -4; x <= w + 4; x += 4) {
-      const y = y0 + 7 * Math.sin(x / 33 + k * 0.42) + 5 * Math.sin(x / 57 - k * 0.27 + 1.3) + 16 * Math.sin(x / 120 + 0.6 + y0 / 70);
-      if (x === -4) ctx.moveTo(x, y);
+    ctx.moveTo(40, 640);
+    ctx.lineTo(40 + Math.cos(a) * 760, 640 + Math.sin(a) * 760);
+    ctx.stroke();
+  }
+  const at = (a: number[], c: number[], b: number[], t: number) => [
+    (1 - t) * (1 - t) * a[0] + 2 * t * (1 - t) * c[0] + t * t * b[0],
+    (1 - t) * (1 - t) * a[1] + 2 * t * (1 - t) * c[1] + t * t * b[1],
+  ];
+  const leaf = (x: number, y: number, ang: number, len: number, wid: number, fill: string) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(len * 0.5, -wid, len, 0);
+    ctx.quadraticCurveTo(len * 0.5, wid * 0.35, 0, 0);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    // deco veins: two fine cream lines along the blade
+    ctx.strokeStyle = "rgba(232,231,227,0.75)";
+    ctx.lineWidth = 0.9;
+    for (const o of [0.18, 0.42]) {
+      ctx.beginPath();
+      ctx.moveTo(len * 0.12, -wid * o * 0.6);
+      ctx.quadraticCurveTo(len * 0.5, -wid * (o + 0.25), len * 0.88, -wid * o * 0.2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+  // three reeds: [base, control, tip]
+  const reeds: number[][][] = [
+    [[92, 612], [150, 420], [300, 236]],
+    [[128, 612], [210, 430], [362, 196]],
+    [[166, 612], [280, 470], [424, 250]],
+  ];
+  // leaves behind the stems
+  const leaves: [number, number, number, number, string][] = [
+    [0, 0.34, -2.05, 150, `rgba(${GOLD_RGB},0.92)`],
+    [0, 0.52, -0.62, 118, `rgba(${NAVY_RGB},0.85)`],
+    [1, 0.3, -0.5, 160, `rgba(${GOLD_RGB},0.92)`],
+    [1, 0.56, -1.95, 120, `rgba(${GOLD_RGB},0.85)`],
+    [2, 0.38, -0.25, 130, `rgba(${NAVY_RGB},0.85)`],
+    [2, 0.62, -1.15, 96, `rgba(${GOLD_RGB},0.92)`],
+  ];
+  for (const [ri, t, ang, len, fill] of leaves) {
+    const [b, c, tip] = reeds[ri];
+    const [x, y] = at(b, c, tip, t);
+    leaf(x, y, ang, len, 15, fill);
+  }
+  for (const [b, c, tip] of reeds) {
+    ctx.strokeStyle = C.navy;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(b[0], b[1]);
+    ctx.quadraticCurveTo(c[0], c[1], tip[0], tip[1]);
+    ctx.stroke();
+    // a gold keyline beside each stem
+    ctx.strokeStyle = KIT_GOLD;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(b[0] + 8, b[1]);
+    ctx.quadraticCurveTo(c[0] + 8, c[1] + 3, tip[0] + 6, tip[1] + 7);
+    ctx.stroke();
+    // the bulrush head, carrying on up the stem's line
+    const [x0, y0] = at(b, c, tip, 0.97);
+    const ang = Math.atan2(tip[1] - y0, tip[0] - x0);
+    ctx.save();
+    ctx.translate(tip[0], tip[1]);
+    ctx.rotate(ang);
+    ctx.fillStyle = C.navy;
+    ctx.beginPath();
+    ctx.roundRect(4, -8, 74, 16, 8);
+    ctx.fill();
+    ctx.strokeStyle = KIT_GOLD;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(8, -4.5, 66, 9, 4.5);
+    ctx.stroke();
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(80, 0);
+    ctx.lineTo(104, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/**
+ * Lago: the lake's surface as a contour map, its lines flowing across the body
+ * and crowding towards the hem, navy with every fourth in gold, over a soft
+ * navy rise from the hem, like deep water.
+ */
+function drawLago(ctx: CanvasRenderingContext2D, w: number) {
+  ctx.save();
+  const g = ctx.createLinearGradient(0, 600, 0, 300);
+  g.addColorStop(0, `rgba(${NAVY_RGB},0.62)`);
+  g.addColorStop(0.4, `rgba(${NAVY_RGB},0.2)`);
+  g.addColorStop(1, `rgba(${NAVY_RGB},0)`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 300, w, 300);
+  ctx.lineCap = "round";
+  // two basins the lines bend round, off centre
+  const bend = (x: number, y: number) =>
+    -22 * Math.exp(-((x - 150) ** 2 / 5200 + (y - 470) ** 2 / 9000)) + 18 * Math.exp(-((x - 372) ** 2 / 4200 + (y - 300) ** 2 / 7000));
+  let y0 = 34;
+  let k = 0;
+  while (y0 < 640) {
+    const u = Math.min(1, Math.max(0, (y0 - 30) / 560));
+    const gold = k % 4 === 2;
+    ctx.strokeStyle = gold ? `rgba(${GOLD_RGB},0.95)` : `rgba(${NAVY_RGB},${(0.42 + 0.4 * u).toFixed(3)})`;
+    ctx.lineWidth = gold ? 2.8 : 1.5 + 0.9 * u;
+    ctx.beginPath();
+    for (let x = -6; x <= w + 6; x += 4) {
+      const y = y0 + (5 + 9 * u) * Math.sin(x / 64 + k * 0.23 + 0.8) + 3.5 * Math.sin(x / 27 - k * 0.31) + bend(x, y0);
+      if (x === -6) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
     ctx.stroke();
+    y0 += 17 - 10.5 * Math.pow(u, 0.9);
+    k++;
   }
   ctx.restore();
 }
 
-const jacquardTiles = new Map<number, HTMLCanvasElement>();
-/** A woven chevron jacquard (one small tile, shared, drawn at the canvas's resolution) with fine gold pinstripes. */
-function drawJacquard(ctx: CanvasRenderingContext2D, w: number) {
-  const s = ctx.getTransform().a;
-  const key = Math.round(s * 100);
-  let tile = jacquardTiles.get(key);
-  if (!tile) {
-    const TW = 20, TH = 14;
-    tile = document.createElement("canvas");
-    tile.width = Math.round(TW * s);
-    tile.height = Math.round(TH * s);
-    const t = tile.getContext("2d")!;
-    t.scale(tile.width / TW, tile.height / TH);
-    t.lineCap = "round";
-    t.lineJoin = "round";
-    // two rows of upward chevrons, the second offset by half a step
-    for (const [ox, oy] of [[0, 0], [TW / 2, TH / 2], [-TW / 2, TH / 2], [0, TH]] as [number, number][]) {
-      t.strokeStyle = `rgba(${INK},0.17)`;
-      t.lineWidth = 1.5;
-      t.beginPath();
-      t.moveTo(ox - TW / 2 + 2, oy + 3.2);
-      t.lineTo(ox, oy - 2.2);
-      t.lineTo(ox + TW / 2 - 2, oy + 3.2);
-      t.stroke();
-      t.fillStyle = `rgba(${INK},0.12)`;
-      t.beginPath();
-      t.arc(ox, oy + 3.6, 0.9, 0, Math.PI * 2);
-      t.fill();
-    }
-    jacquardTiles.set(key, tile);
-  }
-  const pattern = ctx.createPattern(tile, "repeat");
-  if (pattern) {
-    pattern.setTransform(new DOMMatrix().scale(1 / s));
-    ctx.fillStyle = pattern;
-    ctx.fillRect(0, 0, w, 600);
-  }
-  // gold pinstripes, a hand's width apart, either side of the centre
+/**
+ * Arco: a navy band across the body, cut with a colonnade of slender pointed
+ * Venetian arches, gold-piped, and below it their reflections, faint and
+ * rippling, as on a canal at dusk.
+ */
+const ARCO_BAND = { top: 176, bottom: 238 };
+function drawArco(ctx: CanvasRenderingContext2D, w: number) {
+  const { top, bottom } = ARCO_BAND;
+  const arch = (cx: number, base: number, hw: number, h: number, flip = 1) => {
+    // a lancet: straight sides, then two arcs meeting in a point
+    const spring = base - flip * h * 0.5;
+    ctx.moveTo(cx - hw, base);
+    ctx.lineTo(cx - hw, spring);
+    ctx.quadraticCurveTo(cx - hw, spring - flip * h * 0.36, cx, base - flip * h);
+    ctx.quadraticCurveTo(cx + hw, spring - flip * h * 0.36, cx + hw, spring);
+    ctx.lineTo(cx + hw, base);
+    ctx.closePath();
+  };
+  const step = 30;
+  const xs: number[] = [];
+  for (let x = w / 2 - step * 8; x <= w / 2 + step * 8; x += step) xs.push(x);
   ctx.save();
-  ctx.strokeStyle = KIT_GOLD;
-  ctx.globalAlpha = 0.3;
-  ctx.lineWidth = 0.9;
-  for (let x = w / 2 - 6 * 40; x <= w / 2 + 6 * 40; x += 40) {
+  // the reflections first, under the band: inverted arches, fading and rippling down
+  for (let row = 0; row < 3; row++) {
+    const y = bottom + 8 + row * 30;
+    ctx.fillStyle = `rgba(${NAVY_RGB},${(0.16 - row * 0.045).toFixed(3)})`;
+    for (const x of xs) {
+      ctx.beginPath();
+      arch(x + Math.sin(row * 1.7 + x * 0.05) * 2.5, y, 7 - row, 26 - row * 4, -1);
+      ctx.fill();
+    }
+  }
+  // the band, then the arches cut out of it in cream, each piped in gold
+  ctx.fillStyle = C.navy;
+  ctx.fillRect(0, top, w, bottom - top);
+  for (const x of xs) {
     ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, 600);
+    arch(x, bottom - 9, 8, 40);
+    ctx.fillStyle = FABRIC;
+    ctx.fill();
+    ctx.strokeStyle = KIT_GOLD;
+    ctx.lineWidth = 1.6;
     ctx.stroke();
   }
+  // gold piping along both edges
+  ctx.fillStyle = KIT_GOLD;
+  ctx.fillRect(0, top - 5, w, 2.4);
+  ctx.fillRect(0, bottom + 2.6, w, 2.4);
   ctx.restore();
 }
 
-function drawKitPattern(ctx: CanvasRenderingContext2D, w: number) {
-  const kind = kitPattern();
+/** The set-in sleeves (beyond the armhole line, as cut in drape.py), filled navy for the designs that have them. */
+function navySleeves(ctx: CanvasRenderingContext2D, w: number) {
+  ctx.save();
+  ctx.fillStyle = C.navy;
+  ctx.beginPath();
+  ctx.moveTo(84, 66);
+  ctx.lineTo(114, 198);
+  ctx.lineTo(80, 260);
+  ctx.lineTo(0, 260);
+  ctx.lineTo(0, 0);
+  ctx.lineTo(120, 0);
+  ctx.closePath();
+  ctx.moveTo(w - 84, 66);
+  ctx.lineTo(w - 114, 198);
+  ctx.lineTo(w - 80, 260);
+  ctx.lineTo(w, 260);
+  ctx.lineTo(w, 0);
+  ctx.lineTo(w - 120, 0);
+  ctx.closePath();
+  ctx.fill();
+  // gold piping down the armhole seam
+  ctx.strokeStyle = KIT_GOLD;
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(86, 62);
+  ctx.lineTo(115, 199);
+  ctx.moveTo(w - 86, 62);
+  ctx.lineTo(w - 115, 199);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Soft-edged cream panels behind the lettering, so the print reads perfectly on any design. */
+function quietZones(ctx: CanvasRenderingContext2D, side: "back" | "front", strength: number) {
+  const s = ctx.getTransform().a;
+  const zones: [number, number, number, number][] =
+    side === "back"
+      ? [
+          [96, 78, 320, 76], // the name
+          [142, 264, 228, 206], // the number
+        ]
+      : [
+          [146, 258, 220, 60], // the sponsor
+          [crestAt()[0] - 48, crestAt()[1] - 48, 96, 96], // the crest
+        ];
+  ctx.save();
+  ctx.globalAlpha = strength;
+  ctx.fillStyle = FABRIC;
+  // drawn far off the canvas with only their soft shadow falling here
+  ctx.shadowColor = FABRIC;
+  ctx.shadowBlur = 16 * s;
+  ctx.shadowOffsetX = 4000 * s;
+  for (const [x, y, w, h] of zones) {
+    ctx.beginPath();
+    ctx.roundRect(x - 4000, y, w, h, 18);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawKitPattern(ctx: CanvasRenderingContext2D, w: number, side: "back" | "front", kind: KitPattern = KIT_PATTERN) {
   if (kind === "reeds") drawReeds(ctx);
-  else if (kind === "ripple") drawRipple(ctx, w);
-  else if (kind === "jacquard") drawJacquard(ctx, w);
+  else if (kind === "canne") drawCanne(ctx, w, side);
+  else if (kind === "lago") drawLago(ctx, w);
+  else if (kind === "arco") drawArco(ctx, w);
   else {
     // fine tonal pinstripes, like the knit of a modern kit
     ctx.fillStyle = "rgba(19,34,87,0.025)";
     for (let x = 0; x < w; x += 10) ctx.fillRect(x, 0, 4, 600);
   }
+  if (kind === "canne" || kind === "lago" || kind === "arco") quietZones(ctx, side, kind === "canne" ? 0.78 : 0.85);
+  if (kind === "lago" || kind === "arco") navySleeves(ctx, w);
 }
 
 function drawShirt(
@@ -449,8 +640,8 @@ function drawShirt(
   v.addColorStop(1, "rgba(19,34,87,0.05)");
   ctx.fillStyle = v;
   ctx.fillRect(0, 0, w, 600);
-  // the kit's sublimated pattern
-  drawKitPattern(ctx, w);
+  // the kit's design
+  drawKitPattern(ctx, w, side);
   // the knit's grain, so the white isn't a flat, perfect fill
   const grain = knitPattern(ctx);
   if (grain) {
@@ -611,8 +802,12 @@ function drawShirt(
  */
 const CREST_THREAD = { shield: "#0a1546", field: "#142572", edge: "#8a7330", reed: "#957d36", letters: "#b89c4c", light: "#a88f42", deep: "#5a4a1c" };
 const CREST: [number, number, number] = [330, 170, 68];
+/** Where the crest sits: on Arco it moves up a little, clear of the band of arches. */
+function crestAt(): [number, number, number] {
+  return KIT_PATTERN === "arco" ? [CREST[0], ARCO_BAND.top - 42, CREST[2]] : CREST;
+}
 function drawFrontCrest(ctx: CanvasRenderingContext2D, colours: typeof CREST_THREAD, embroidered = true, grow = 1) {
-  const [x, y, size] = CREST;
+  const [x, y, size] = crestAt();
   drawCrestBadge(ctx, x, y, size * grow, { font: cormorantFamily(), embroidered, colours });
 }
 
