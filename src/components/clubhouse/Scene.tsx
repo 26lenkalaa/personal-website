@@ -24,6 +24,8 @@ import { Wear } from "./Wear";
 import { TrophyCabinet } from "./TrophyCabinet";
 import { Tunnel } from "./Tunnel";
 import { Whiteboard } from "./Whiteboard";
+import { whenLoaded } from "./loaders";
+import { type SurfaceName, useSurface } from "./surfaces";
 
 /** A spotlight aimed at a point in the room. */
 function Spot({
@@ -71,8 +73,11 @@ const SHELF_TARGET: [number, number, number] = [-4.3, 1.2, -2.2];
 const BOARD_TARGET: [number, number, number] = [4.35, 1.2, -1.3];
 
 /**
- * Compiles every shader in the background (where the browser supports it)
- * before the first frame, so the page doesn't freeze while they build.
+ * Once everything the room shows has loaded and is in the scene (whenLoaded:
+ * the models too, which each load on their own, see Optional), compiles every
+ * shader in the background (where the browser supports it) before the first
+ * frame, so the page doesn't freeze while they build and nothing pops in
+ * after the loader has gone.
  */
 function Warmup({ onReady, software }: { onReady: () => void; software: boolean }) {
   const gl = useThree((s) => s.gl);
@@ -80,10 +85,13 @@ function Warmup({ onReady, software }: { onReady: () => void; software: boolean 
   const camera = useThree((s) => s.camera);
   useEffect(() => {
     let alive = true;
-    // without a GPU, plain materials before compiling, or every shader is built twice
-    if (software) plainMaterials(scene);
-    gl.compileAsync(scene, camera)
-      .catch(() => undefined)
+    whenLoaded()
+      .then(() => {
+        if (!alive) return;
+        // without a GPU, plain materials before compiling, or every shader is built twice
+        if (software) plainMaterials(scene);
+        return gl.compileAsync(scene, camera).catch(() => undefined);
+      })
       .then(() => alive && onReady());
     return () => {
       alive = false;
@@ -91,6 +99,19 @@ function Warmup({ onReady, software }: { onReady: () => void; software: boolean 
   }, [gl, scene, camera, onReady, software]);
   return null;
 }
+
+/**
+ * Asks for one surface's maps (see surfaces.ts) as soon as the scene renders.
+ * The components that use them ask one after another (Room wants its light
+ * maps, then the carpet), so the carpet used to start downloading only once
+ * the light maps had arrived; each surface in its own boundary here, they
+ * all start at once, and the components find them loaded.
+ */
+function Prefetch({ surface }: { surface: SurfaceName }) {
+  useSurface(surface);
+  return null;
+}
+const SURFACES: SurfaceName[] = ["carpet", "plaster", "oak", "walnut", "vinyl"];
 
 // Where the room's reflections are captured from: the middle of the room, at eye height.
 const PROBE = new Vector3(0, 1.6, 1.5);
@@ -356,7 +377,12 @@ export default function Scene({ software = false }: { software?: boolean }) {
       ) : null}
       <color attach="background" args={[LOOK.sky]} />
       <fog attach="fog" args={[LOOK.sky, ...LOOK.fog]} />
-            <Suspense fallback={null}>
+      {SURFACES.map((surface) => (
+        <Suspense key={surface} fallback={null}>
+          <Prefetch surface={surface} />
+        </Suspense>
+      ))}
+      <Suspense fallback={null}>
         <Lights bounce={bounce} />
         <Room />
         <Wear />
