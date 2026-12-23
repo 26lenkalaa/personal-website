@@ -4,7 +4,30 @@ import { assetUrl } from "@/lib/assets";
 import { drawCrestBadge } from "@/lib/crest";
 import { useLoader } from "@react-three/fiber";
 import { useMemo } from "react";
-import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, MultiplyBlending, NoColorSpace, RepeatWrapping, SRGBColorSpace, type Texture } from "three";
+import {
+  AddEquation,
+  AdditiveBlending,
+  BufferGeometry,
+  CanvasTexture,
+  Color,
+  CustomBlending,
+  DataTexture,
+  DoubleSide,
+  DstColorFactor,
+  Float32BufferAttribute,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  MathUtils,
+  MultiplyBlending,
+  NoColorSpace,
+  OneFactor,
+  RepeatWrapping,
+  RGBAFormat,
+  SRGBColorSpace,
+  type Texture,
+  ZeroFactor,
+} from "three";
+import { DOWNLIGHTS } from "./Ceiling";
 import { rng, useCanvasTexture } from "./helpers";
 import { LIGHTMAP_DIR, LIGHTMAPS, lightmapIntensity } from "./lightmaps";
 import { LightmapLoader } from "./loaders";
@@ -15,9 +38,9 @@ import { tintFor, useSurface } from "./surfaces";
 /**
  * The room in use rather than fresh from the showroom: soft contact shadows
  * that settle the furniture and the loose kit onto the floor, and what's
- * woven into the carpet (the club-navy border and the crest in the middle),
- * plus the bench LED's glow on the pile. The floor itself stays pristine; the
- * wear is on the kit (muddy boots).
+ * woven into the carpet (the club-navy border, and the crest in its centre
+ * circle in the middle), plus the bench LED's glow and the downlights' pools
+ * on the pile. The floor itself stays pristine; the wear is on the kit (muddy boots).
  */
 
 let blob: CanvasTexture | null = null;
@@ -181,14 +204,39 @@ function CarpetBorder({ light }: { light: Texture }) {
   );
 }
 
-// The club crest woven into the carpet, centred in the open floor between the
-// bench and the overview camera: about 2 m across, the size a club lays its
-// centre-of-the-room crest, and big enough to anchor the overview's foreground
-// (the old 1.6 m one left a band of bare carpet under it); still in muted dyes,
-// so it sits in the carpet rather than shouting.
-const CREST = { width: 2.0, z: 0.85 };
+// The club crest woven into the carpet in the open floor between the bench and
+// the overview camera, about 2 m across (the size a club lays its
+// centre-of-the-room crest), inside a woven centre circle (CentreCircle); in
+// muted dyes, so it sits in the carpet rather than shouting. Set back towards
+// the bench (its top edge 1.5 m short of the bench run's floor glow), so the
+// circle's front edge (z 1.35) stays in frame on a short laptop screen
+// (1280x720), whose view of the floor ends at about z 2.3: further forward (it
+// was centred at z 0.85 and 3.1 m deep) the screen's bottom edge cut off the
+// bottom of the shield.
+const CREST = { width: 1.9, z: -0.32 };
 // dyed a shade darker than full brightness: muted, so it reads as tufted pile, not a decal
 const CREST_DYE = 0.42;
+// The crest is seen from the room view at a low, grazing angle, which squashes
+// it into a wide, flat badge; like a logo painted on a pitch for the broadcast
+// camera, it's laid out a little longer front to back. Only a little: the
+// circle round it shows the floor's perspective, so the eye reads the crest's
+// foreshortening as lying flat (at 1.3 it read as stretched, and was too deep
+// to fit the shorter screens).
+const CREST_STRETCH = 1.25;
+const CREST_DEPTH = CREST.width * 1.2 * CREST_STRETCH;
+
+// The woven centre circle round the crest, like the one round a pitch's centre
+// spot: a navy band edged in gold, in the crest's own dyes. It just clears the
+// shield's top corners and its point: its middle sits a little behind the
+// crest's (the shield is wide at the top and pointed at the foot), by
+// (w/2)^2 / (2 depth), which puts both the same distance from it.
+const RING_GAP = 0.09; // carpet between the shield and the circle (m)
+const RING_BAND = 0.16; // the band's width, gold edges included (m)
+const RING_Z = CREST.z - (CREST.width / 2) ** 2 / (2 * CREST_DEPTH);
+const RING_INNER = CREST.z + CREST_DEPTH / 2 - RING_Z + RING_GAP;
+const RING_OUTER = RING_INNER + RING_BAND;
+/** How far out from the back wall the woven crest and its circle reach (z, m): the camera keeps it in frame. */
+export const FLOOR_FRONT = RING_Z + RING_OUTER;
 
 /**
  * The club crest woven into the carpet (navy shield, gold rim and reeds, the
@@ -196,12 +244,8 @@ const CREST_DYE = 0.42;
  * (CarpetPile) runs over it like the rest of the carpet, so it reads as an
  * inlaid carpet crest rather than a sticker.
  */
-// The crest is seen from the room view at a low, grazing angle, which squashed
-// it into a wide, flat badge; like a logo painted on a pitch for the broadcast
-// camera, it's laid out stretched front to back so it reads in proportion.
-const CREST_STRETCH = 1.3;
 function FloorCrest({ light }: { light: Texture }) {
-  const h = CREST.width * 1.2 * CREST_STRETCH;
+  const h = CREST_DEPTH;
   const texture = useCanvasTexture(1000, Math.round(1200 * CREST_STRETCH), (ctx, w, ch) => {
     const serif = getComputedStyle(document.documentElement).getPropertyValue("--font-cormorant").trim() || "Georgia, serif";
     ctx.scale(1, CREST_STRETCH);
@@ -223,6 +267,80 @@ function FloorCrest({ light }: { light: Texture }) {
         lightMapIntensity={lightmapIntensity("shell-floor")}
         transparent
         depthWrite={false}
+        polygonOffset
+        polygonOffsetFactor={-2}
+      />
+    </mesh>
+  );
+}
+
+/**
+ * The centre circle (see RING_Z): an annulus on the floor, its texture a
+ * cross-section of the band (inner edge to outer), so the gold lines stay one
+ * even width all the way round and its edges are soft, not stair-stepped
+ * (they fade out over the texture's first and last texels). Lit like the crest
+ * by the floor's baked light (uv1), with the pile over it.
+ */
+function CentreCircle({ light }: { light: Texture }) {
+  const profile = useMemo(() => {
+    // 2.5 mm a texel across the band: a transparent texel at either end (in
+    // the gold's colour, so the soft edge doesn't darken), then gold, navy, gold
+    const N = 66;
+    const GOLD = [0xa8, 0x8d, 0x5e];
+    const NAVY = [0x18, 0x23, 0x4a];
+    const edge = Math.round((0.022 / RING_BAND) * (N - 2));
+    const data = new Uint8Array(N * 4);
+    for (let i = 0; i < N; i++) {
+      const inner = i > edge && i < N - 1 - edge;
+      data.set([...(inner ? NAVY : GOLD), i === 0 || i === N - 1 ? 0 : 255], i * 4);
+    }
+    const t = new DataTexture(data, N, 1, RGBAFormat);
+    t.colorSpace = SRGBColorSpace;
+    t.magFilter = LinearFilter;
+    t.minFilter = LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.anisotropy = 16;
+    t.needsUpdate = true;
+    return t;
+  }, []);
+  const geometry = useMemo(() => {
+    const SEGMENTS = 256;
+    const pos: number[] = [];
+    const uv: number[] = [];
+    const uv1: number[] = [];
+    const index: number[] = [];
+    for (let i = 0; i <= SEGMENTS; i++) {
+      const a = (i / SEGMENTS) * Math.PI * 2;
+      for (const [r, u] of [[RING_INNER, 0], [RING_OUTER, 1]]) {
+        const x = Math.cos(a) * r;
+        const z = RING_Z + Math.sin(a) * r;
+        pos.push(x, 0, z);
+        uv.push(u, i / SEGMENTS);
+        uv1.push((x + ROOM.HALF) / (ROOM.HALF * 2), (ROOM.FRONT - z) / DEPTH);
+      }
+      if (i < SEGMENTS) {
+        const k = i * 2;
+        index.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
+      }
+    }
+    const g = new BufferGeometry();
+    g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+    g.setAttribute("normal", new Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+    g.setAttribute("uv1", new Float32BufferAttribute(uv1, 2));
+    g.setIndex(index);
+    return g;
+  }, []);
+  return (
+    <mesh geometry={geometry} position-y={0.0025} renderOrder={-1} raycast={() => null}>
+      <meshBasicMaterial
+        map={profile}
+        color={[LIT * CREST_DYE, LIT * CREST_DYE, LIT * CREST_DYE]}
+        lightMap={light}
+        lightMapIntensity={lightmapIntensity("shell-floor")}
+        transparent
+        depthWrite={false}
+        side={DoubleSide}
         polygonOffset
         polygonOffsetFactor={-2}
       />
@@ -479,17 +597,94 @@ function LightShape() {
   );
 }
 
+/**
+ * The warm pool of light each downlight over the open floor throws on the
+ * carpet (the baked light has the room's main lights, not these): soft-edged,
+ * brightest under the light, so the carpet between the bench and the camera
+ * reads as a lit room's floor rather than one even grey, with the rhythm of
+ * the ceiling's grid on it. Laid over everything on the floor as a brightening
+ * multiplier (the carpet times 1 + the texture), so the pile shows through.
+ * (A single "2x multiply" layer that both darkens and brightens came out far
+ * too dark on some GPUs, so LightShape darkens and this brightens.)
+ */
+// the downlights over the open floor, not the rows along the walls (which light
+// the walls), nor the ones behind the overview's camera (whose pools would
+// only show as bright patches cut by the bottom of the screen)
+const DOWNLIGHT_POOLS = DOWNLIGHTS.filter(([x, z]) => Math.abs(x) < 3 && z > ROOM.BACK + 1 && z < 3);
+// how far each spreads (m), how much brighter its middle is, and its warmth
+// (the downlights' warm white over the carpet's cool grey; r, g, b)
+const POOL_RADIUS = 1.0;
+const POOL_GAIN = 0.7;
+const POOL_TINT = [1, 0.9, 0.72];
+// the patch of floor they fall on (x0, x1, z0, z1)
+const POOL_AREA = [-2.8, 2.8, ROOM.BACK + 1, 3];
+function DownlightPools() {
+  const [x0, x1, z0, z1] = POOL_AREA;
+  const tex = useMemo(() => {
+    const px = 24; // texels a metre
+    const w = Math.round((x1 - x0) * px);
+    const h = Math.round((z1 - z0) * px);
+    const data = new Uint8Array(w * h * 4);
+    for (let j = 0; j < h; j++) {
+      // (row 0 is the bottom of the texture: the plane's near edge)
+      const z = z1 - (j + 0.5) / px;
+      for (let i = 0; i < w; i++) {
+        const x = x0 + (i + 0.5) / px;
+        let pool = 0;
+        for (const [dx, dz] of DOWNLIGHT_POOLS) {
+          const d = Math.hypot(x - dx, z - dz) / POOL_RADIUS;
+          if (d < 1) pool += (1 - MathUtils.smoothstep(d, 0.1, 1)) ** 1.3;
+        }
+        const k = (j * w + i) * 4;
+        for (let c = 0; c < 3; c++) data[k + c] = Math.min(255, Math.round(POOL_GAIN * pool * POOL_TINT[c] * 255));
+        data[k + 3] = 255;
+      }
+    }
+    const t = new DataTexture(data, w, h, RGBAFormat);
+    // the levels are the factors themselves, not sRGB colours
+    t.colorSpace = NoColorSpace;
+    t.magFilter = LinearFilter;
+    t.minFilter = LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.needsUpdate = true;
+    return t;
+  }, [x0, x1, z0, z1]);
+  return (
+    <mesh position={[(x0 + x1) / 2, 0.0068, (z0 + z1) / 2]} rotation-x={-Math.PI / 2} renderOrder={5} raycast={() => null}>
+      <planeGeometry args={[x1 - x0, z1 - z0]} />
+      <meshBasicMaterial
+        map={tex}
+        transparent
+        // what's there x (1 + the texture); the alpha left as it is
+        blending={CustomBlending}
+        blendEquation={AddEquation}
+        blendSrc={DstColorFactor}
+        blendDst={OneFactor}
+        blendSrcAlpha={ZeroFactor}
+        blendDstAlpha={OneFactor}
+        depthWrite={false}
+        toneMapped={false}
+        fog={false}
+        polygonOffset
+        polygonOffsetFactor={-4}
+      />
+    </mesh>
+  );
+}
+
 export function Wear() {
   const lockersZ = ROOM.BACK + 0.25 + 0.06;
   const light = useFloorLight();
   return (
     <>
       <CarpetBorder light={light} />
+      <CentreCircle light={light} />
       <FloorCrest light={light} />
       {/* the pile only on carpet: on the polished floor it would hide the reflection */}
       {LOOK.floor !== "polished" && <CarpetPile />}
       <BenchGlow />
       <LightShape />
+      <DownlightPools />
       {/* the locker run and the bench in front of it */}
       <Contact x={0} z={lockersZ + 0.05} w={4.8} d={0.6} opacity={0.52} />
       <Contact x={0} z={lockersZ + 0.55} w={4.75} d={0.5} opacity={0.45} />

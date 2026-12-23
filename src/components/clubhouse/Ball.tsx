@@ -23,7 +23,9 @@ const R = 0.11;
 const BOUNDS = { minX: -4.1, maxX: 4.1, minZ: -3.9, maxZ: 1.9 };
 // Keep the ball this far inside the screen edges (normalized device coords).
 const EDGE = 0.9;
-const START = new Vector3(1.1, R, -0.3);
+// On the carpet inside the woven centre circle, in front of the crest's right
+// flank (clear of the crest itself, so the two don't merge into one shape).
+const START = new Vector3(1.2, R, 0.35);
 // The room's main overhead light (Scene.tsx), which throws the ball's shadow.
 const KEY = new Vector3(0, 3.3, 1.2);
 
@@ -196,6 +198,13 @@ export function Ball() {
           onClick={kick}
         >
           <MiniBall radius={R} castShadow={false} />
+          {/* an invisible shell round it, the one thing the pointer hits: over
+              the model's own panels, hover went off and on at every seam
+              between them, and the "Kick me" label and the cursor flickered */}
+          <mesh>
+            <sphereGeometry args={[R * 1.04, 16, 12]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+          </mesh>
         </group>
         {/* the underside's shade stays underneath while the ball rolls */}
         <mesh ref={undersideRef} raycast={() => null} renderOrder={2}>
