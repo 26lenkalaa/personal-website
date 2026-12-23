@@ -155,6 +155,12 @@ export function ClubhouseCanvas({ paths }: { /** every real page's path, as the 
   const [awake, setAwake] = useState(false);
   const readingOnly = landedOnPost && onPost && !awake;
   const wanted = hydrated && !onSimple && !notFound && !readingOnly;
+  // Left the room for the simple view before it had started (within its
+  // short wait for the page's own load): it starts now, hidden and paused
+  // there, so the way back is warm, as it is once the room is up.
+  const [wasWanted, setWasWanted] = useState(false);
+  if (wanted && !wasWanted) setWasWanted(true);
+  if (wasWanted && onSimple && !awake) setAwake(true);
   useEffect(() => {
     if (!wanted || awake) return;
     let idle = 0;

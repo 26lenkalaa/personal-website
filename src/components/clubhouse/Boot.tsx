@@ -49,7 +49,11 @@ type Colourway = Omit<BootStyle, "pose" | "kind" | "mud">;
 export const COLOURWAYS = {
   // navy fading to gold: mine
   clubhouse: { pattern: "fade", upper: "#132257", upper2: "#c9a55a", collar: "#0c1636", accent: "#c9a55a", sole: "#c9a55a", studs: "#f2f3f5", laces: "#f2f3f5" },
-  voltSurge: { pattern: "fade3", upper: "#d7ff2e", upper2: "#46f0a2", upper3: "#0b1022", collar: "#0b1022", accent: "#0b1022", sole: "#d7ff2e", studs: "#0b1022", laces: "#0b1022" },
+  // Lime through green to navy at the heel, in knit. It was highlighter
+  // yellow-green with a matching sole, the one neon thing in the room (Muse,
+  // twice): now a mossier lime and an emerald, still the loud pair, on a
+  // pale sole, so it sits under the bench with the others.
+  voltSurge: { knit: true, pattern: "fade3", upper: "#5f7f26", upper2: "#165c44", upper3: "#0b1022", collar: "#0b1022", accent: "#0b1022", sole: "#d9dcc8", studs: "#0b1022", laces: "#0b1022" },
   // Raspberry fading to plum at the heel, a knitted upper on an off-white
   // soleplate, with raspberry studs and a navy knit collar. It was candy pink
   // all over (collar, sole and studs too), which from the room read as a pair
@@ -276,19 +280,19 @@ function paintKnit(ctx: CanvasRenderingContext2D) {
   // heathered yarn: fine light and dark flecks
   for (let i = 0; i < 6000; i++) {
     const light = r() < 0.45;
-    ctx.fillStyle = light ? `rgba(255,232,244,${0.06 + r() * 0.08})` : `rgba(30,6,22,${0.08 + r() * 0.1})`;
+    ctx.fillStyle = light ? `rgba(250,244,240,${0.06 + r() * 0.08})` : `rgba(18,12,20,${0.08 + r() * 0.1})`; // (neutral: any yarn colour)
     ctx.fillRect(r() * 512, r() * 256, 1 + r() * 2.5, 1 + r());
   }
   // ribs raking back from the toe, about 8 mm apart
   for (let x = -270; x < 560; x += 15) {
     ctx.lineWidth = 6;
-    ctx.strokeStyle = "rgba(24,4,18,0.13)";
+    ctx.strokeStyle = "rgba(16,10,16,0.13)";
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x + 150, 256);
     ctx.stroke();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = "rgba(255,228,242,0.08)";
+    ctx.strokeStyle = "rgba(250,244,240,0.08)";
     ctx.beginPath();
     ctx.moveTo(x + 7, 0);
     ctx.lineTo(x + 157, 256);
@@ -296,16 +300,16 @@ function paintKnit(ctx: CanvasRenderingContext2D) {
   }
   // the strike zone over the forefoot: a tighter, darker knit in a soft-edged panel
   const zone = ctx.createRadialGradient(370, 120, 10, 370, 120, 120);
-  zone.addColorStop(0, "rgba(40,6,28,0.2)");
-  zone.addColorStop(1, "rgba(40,6,28,0)");
+  zone.addColorStop(0, "rgba(20,12,20,0.2)");
+  zone.addColorStop(1, "rgba(20,12,20,0)");
   ctx.fillStyle = zone;
   ctx.fillRect(220, 0, 292, 256);
   // deeper where the upper meets the sole, lighter along the top line
   const tone = ctx.createLinearGradient(0, 0, 0, 256);
-  tone.addColorStop(0, "rgba(24,4,18,0.45)");
-  tone.addColorStop(0.25, "rgba(24,4,18,0)");
-  tone.addColorStop(0.65, "rgba(255,240,248,0)");
-  tone.addColorStop(1, "rgba(255,240,248,0.12)");
+  tone.addColorStop(0, "rgba(16,10,16,0.45)");
+  tone.addColorStop(0.25, "rgba(16,10,16,0)");
+  tone.addColorStop(0.65, "rgba(250,244,240,0)");
+  tone.addColorStop(1, "rgba(250,244,240,0.12)");
   ctx.fillStyle = tone;
   ctx.fillRect(0, 0, 512, 256);
 }
@@ -366,7 +370,7 @@ function getKnitRelief() {
  * there is (Scene.tsx), and the painted knit carries the texture. (The relief
  * needs the part's unwrap: the collar has none, so it gets the sheen alone.)
  */
-function knitUpper(src: MeshStandardMaterial, relief: boolean) {
+function knitUpper(src: MeshStandardMaterial, relief: boolean, yarn: string) {
   const base = { name: src.name, color: src.color.clone(), map: src.map, side: src.side, roughness: 0.72, metalness: 0 };
   if (isSoftwareRenderer()) {
     const plain = src.clone();
@@ -376,11 +380,11 @@ function knitUpper(src: MeshStandardMaterial, relief: boolean) {
   return new MeshPhysicalMaterial({
     ...base,
     ...(relief ? { normalMap: getKnitRelief(), normalScale: new Vector2(0.35, 0.35) } : {}),
-    // the yarn's own colour, lifted: raspberry on the upper (whose colour is in
-    // its map), navy on the collar
+    // the yarn's own colour, lifted: the upper's (whose colour is in its map,
+    // so it's passed in), the collar's from its material
     sheen: 0.45,
     sheenRoughness: 0.5,
-    sheenColor: src.map ? new Color(0.5, 0.28, 0.44) : src.color.clone().multiplyScalar(2.2),
+    sheenColor: src.map ? new Color(yarn).lerp(new Color(1, 1, 1), 0.25) : src.color.clone().multiplyScalar(2.2),
   });
 }
 
@@ -421,7 +425,7 @@ function buildBoot(scene: Object3D, style: BootStyle) {
         }
       }
       // the knit collar's yarn too, so the sock and the upper read as one knitted piece
-      if (style.knit && (mat.name === "Upper" || mat.name === "Collar")) mat = knitUpper(mat, !!mesh.geometry.attributes.uv);
+      if (style.knit && (mat.name === "Upper" || mat.name === "Collar")) mat = knitUpper(mat, !!mesh.geometry.attributes.uv, style.upper);
       if (style.mud) {
         if (mat.name === "Sole" || mat.name === "Soleplate" || mat.name === "Studs") mat.color.lerp(MUD, 0.9);
         if (mat.name === "Heel" || mat.name === "Collar") mat.color.lerp(MUD, 0.25);
