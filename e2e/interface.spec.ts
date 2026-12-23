@@ -128,6 +128,16 @@ test.describe("Escape", () => {
     await expect(page).toHaveURL(ROOM);
     await page.keyboard.press("ArrowRight");
     await expect(page).toHaveURL(/\/about\/?$/);
+
+    // and on a project's card, which flips between projects with the arrows
+    await page.goto("projects/tabet/");
+    await waitForRoom(page);
+    await expect(page.getByRole("link", { name: "Back to the room" }).last()).toBeVisible();
+    for (const mod of ["Alt", "Meta", "Control", "Shift"]) await page.keyboard.press(`${mod}+ArrowRight`);
+    await page.waitForTimeout(1000);
+    await expect(page).toHaveURL(/\/projects\/tabet\/?$/);
+    await page.keyboard.press("ArrowRight");
+    await expect(page).not.toHaveURL(/\/projects\/tabet\/?$/);
   });
 
   test("goes back to the room from an unknown address", async ({ page }) => {

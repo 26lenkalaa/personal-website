@@ -126,6 +126,9 @@ export function FocusCard({
     const onKey = (e: KeyboardEvent) => {
       // An open enlarged view handles its own keys (Escape closes it).
       if (document.querySelector("dialog[open]")) return;
+      // Alt/Cmd + an arrow is the browser's Back or Forward: leave it to the
+      // browser, or the card and the history would go different ways.
+      if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
       if (e.key === "Escape") {
         // Straight back, even with the card expanded: collapsing it first
         // took a second press, and a press that leaves the camera where it
