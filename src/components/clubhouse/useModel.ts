@@ -5,8 +5,20 @@ import { useLoader } from "@react-three/fiber";
 import { type BufferGeometry, type Material, Matrix4, Mesh, MeshBasicMaterial, type MeshStandardMaterial, type Object3D, type Texture } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { assetUrl } from "@/lib/assets";
-import { BAKED_PROPS, LIGHTMAP_DIR, PROP_LIGHT } from "./lightmaps";
-import { PropLightmapLoader, useGLB } from "./loaders";
+import { BAKED_PROPS, LIGHTMAP_DIR, LIGHTMAPS, PROP_LIGHT } from "./lightmaps";
+import { LightmapLoader, PropLightmapLoader, useGLB } from "./loaders";
+
+const propLightmap = (group: string) => assetUrl(`${LIGHTMAP_DIR}/props/${group}.webp`);
+/** The room shell's light maps, in the one list Room and Wear load them as (one cache entry). */
+export const shellLightmaps = LIGHTMAPS.map((n) => assetUrl(`${LIGHTMAP_DIR}/${n}.webp`));
+
+// Every light map starts downloading with the models, as soon as the room's
+// code runs. A prop's map used to wait until its model had arrived (useModel
+// asks for the model first, and that suspends), and the shell's until the
+// component asking had rendered: the last of them came in a second after
+// everything else on a slow connection.
+useLoader.preload(LightmapLoader, shellLightmaps);
+for (const group of BAKED_PROPS) useLoader.preload(PropLightmapLoader, [propLightmap(group)]);
 
 /**
  * A model from public/models (made in Blender, see blender/), cloned so each
@@ -28,7 +40,7 @@ export function useModel(
   { merge = false, light }: { merge?: boolean; light?: string } = {},
 ) {
   const { scene } = useGLB(assetUrl(`/models/${file}`));
-  const [lightMap] = useLoader(PropLightmapLoader, light && BAKED_PROPS.has(light) ? [assetUrl(`${LIGHTMAP_DIR}/props/${light}.webp`)] : []);
+  const [lightMap] = useLoader(PropLightmapLoader, light && BAKED_PROPS.has(light) ? [propLightmap(light)] : []);
   return useMemo(() => {
     const o = scene.clone(true);
     if (light) o.name = `bake:${light}`;

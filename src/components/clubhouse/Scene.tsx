@@ -8,7 +8,7 @@ import { BrightnessContrast, DepthOfField, EffectComposer, HueSaturation, SMAA, 
 import { ToneMappingMode, type DepthOfFieldEffect } from "postprocessing";
 import { useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { MeshLambertMaterial, type MeshStandardMaterial, PMREMGenerator, Vector3, type Material, type Mesh, type Object3D, type SpotLight, type Texture, type WebGLRenderTarget } from "three";
+import { type Camera, MeshLambertMaterial, type MeshStandardMaterial, PMREMGenerator, Vector3, type Material, type Mesh, type Object3D, type SpotLight, type Texture, type WebGLRenderer, WebGLRenderTarget } from "three";
 import { homeView, stationIndex } from "@/content/stations";
 import { LOOK } from "./looks";
 import { PrintEffect } from "./PrintEffect";
@@ -24,6 +24,8 @@ import { Wear } from "./Wear";
 import { TrophyCabinet } from "./TrophyCabinet";
 import { Tunnel } from "./Tunnel";
 import { Whiteboard } from "./Whiteboard";
+import { arrivals, whenLoaded } from "./loaders";
+import { type SurfaceName, useSurface } from "./surfaces";
 
 /** A spotlight aimed at a point in the room. */
 function Spot({
@@ -70,9 +72,31 @@ const FLOOR_TARGET: [number, number, number] = [0, 0, 0.5];
 const SHELF_TARGET: [number, number, number] = [-4.3, 1.2, -2.2];
 const BOARD_TARGET: [number, number, number] = [4.35, 1.2, -1.3];
 
+// The room is drawn into the effects chain's buffer, not straight onto the
+// page, and three builds each shader differently for the two (no tone mapping
+// or sRGB output inside the chain). Compiled for the page, as it was, every
+// shader was built a second time, synchronously, on the first frame (53 of
+// them, about a quarter of a second on a GPU and far longer without one).
+let compileTarget: WebGLRenderTarget | undefined;
+function compileForEffects(gl: WebGLRenderer, scene: Object3D, camera: Camera) {
+  compileTarget ??= new WebGLRenderTarget(1, 1);
+  const previous = gl.getRenderTarget();
+  gl.setRenderTarget(compileTarget);
+  // compileAsync builds every program before it first waits, so the target can be put back at once
+  const done = gl.compileAsync(scene, camera).then(
+    () => undefined,
+    () => undefined,
+  );
+  gl.setRenderTarget(previous);
+  return done;
+}
+
 /**
- * Compiles every shader in the background (where the browser supports it)
- * before the first frame, so the page doesn't freeze while they build.
+ * Once everything the room shows has loaded and is in the scene (whenLoaded:
+ * the models too, which each load on their own, see Optional), compiles every
+ * shader in the background (where the browser supports it) before the first
+ * frame, so the page doesn't freeze while they build and nothing pops in
+ * after the loader has gone.
  */
 function Warmup({ onReady, software }: { onReady: () => void; software: boolean }) {
   const gl = useThree((s) => s.gl);
@@ -80,17 +104,52 @@ function Warmup({ onReady, software }: { onReady: () => void; software: boolean 
   const camera = useThree((s) => s.camera);
   useEffect(() => {
     let alive = true;
-    // without a GPU, plain materials before compiling, or every shader is built twice
-    if (software) plainMaterials(scene);
-    gl.compileAsync(scene, camera)
-      .catch(() => undefined)
+    // On a GPU, shaders are built for whatever has arrived while the rest
+    // still downloads (checked every 300 ms, when something new is in), so
+    // little is left once it all has: compiling, then reading each finished
+    // program's settings back from the GPU, the slowest part of the first
+    // frame. (Not without a GPU, where materials are swapped for plainer ones first.)
+    let busy = false;
+    let seen = -1;
+    const prepare = () => {
+      if (busy) return Promise.resolve();
+      busy = true;
+      seen = arrivals();
+      return compileForEffects(gl, scene, camera).then(() => {
+        for (const program of gl.info.programs ?? []) program.getUniforms();
+        busy = false;
+      });
+    };
+    const early = software ? undefined : setInterval(() => arrivals() !== seen && prepare(), 300);
+    whenLoaded()
+      .then(() => {
+        clearInterval(early);
+        if (!alive) return;
+        // without a GPU, plain materials before compiling, or every shader is built twice
+        if (software) plainMaterials(scene);
+        return software ? compileForEffects(gl, scene, camera) : prepare();
+      })
       .then(() => alive && onReady());
     return () => {
       alive = false;
+      clearInterval(early);
     };
   }, [gl, scene, camera, onReady, software]);
   return null;
 }
+
+/**
+ * Asks for one surface's maps (see surfaces.ts) as soon as the scene renders.
+ * The components that use them ask one after another (Room wants its light
+ * maps, then the carpet), so the carpet used to start downloading only once
+ * the light maps had arrived; each surface in its own boundary here, they
+ * all start at once, and the components find them loaded.
+ */
+function Prefetch({ surface }: { surface: SurfaceName }) {
+  useSurface(surface);
+  return null;
+}
+const SURFACES: SurfaceName[] = ["carpet", "plaster", "oak", "walnut", "vinyl"];
 
 // Where the room's reflections are captured from: the middle of the room, at eye height.
 const PROBE = new Vector3(0, 1.6, 1.5);
@@ -356,7 +415,12 @@ export default function Scene({ software = false }: { software?: boolean }) {
       ) : null}
       <color attach="background" args={[LOOK.sky]} />
       <fog attach="fog" args={[LOOK.sky, ...LOOK.fog]} />
-            <Suspense fallback={null}>
+      {SURFACES.map((surface) => (
+        <Suspense key={surface} fallback={null}>
+          <Prefetch surface={surface} />
+        </Suspense>
+      ))}
+      <Suspense fallback={null}>
         <Lights bounce={bounce} />
         <Room />
         <Wear />

@@ -1,8 +1,8 @@
 "use client";
 
 import { type ThreeElements } from "@react-three/fiber";
-import { Optional } from "./Optional";
-import { preloadModel, useModel } from "./useModel";
+import { Later, Optional } from "./Optional";
+import { useModel } from "./useModel";
 
 /*
  * What each player keeps in his locker besides the matchday shirt: a second
@@ -14,8 +14,8 @@ import { preloadModel, useModel } from "./useModel";
 // locker-local landmarks (see locker.glb)
 const SHELF_TOP = 1.8725;
 
-const MODELS = ["shinpads.glb", "headphones.glb", "cap.glb"];
-MODELS.forEach(preloadModel);
+// The shelf kit arrives just after the room is revealed (about 100 KB the
+// first view needn't wait for), so these models aren't preloaded.
 
 
 function Model({ file, tweak, ...props }: { file: string; tweak?: Parameters<typeof useModel>[1] } & ThreeElements["group"]) {
@@ -40,7 +40,9 @@ function Model({ file, tweak, ...props }: { file: string; tweak?: Parameters<typ
 export function ShelfHeadphones() {
   return (
     <Optional>
-      <Model file="headphones.glb" position={[0.16, SHELF_TOP, 0]} rotation-y={0.4} />
+      <Later>
+        <Model file="headphones.glb" position={[0.16, SHELF_TOP, 0]} rotation-y={0.4} />
+      </Later>
     </Optional>
   );
 }
@@ -48,7 +50,9 @@ export function ShelfHeadphones() {
 export function Cap() {
   return (
     <Optional>
-      <Model file="cap.glb" position={[0.15, SHELF_TOP, 0]} rotation-y={-0.5} />
+      <Later>
+        <Model file="cap.glb" position={[0.15, SHELF_TOP, 0]} rotation-y={-0.5} />
+      </Later>
     </Optional>
   );
 }
@@ -68,7 +72,9 @@ export function Cap() {
 export function ShelfShinPads() {
   return (
     <Optional>
-      <Model file="shinpads.glb" position={[0.14, SHELF_TOP, -0.06]} />
+      <Later>
+        <Model file="shinpads.glb" position={[0.14, SHELF_TOP, -0.06]} />
+      </Later>
     </Optional>
   );
 }

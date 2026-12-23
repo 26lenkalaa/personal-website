@@ -333,7 +333,8 @@ function BootSetModel({ boots }: { boots: PlacedBoot[] }) {
   const speed = useGLB(FILES.speed).scene;
   const control = useGLB(FILES.control).scene;
   const classic = useGLB(FILES.classic).scene;
-  const legacy = useGLB(LEGACY).scene;
+  // the old model only if a boot here needs it (none does now): a 50 KB download otherwise wasted
+  const legacy = useGLB(boots.some((b) => !b.style.kind) ? LEGACY : FILES.speed).scene;
   const object = useMemo(() => {
     const scenes: Record<BootKind | "legacy", Object3D> = { speed, control, classic, legacy };
     const root = new Group();
@@ -356,5 +357,4 @@ function BootSetModel({ boots }: { boots: PlacedBoot[] }) {
   return <primitive object={object} />;
 }
 
-useGLB.preload(LEGACY);
 for (const file of Object.values(FILES)) useGLB.preload(file);
