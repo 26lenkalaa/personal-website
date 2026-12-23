@@ -51,8 +51,8 @@ function useStillRoom() {
  * differed from the server's HTML (React error #418).
  */
 function useRoute(paths: string[]) {
-  // "/about/index.html" is /about/ too: the HUD looks the same at either
-  const path = usePath().replace(/\/index\.html$/, "") || "/";
+  // ("/about/index.html" is /about/ too: usePath reads it as /about)
+  const path = usePath();
   const hydrated = useHydrated();
   const known = paths.includes(path);
   const index = stationIndex(path);
@@ -64,6 +64,8 @@ function useRoute(paths: string[]) {
     focused: index >= 0,
     /** the simple view and a blog post are pages of their own, with their own way back */
     ownPage: known && (path === "/simple" || /^\/blog\/[^/]+$/.test(path)),
+    /** not a page of the site: a card says so, over the overview's still */
+    notFound: !known,
   };
 }
 
@@ -273,7 +275,7 @@ const dockLink =
  * lobby. Drawn after the page, so Tab goes corner, card, then this bar.
  */
 export function HUDDock({ paths }: Props) {
-  const { path: pathname, settled, index, focused, ownPage } = useRoute(paths);
+  const { path: pathname, settled, index, focused, ownPage, notFound } = useRoute(paths);
   const roomReady = useRoomReady();
   const noWebGL = useNoWebGL();
   const stillRoom = useStillRoom();
@@ -331,7 +333,10 @@ export function HUDDock({ paths }: Props) {
               // Phones, and windows too short for the team sheet (a phone on
               // its side), get the link bar instead. So does a browser without
               // WebGL, where the team sheet (which waits for the room) never comes.
-              className={`flex-col items-center gap-3 upright:w-full upright:gap-2.5 ${noWebGL ? "flex" : "hidden max-md:flex [@media(max-height:639px)]:flex"}`}
+              // Under a not-found page's card (on a phone's side, the full
+              // height on the right), the bar keeps to the bottom-left corner,
+              // as it does on a spot's page: centred, the card hid its last links.
+              className={`flex-col items-center gap-3 upright:w-full upright:gap-2.5 ${noWebGL ? "flex" : "hidden max-md:flex [@media(max-height:639px)]:flex"} ${notFound ? "sideways:mr-auto" : ""}`}
             >
               {/* Only over the room itself: not on a "not found" page (its card
                   sits here), nor over the still of a room that can't be drawn.

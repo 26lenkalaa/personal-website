@@ -124,8 +124,8 @@ export function ClubhouseCanvas({ paths }: { /** every real page's path, as the 
   const onSimple = pathname === "/simple";
   // Any other address isn't a page: GitHub Pages answers it with 404.html.
   // Its card stands on the overview's still, and the room starts on the way
-  // back to it, not under the card. ("/about/index.html" is /about/.)
-  const notFound = !paths.includes(pathname.replace(/\/index\.html$/, "") || "/");
+  // back to it, not under the card. ("/about/index.html" is /about/: see usePath.)
+  const notFound = !paths.includes(pathname);
   // Every page but the overview has a card over the room (a blog post covers it).
   const withCard = pathname !== "/";
   // A blog post opened straight from a link (a shared post) is read on its
@@ -155,6 +155,12 @@ export function ClubhouseCanvas({ paths }: { /** every real page's path, as the 
   const [awake, setAwake] = useState(false);
   const readingOnly = landedOnPost && onPost && !awake;
   const wanted = hydrated && !onSimple && !notFound && !readingOnly;
+  // Left the room for the simple view before it had started (within its
+  // short wait for the page's own load): it starts now, hidden and paused
+  // there, so the way back is warm, as it is once the room is up.
+  const [wasWanted, setWasWanted] = useState(false);
+  if (wanted && !wasWanted) setWasWanted(true);
+  if (wasWanted && onSimple && !awake) setAwake(true);
   useEffect(() => {
     if (!wanted || awake) return;
     let idle = 0;

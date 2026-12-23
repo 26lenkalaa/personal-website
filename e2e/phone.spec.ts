@@ -247,4 +247,17 @@ test.describe("on its side (844x390)", () => {
       }
     });
   }
+
+  // An unknown address: the 404 card stands on the right as a spot's does, and
+  // the link bar keeps to the bottom-left corner. (Centred, as in the
+  // overview, the card hid its Blog and Contact links.)
+  test("a not-found page's card leaves the whole link bar in view", async ({ page }) => {
+    await page.goto("no-such-page/");
+    const card = (await (await settledCard(page)).boundingBox())!;
+    const bar = page.getByRole("navigation", { name: "Sections" });
+    for (const link of await bar.getByRole("link").all()) {
+      const box = (await link.boundingBox())!;
+      expect(box.x + box.width, `${await link.textContent()} clear of the card`).toBeLessThanOrEqual(card.x);
+    }
+  });
 });
