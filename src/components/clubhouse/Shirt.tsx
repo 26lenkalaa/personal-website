@@ -252,7 +252,9 @@ const NAME_Y = 66 + (NUMBER_Y - NUMBER_H / 2 - 66) * 0.25;
  * cuffs and collar tipped in gold.
  */
 export type KitPattern = "canne" | "lago" | "arco" | "reeds" | "none";
-export const KIT_PATTERN: KitPattern = "canne";
+// Arco won a three-reviewer panel 2-1 (fan and clarity reviewers; the art director
+// preferred "lago") on 2026-12-23, refined with their notes. Others stay switchable.
+export const KIT_PATTERN: KitPattern = "arco";
 
 /** The tonal ink: a warm grey-brown that, laid thinly over the cream, reads as a darker cream. */
 const INK = "112,98,70";
@@ -492,7 +494,9 @@ function drawLago(ctx: CanvasRenderingContext2D, w: number) {
  * Venetian arches, gold-piped, and below it their reflections, faint and
  * rippling, as on a canal at dusk.
  */
-const ARCO_BAND = { top: 176, bottom: 238 };
+// Thinner than first drawn and set midway between the name and the number, so
+// both keep clear air (the reviewers found the name cramped against it).
+const ARCO_BAND = { top: 180, bottom: 233 };
 function drawArco(ctx: CanvasRenderingContext2D, w: number) {
   const { top, bottom } = ARCO_BAND;
   const arch = (cx: number, base: number, hw: number, h: number, flip = 1) => {
@@ -505,34 +509,47 @@ function drawArco(ctx: CanvasRenderingContext2D, w: number) {
     ctx.lineTo(cx + hw, base);
     ctx.closePath();
   };
-  const step = 30;
+  // fewer, wider arches: about seven across the back, so from the room they read
+  // as arches rather than a row of teeth (and don't shimmer as the camera drifts)
+  const step = 46;
   const xs: number[] = [];
-  for (let x = w / 2 - step * 8; x <= w / 2 + step * 8; x += step) xs.push(x);
+  for (let x = w / 2 - step * 5; x <= w / 2 + step * 5; x += step) xs.push(x);
   ctx.save();
-  // the reflections first, under the band: inverted arches, fading and rippling down
-  for (let row = 0; row < 3; row++) {
-    const y = bottom + 8 + row * 30;
-    ctx.fillStyle = `rgba(${NAVY_RGB},${(0.16 - row * 0.045).toFixed(3)})`;
-    for (const x of xs) {
-      ctx.beginPath();
-      arch(x + Math.sin(row * 1.7 + x * 0.05) * 2.5, y, 7 - row, 26 - row * 4, -1);
-      ctx.fill();
-    }
+  // one faint reflection under the band, as on a canal at dusk (kept clear of the number)
+  ctx.fillStyle = `rgba(${NAVY_RGB},0.09)`;
+  for (const x of xs) {
+    ctx.beginPath();
+    arch(x + Math.sin(x * 0.05) * 2, bottom + 9, 10, 18, -1);
+    ctx.fill();
   }
   // the band, then the arches cut out of it in cream, each piped in gold
   ctx.fillStyle = C.navy;
   ctx.fillRect(0, top, w, bottom - top);
   for (const x of xs) {
     ctx.beginPath();
-    arch(x, bottom - 9, 8, 40);
+    arch(x, bottom - 7, 13, 37);
     ctx.fillStyle = FABRIC;
     ctx.fill();
     ctx.strokeStyle = KIT_GOLD;
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.8;
     ctx.stroke();
   }
-  // gold piping along both edges
+  // the columns between the arches are reeds: a slim gold stalk with its head,
+  // after the three reeds of the club crest ("man is but a thinking reed")
+  ctx.strokeStyle = KIT_GOLD;
   ctx.fillStyle = KIT_GOLD;
+  ctx.lineWidth = 1.6;
+  for (const x of xs.slice(0, -1)) {
+    const px = x + step / 2;
+    ctx.beginPath();
+    ctx.moveTo(px, bottom - 4);
+    ctx.lineTo(px, top + 16);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(px, top + 11, 2.3, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // gold piping along both edges
   ctx.fillRect(0, top - 5, w, 2.4);
   ctx.fillRect(0, bottom + 2.6, w, 2.4);
   ctx.restore();
@@ -804,7 +821,8 @@ const CREST_THREAD = { shield: "#0a1546", field: "#142572", edge: "#8a7330", ree
 const CREST: [number, number, number] = [330, 170, 68];
 /** Where the crest sits: on Arco it moves up a little, clear of the band of arches. */
 function crestAt(): [number, number, number] {
-  return KIT_PATTERN === "arco" ? [CREST[0], ARCO_BAND.top - 42, CREST[2]] : CREST;
+  // a clear gap between the crest's point and the band's top piping
+  return KIT_PATTERN === "arco" ? [CREST[0], ARCO_BAND.top - 52, CREST[2]] : CREST;
 }
 function drawFrontCrest(ctx: CanvasRenderingContext2D, colours: typeof CREST_THREAD, embroidered = true, grow = 1) {
   const [x, y, size] = crestAt();
