@@ -28,6 +28,18 @@ test.describe("the first paint", () => {
     });
   }
 
+  // The hint over the room is the home page's largest text: added only once
+  // the room was up, it held phones' Largest Contentful Paint back until then.
+  test("the home page's hint is in its HTML, shown before the room is up", async ({ request, page, isMobile }) => {
+    const html = await (await request.get("")).text();
+    expect(html).toContain("Tap anything · Drag to look around");
+    if (!isMobile) return; // desktops get the team sheet instead
+    await page.route(/\.js(\?|$)/, (route) => route.abort());
+    await page.goto("");
+    // (worded for the pointer: click, tap, or tap-and-drag upright)
+    await expect(page.locator("p", { hasText: /anything in the room|Tap anything/ }).first()).toBeVisible();
+  });
+
   test("a deep link shows its picture before the page's code has run", async ({ page, isMobile }) => {
     // no code at all: what's on screen is the page's HTML alone
     await page.route(/\.js(\?|$)/, (route) => route.abort());
