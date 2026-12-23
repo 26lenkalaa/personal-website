@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Arrow } from "@/components/Arrow";
 import { useNoWebGL } from "@/components/HUD";
+import { useRoomReady } from "@/lib/roomReady";
 
 type NavLink = { href: string; label: string };
 
@@ -18,6 +19,9 @@ function subscribeUpright(onChange: () => void) {
   return () => query.removeEventListener("change", onChange);
 }
 const useUpright = () => useSyncExternalStore(subscribeUpright, () => window.matchMedia(UPRIGHT).matches, () => false);
+const never = () => () => {};
+/** False in the page's HTML and while it hydrates, true from then on. */
+const useHydrated = () => useSyncExternalStore(never, () => true, () => false);
 // how far a finger moves up or down the card's top to open or close it (px)
 const SWIPE_PX = 24;
 
@@ -41,7 +45,8 @@ type Props = {
 
 /**
  * The small card that appears beside an object once the camera has zoomed in.
- * It waits for the camera to arrive before showing up.
+ * Opened in the room, it waits for the camera to arrive before showing up;
+ * arriving on its page, it's there from the first paint.
  */
 export function FocusCard({
   eyebrow,
@@ -54,6 +59,15 @@ export function FocusCard({
   next,
 }: Props) {
   const router = useRouter();
+  // How the card comes in, decided once. Arriving on its page (its HTML,
+  // then hydrating), it's simply there from the first paint, while the room
+  // loads behind it: waiting for a camera move that isn't happening only
+  // kept it hidden. Opened in the room, it slides in once the camera has
+  // arrived (0.8 s), or at once while the room is still loading.
+  const hydrated = useHydrated();
+  const roomReady = useRoomReady();
+  const [entrance] = useState<"none" | "now" | "camera">(() => (!hydrated ? "none" : roomReady ? "camera" : "now"));
+  const delay = entrance === "camera" ? 0.8 : 0;
   // Without WebGL there's no room behind the card: it stands on a plain
   // background, in the middle, and says where everything is.
   const noWebGL = useNoWebGL();
@@ -160,11 +174,12 @@ export function FocusCard({
           layout={!sheet}
           // Slides in with a slight tilt that straightens as it lands, with a
           // little spring at the end; a phone's sheet rises from the dock.
-          initial={sheet ? { opacity: 0, y: 28 } : { opacity: 0, x: 28, y: 6, rotate: 1.6 }}
+          // (Arriving on the page, it starts where it lands: see `entrance`.)
+          initial={entrance === "none" ? false : sheet ? { opacity: 0, y: 28 } : { opacity: 0, x: 28, y: 6, rotate: 1.6 }}
           animate={{ opacity: 1, x: 0, y: 0, rotate: 0 }}
           transition={{
-            opacity: { duration: 0.35, delay: 0.8 },
-            default: { type: "spring", stiffness: 210, damping: 20, delay: 0.8 },
+            opacity: { duration: 0.35, delay },
+            default: { type: "spring", stiffness: 210, damping: 20, delay },
             layout: { type: "spring", stiffness: 260, damping: 28 },
           }}
           // (its place and size on each kind of screen: .focus-card in globals.css)

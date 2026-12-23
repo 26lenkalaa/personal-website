@@ -8,7 +8,8 @@ import { waitForRoom } from "./helpers";
 test.describe("loading reliability", () => {
   test.skip(({ browserName, isMobile }) => browserName !== "chromium" || isMobile, "desktop Chromium only");
 
-  const broken = (page: Page) => page.getByText("The room didn't load properly");
+  // (a room that failed gives way to the still, with a note saying so)
+  const broken = (page: Page) => page.locator("[data-room-fallback]");
 
   /** Fails requests for `file` (all of them, or only the first) and counts them. */
   async function failRequests(page: Page, file: string, onlyFirst: boolean) {

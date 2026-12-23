@@ -5,8 +5,9 @@ import { Arrow } from "@/components/Arrow";
 
 export const metadata: Metadata = { title: "Page not found" };
 
-// Any unknown address: the room stays in the background, with a card that says
-// so plainly and offers both ways in.
+// Any unknown address: a card that says so plainly and offers both ways in,
+// on the still of the room's overview. The room itself doesn't start under it
+// (see ClubhouseCanvas); "Back to the room" brings it up.
 export default function NotFound() {
   return (
     <FocusCard eyebrow="404" title="This page isn't here">

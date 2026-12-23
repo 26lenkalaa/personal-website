@@ -81,7 +81,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="bg-night font-sans text-lily">
         <noscript dangerouslySetInnerHTML={{ __html: `<style>${noScriptStyle}</style><div class="fixed inset-0 z-[1] bg-night"></div>` }} />
         <Providers>
-          <ClubhouseCanvas />
+          {/* (the paths: any other address is a not-found page, which doesn't start the room) */}
+          <ClubhouseCanvas paths={sitePaths} />
           {/* the corner, then the page (a card), then the bottom bar: the order Tab takes */}
           <HUD paths={sitePaths} />
           {children}
