@@ -112,6 +112,9 @@ test.describe("keyboard", () => {
   // back; the bottom bar (other spots) comes after the card.
   test("on a spot's page, Tab goes from Back to the card, then to the bottom bar", async ({ page, browserName }) => {
     await page.goto(`projects/${projects[0].slug}/`);
+    // once the room is up: while it loads, its loader's quick links come first (on
+    // GPU-less machines, like CI's, that's long enough for the Tab presses to land there)
+    await waitForRoom(page);
     await expect(page.locator("[data-focus-card]")).toHaveCSS("opacity", "1");
     // Safari's Tab skips links unless that's turned on in its settings; Option-Tab always reaches them.
     const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
