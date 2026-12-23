@@ -25,6 +25,7 @@ import { TrophyCabinet } from "./TrophyCabinet";
 import { Tunnel } from "./Tunnel";
 import { Whiteboard } from "./Whiteboard";
 import { arrivals, whenLoaded } from "./loaders";
+import { isSoftMetal, softMetal } from "./softwareLook";
 import { type SurfaceName, useSurface } from "./surfaces";
 
 /** A spotlight aimed at a point in the room. */
@@ -286,6 +287,7 @@ const plain = new WeakMap<Material, Material>();
  * still read as bright metal rather than going dark.
  */
 function toLambert(m: MeshStandardMaterial) {
+  if (isSoftMetal(m)) return softMetal(m); // metals: a cheap matcap reflection instead (softwareLook.ts)
   const out = new MeshLambertMaterial({
     name: m.name,
     color: m.color.clone().multiplyScalar(m.metalness > 0.5 ? 1.25 : 1),
