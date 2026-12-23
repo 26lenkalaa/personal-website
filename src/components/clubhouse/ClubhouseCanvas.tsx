@@ -71,7 +71,7 @@ const quickLinks = [
   { href: "/resume", label: "Resume" },
   { href: "/blog", label: "Blog" },
   { href: "/contact", label: "Contact" },
-  { href: "/simple", label: "Simple view" },
+  { href: "/simple", label: "Quick portfolio view" },
 ];
 
 const never = () => () => {};
@@ -402,7 +402,7 @@ function QuickViewButton({ onClick, className = "" }: { onClick: () => void; cla
       onClick={onClick}
       className={`${className} rounded-[3px] border border-lily/25 bg-navy-deep/80 px-3 py-1.5 font-label text-[14px] tracking-wide text-lily/85 transition hover:border-gold hover:text-gold`}
     >
-      Switch to the quick view
+      Switch to the picture view
     </button>
   );
 }

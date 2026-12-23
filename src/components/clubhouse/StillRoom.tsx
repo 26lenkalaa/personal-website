@@ -145,7 +145,7 @@ export function StillRoom({ path, mode = "still", onLoad3D, fallback, withCard =
       )}
       <div data-still-ph={key} aria-hidden className="still-ph" />
       {/* The same element from the first paint on: kept (not re-keyed) from
-          backdrop to quick view and from station to station, so the browser
+          backdrop to picture view and from station to station, so the browser
           keeps showing the last picture until the next has loaded. Asked for
           ahead of everything but the page's styles: it's the first screen. */}
       <picture>
@@ -198,7 +198,7 @@ export function StillRoom({ path, mode = "still", onLoad3D, fallback, withCard =
                 Step into the live 3D room <span aria-hidden>→</span>
               </button>
               <p className="rounded-[3px] bg-navy-deep/70 px-2.5 py-1 font-label text-[13px] tracking-wide text-lily/85 backdrop-blur-sm">
-                Quick view: a picture of the room, for devices without a graphics card
+                Picture view: a still of the room, for devices without a graphics card
               </p>
             </>
           )}

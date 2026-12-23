@@ -214,7 +214,8 @@ export function HUD({ paths }: Props) {
                   href="/simple"
                   className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-[3px] border border-lily/30 px-3 font-label text-[15px] font-semibold tracking-[0.03em] text-lily transition-colors active:bg-lily/10 md:hidden sideways:order-last sideways:inline-flex"
                 >
-                  Simple view <Arrow className="h-3.5 w-3.5" />
+                  {/* the quick portfolio view, short for a phone's width */}
+                  Quick view <Arrow className="h-3.5 w-3.5" />
                 </Link>
               </div>
               {/* On phones the intro is one compact strip, so the room fills the

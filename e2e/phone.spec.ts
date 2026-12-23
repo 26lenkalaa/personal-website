@@ -121,7 +121,7 @@ test.describe("upright", () => {
     for (const link of await dock.getByRole("link").all()) await thumbSized(link);
     const bar = (await dock.boundingBox())!;
     expect(bar.y + bar.height).toBeLessThanOrEqual(height - 12);
-    await thumbSized(page.locator("[data-intro]").getByRole("link", { name: "Simple view", exact: true }));
+    await thumbSized(page.locator("[data-intro]").getByRole("link", { name: "Quick view", exact: true }));
     await thumbSized(page.getByRole("button", { name: /^Sound (on|off)$/ }));
 
     await page.goto(`projects/${projects[0].slug}/`);
@@ -223,7 +223,7 @@ test.describe("on its side (844x390)", () => {
     const intro = page.locator("[data-intro]");
     await expect(intro).toBeVisible();
     expect((await intro.boundingBox())!.height).toBeLessThan(100);
-    await thumbSized(page.locator("[data-intro]").getByRole("link", { name: "Simple view", exact: true }));
+    await thumbSized(page.locator("[data-intro]").getByRole("link", { name: "Quick view", exact: true }));
     const dock = page.getByRole("navigation", { name: "Sections" });
     for (const link of await dock.getByRole("link").all()) await thumbSized(link);
   });

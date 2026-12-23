@@ -268,7 +268,7 @@ test("phones get a link bar to the main sections", async ({ page, isMobile }) =>
   // The simple view goes last, as it's the one link that leaves the room.
   await page.goto("");
   await waitForRoom(page);
-  for (const [name, path] of [["Projects", "projects"], ["Resume", "resume"], ["Simple view", "simple"]]) {
+  for (const [name, path] of [["Projects", "projects"], ["Resume", "resume"], ["Quick view", "simple"]]) {
     await page.getByRole("link", { name, exact: true }).first().click();
     await expect(page).toHaveURL(new RegExp(`/${path}/?$`));
     if (path === "simple") break;
