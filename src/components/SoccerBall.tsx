@@ -53,7 +53,7 @@ export function SoccerBall({ className = "h-12 w-12" }: { className?: string }) 
 }
 
 /** The loading animation: a soccer ball bouncing, spinning, with a shadow that squashes. */
-export function BallLoader({ label = "Loading the room…", children }: { label?: string; children?: React.ReactNode }) {
+export function BallLoader({ label = "Loading the room…", children }: { label?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <div className="flex h-full flex-col items-center justify-center">
       <div className="relative h-28 w-16">
@@ -67,7 +67,7 @@ export function BallLoader({ label = "Loading the room…", children }: { label?
           style={{ animation: "ball-shadow 0.9s infinite" }}
         />
       </div>
-      <p className="mt-5 text-sm text-lily/60" role="status">
+      <p className="mt-5 max-w-sm px-6 text-center text-sm text-lily/80" role="status">
         {label}
       </p>
       {children}
