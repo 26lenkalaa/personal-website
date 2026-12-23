@@ -179,3 +179,31 @@ Actions (round 9):
   - The GPU-less still was also called a "quick view" ("Switch to the quick view"). It's now the "picture view", so the two no longer share a name.
 - Clubhouse tags: checker artefact. The simple view renders the same `tags` as the 3D card, and the live page lists Blender as a tag.
 - Not changed: the slight flatness of my shirt next to its neighbours, and the bright green boots (paired and shaded, as reviewed).
+
+## Run-through after round 9 (2026-12-23, after PRs #59–#61)
+
+Verdict as received: **pass overall.** King's trophy is confirmed fixed in every view: a solid silver cup on a base, as solid as Bale's. That was the last open visual item from earlier in the day.
+
+Held: loading (a lit static scene at once, with the no-GPU panel), deep-link cards over the picture view, uniform jerseys, darker pink cleats, mounted signs, a framed carpet, the stadium lit, and the blog and PDF. The 404 now reads "This page isn't here / Back to the room" over the static backdrop.
+
+Reported as a regression: coming back from the simple view showed the loading overlay again (ready by about the 17-second check), and Escape from a 404 to home did a full reload (about 70 s, including failed reads in the cloud browser). In-app moves stay instant. The ball resets to centre after those reloads.
+
+Still open, minor:
+
+- The green cleats under Son are still bright neon.
+- The page is the "Quick portfolio view" in its title and header, but its URL is still /simple/.
+- The simple view's Clubhouse tags were reported as leaving out Blender.
+
+Passed: header, team sheet and the four cards, the bottom nav, arrows, Escape paths, Tab focus and Enter, the picture-view choice carrying into a new deep-link tab, tuck persistence, kicking the ball with a mouse click (it rolled under the bench, with the kick sound), and the sound toggle. Links are exact; TaBet GitHub is plain `TaBet`.
+
+Unverified: mobile, share metadata, LinkedIn contents, real-device and GPU load times, audio quality.
+
+Actions (round 10):
+
+- Return from the simple view: measured on round 8's build and today's, with a GPU and in software at a 4× slower CPU, by checking whether the room is drawn. Both behave the same: coming back is instant whenever the room was up before leaving, and the room finishes within about 0.6 s if you left early.
+  - The gap that remained: the room waits up to 2.5 s for the page's own load before starting (PR #59). Leaving for the simple view inside that wait meant a cold room on the way back. It now starts at once, hidden, in that case.
+  - What the reviewer saw fits a cold room after the 404's full reload.
+- 404 full reload: a Next.js limit, not the site's code. Its router always does a full-page navigation away from its built-in not-found route (`NOT_FOUND_SEGMENT_KEY` in render-tree.js), and GitHub Pages serves that page for every unknown address. The 404 deliberately doesn't load the room, so the room starts fresh after it either way.
+- Green cleats: olive-lime through deep green to navy, in knit, on a pale sole (they were highlighter yellow-green with a matching sole). The knit's sheen and flecks now follow each boot's colour.
+- /simple/ URL: kept. Renaming the address would break links already shared; the page is named consistently everywhere it's shown.
+- Blender tag: a checker artefact again. The live simple view's Clubhouse tags start with Blender.
