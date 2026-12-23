@@ -130,13 +130,13 @@ test.describe("the simple view and back", () => {
     await page.goto("");
     await waitForRoom(page);
     for (let i = 0; i < 3; i++) {
-      await page.getByRole("link", { name: "Quick portfolio view" }).click();
+      await page.locator("[data-intro]").getByRole("link", { name: "Quick portfolio view" }).click();
       await expect(page).toHaveURL(/\/simple\/?$/);
       await page.getByRole("link", { name: /Back to the 3D room/ }).first().click();
       await expect(page).toHaveURL(ROOM);
       await waitForRoom(page);
     }
-    await page.getByRole("link", { name: "Quick portfolio view" }).click();
+    await page.locator("[data-intro]").getByRole("link", { name: "Quick portfolio view" }).click();
     await expect(page).toHaveURL(/\/simple\/?$/);
     await page.waitForTimeout(1000);
     expect(errors).toEqual([]);

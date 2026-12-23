@@ -245,13 +245,14 @@ test.describe("first screen", () => {
     await expect(contact.getByRole("link", { name: "abhi.lenkala@gmail.com" })).toHaveAttribute("href", "mailto:abhi.lenkala@gmail.com");
     await expect(contact.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/26lenkalaa");
     await expect(contact.getByRole("link", { name: "LinkedIn" })).toHaveAttribute("href", "https://www.linkedin.com/in/abhinav-lenkala");
-    await expect(page.getByRole("link", { name: "Quick portfolio view" })).toBeVisible();
+    // (the header's: the loader lists it too while the room loads)
+    await expect(page.locator("[data-intro]").getByRole("link", { name: "Quick portfolio view" })).toBeVisible();
   });
 
   test("keyboard focus reaches the quick portfolio view and shows a ring", async ({ page, isMobile, browserName }) => {
     test.skip(isMobile, "phones have no keyboard");
     await page.goto("");
-    const quick = page.getByRole("link", { name: "Quick portfolio view" });
+    const quick = page.locator("[data-intro]").getByRole("link", { name: "Quick portfolio view" });
     // Safari's Tab skips links unless that's turned on in its settings; Option-Tab always reaches them.
     const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
     for (let i = 0; i < 12 && !(await quick.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press(tab);
