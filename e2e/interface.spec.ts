@@ -239,7 +239,8 @@ test.describe("layout", () => {
       await expect(page.getByRole("button", { name: /team sheet/ })).toBeHidden();
       const bar = page.getByRole("navigation").filter({ has: page.getByRole("link", { name: "Resume", exact: true }) });
       await expect(bar).toBeVisible();
-      const intro = (await page.getByRole("list", { name: "Contact" }).boundingBox())!;
+      // (a phone on its side has the phones' one-strip intro, without the contact links)
+      const intro = (await page.locator("[data-intro]").boundingBox())!;
       const links = (await bar.boundingBox())!;
       expect(links.y).toBeGreaterThan(intro.y + intro.height);
     });

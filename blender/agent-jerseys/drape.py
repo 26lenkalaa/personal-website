@@ -8,8 +8,8 @@ underarms and the sides. Every vertex keeps its place on the pattern as its UV (
 u = px / 512, the front mirrored), so the painted back (name, number, trims) and front (crest,
 sponsor) stay printed on the cloth wherever it falls.
 
-This replaces jersey.py's sculpted shirt; jersey.py still makes hanger.glb. The shirt starts as a
-loose garment around that walnut hanger (rebuilt here from the same numbers, as the collider), and
+This replaces jersey.py's sculpted shirt. The shirt starts as a loose garment around the slim club hanger
+that hanger.py builds (and exports as hanger.glb; imported here as the collider), and
 Blender's cloth solver lets it fall: the shoulders settle onto the hanger, the sleeves swing down,
 the front falls in at the chest below the collar and the body hangs into folds down to the hem.
 The settled cloth is then frozen, and a ribbed collar and cuffs are laid along its openings, on the
@@ -25,6 +25,14 @@ and a morph target "B" on both: a second, independently settled drape (it takes 
 cloth lies on the hanger, so every blend stays clear of it), so each shirt in the row can hang a
 little differently from one shared geometry (Shirt.tsx sets the blend per shirt).
 
+How it hangs like a real match shirt: the hanger's arms slope like shoulders, so the shoulder seams lie
+along them (no square "shoulder pads"); the rest shape remembers soft vertical folds and a fold falling
+from inside each hanger tip (memory()), which the hang keeps; the sleeves are turned a little forward
+(sleeve_forward()) and the underarms shrunk in the simulation, so they hang down off the shoulders; and
+after settling, each drape's overall twist and sideways lean are taken out (untwist()), so every shirt
+hangs plumb from its hook. Each drape's ambient occlusion is then baked into the cloth's vertex colour
+(red = A, green = B): Shirt.tsx darkens the folds' hollows with it, so they read under frontal light.
+
 About 12.5k triangles: 9.4k of cloth (drawn from both sides, no inner copy) and 3.1k of ribbing.
 Run with OUT=... to choose the output folder, then copy shirt.glb to public/models/.
 
@@ -32,8 +40,10 @@ Env:
   VIEWS   comma list of preview renders: back, front, 34, side, close, cuff, shoulder, rake, raketop,
           rakefront (default "back,34,front"); "none". SHAPE=B previews the second drape.
   EXPORT  "1" (default) writes shirt.glb
-  FRAMES  simulated frames (default 240)
+  FRAMES  simulated frames (default 300)
   VARIANT "1" (default) also simulates the B drape for the morph target
+  FOLD_A, TIP_FOLD, SLEEVE_FWD, UNDERARM_SHRINK, UNTWIST, AO_RAYS: the folds' depth, the sleeves'
+          turn and droop, the de-twist's strength, the occlusion bake's quality
 """
 import sys, os, math, random
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -49,7 +59,7 @@ os.makedirs(OUTD, exist_ok=True)
 VIEWS = [v for v in os.environ.get("VIEWS", "back,34,front").split(",") if v and v != "none"]
 EXPORT = os.environ.get("EXPORT", "1") == "1"
 TAG = os.environ.get("TAG", "")
-FRAMES = int(os.environ.get("FRAMES", "240"))
+FRAMES = int(os.environ.get("FRAMES", "300"))
 VARIANT = os.environ.get("VARIANT", "1") == "1"
 def envf(k, d): return float(os.environ.get(k, d))
 
@@ -64,6 +74,8 @@ def smoothstep(e0, e1, x):
     return t * t * (3 - 2 * t)
 
 # ---------------------------------------------------------------- the pattern: outline() from Shirt.tsx
+BACK_DIP = int(envf("BACK_DIP", "52"))   # the necklines' dips (canvas px; outline() in Shirt.tsx): a shallow
+FRONT_DIP = int(envf("FRONT_DIP", "86")) # curve at the back, a modern V at the front
 def SEGS(neck_dip):
     return [
         ("neck", "Q", (184, 34), (256, neck_dip), (328, 34)),
@@ -153,7 +165,7 @@ def make_kd(points):
     return kd
 
 SEAM_DENSE = []
-for sg in SEGS(62):
+for sg in SEGS(BACK_DIP):
     if sg[0] == "seam":
         SEAM_DENSE += seg_dense(sg, 300)
 SEAM_KD = make_kd(SEAM_DENSE)
@@ -186,7 +198,7 @@ def panel_points(pts, dense, lattice):
     sign = 1 if point_in_poly(sx - ty / tl * 3, sy + tx / tl * 3, poly) else -1
     interior = []
     for d, r in ((0.5 * lattice, 0.9 * lattice), (1.35 * lattice, 0.95 * lattice)):
-        for sg in SEGS(62):
+        for sg in SEGS(BACK_DIP):
             if sg[0] != "seam":
                 continue
             dd = seg_dense(sg, 300)
@@ -238,20 +250,18 @@ def sleeve_mask(X, Z):
     sd = (abs(X) - ARM_A[0]) * ARM_N[0] + (Z - ARM_A[1]) * ARM_N[1]
     return smoothstep(-0.012, 0.022, sd)
 
-HL = 0.205                     # the hanger's half length, to its tips
-DROP = envf("DROP", "0.010")   # the shirt is lowered this much until its shoulders meet the hanger
+DROP = envf("DROP", "0.006")   # the shirt is lowered this much until its shoulders meet the hanger
 SLEEVE_H = envf("SLEEVE_H", "0.010")
 BODY_H = envf("BODY_H", "0.008")
-TOP_H = envf("TOP_H", "0.036")
 def hmax(X, Z):
     """How far apart the back and front start: room for the hanger across the shoulders, otherwise
     close together, so the cloth's rest shape is a flat garment and only the hanger holds it open."""
     # only where the hanger is: from a little under its bottom edge (in pattern height, before the drop)
     ax = min(abs(X), HL)
-    bottom = 0.3215 - 0.55 * ax * ax - (0.034 - 0.06 * ax + 0.006 * smoothstep(0.12, 0.19, ax)) + DROP
-    top = smoothstep(bottom - envf("TOP_RAMP", "0.04"), bottom + 0.004, Z) * smoothstep(envf("TIP_X", "0.225"), 0.20, abs(X))
+    bottom = h_top(ax) - h_height(ax) + DROP
+    top = smoothstep(bottom - envf("TOP_RAMP", "0.04"), bottom + 0.004, Z) * smoothstep(HL + envf("TIP_X", "0.03"), HL + 0.004, abs(X))
     # just clear of the hanger: its thickness, plus the collision gaps on both sides
-    th = 0.0125 + 0.008 * smoothstep(0.09, 0.185, abs(X)) + envf("TOP_GAP", "0.012")
+    th = h_thick(X) + envf("TOP_GAP", "0.010")
     hb = BODY_H + (th - BODY_H) * top
     ms = sleeve_mask(X, Z)
     return hb * (1 - ms) + max(SLEEVE_H, hb) * ms
@@ -269,83 +279,67 @@ def thickness(X, Z, d):
         g = g * (1 - wn) + math.sqrt(1 - (1 - tr) ** 2) * wn
     return hm * g
 
-def hanger_y(X):
-    return 0.020 * (X / 0.24) ** 2
-
-FOLD_A = envf("FOLD_A", "0.012")
+FOLD_A = envf("FOLD_A", "0.026")
+TIP_FOLD = envf("TIP_FOLD", "0.024")
 FOLD_PHASE = [0.0]   # shifts the remembered creases, for the second drape
 def memory(X, Z):
-    """Soft creases the fabric remembers (from being folded and worn): long, shallow waves that open
-    out towards the hem. They're in the cloth's rest shape, so the simulation keeps or drops them as
-    the hang allows; they also give the body a little spare width to fall into folds."""
-    grow = smoothstep(0.24, -0.1, Z)
+    """The folds the fabric hangs into, remembered in its rest shape (so the simulation keeps them as the
+    hang allows, and they give the body the spare width real cloth falls into folds with):
+      soft vertical folds below the shoulder blades, fanning out and deepening towards the hem (no slant
+      with height, which twisted the whole shirt round), and
+      a fold falling from just inside each hanger tip, down and in, where the cloth hangs off the tip."""
     ph = FOLD_PHASE[0]
-    w = math.sin(2 * math.pi * X / (0.105 + 0.03 * (0.2 - Z)) + 0.7 + 2.2 * Z + ph)
-    w += 0.45 * math.sin(2 * math.pi * (X * 1.7 + Z * 0.6) / 0.11 + 2.3 - 1.3 * ph)
-    return FOLD_A * grow * w * (1 - sleeve_mask(X, Z))
+    grow = smoothstep(0.22, -0.12, Z)
+    lam = 0.13 + 0.06 * clamp(0.2 - Z, 0.0, 0.6)
+    w = math.sin(2 * math.pi * X / lam + 0.7 + ph) + 0.4 * math.sin(2 * math.pi * X / 0.075 + 2.3 - 1.3 * ph)
+    body = FOLD_A * grow * w
+    # the tip folds: valleys (towards the front, away from the room) seen from the back
+    ax = abs(X)
+    xt = max(0.07, HL - 0.022 - 0.30 * clamp(0.30 - Z, 0.0, 1.0))
+    side = 1.0 if X > 0 else 0.85   # not quite a mirror image
+    tip = TIP_FOLD * side * math.exp(-((ax - xt) / 0.026) ** 2) * smoothstep(0.31, 0.24, Z) * smoothstep(-0.16, 0.12, Z)
+    return (body + tip) * (1 - sleeve_mask(X, Z))
 
 def mid(X, Z):
     """The garment's mid-surface: following the hanger's curve, with the remembered creases."""
     Ac = 0.012 + 0.008 * smoothstep(-0.2, 0.25, Z)
     return Ac * (X / 0.24) ** 2 + memory(X, Z)
 
+SLEEVE_FWD = math.radians(envf("SLEEVE_FWD", "16"))
+def sleeve_forward(X, Y, Z):
+    """Turn the sleeve forward (+Y, round towards the shirt's front) about the armhole line, as a sleeve
+    hangs off a hanger: seen from the back it falls away from you instead of standing out like a T."""
+    m = sleeve_mask(X, Z)
+    if m <= 0.0:
+        return X, Y, Z
+    sx = 1.0 if X >= 0 else -1.0
+    ax, az = sx * ARM_A[0], ARM_A[1]
+    nx, nz = sx * ARM_N[0], ARM_N[1]          # in the pattern's plane, out of the armhole line into the sleeve
+    y0 = hanger_y(ax)
+    u = (X - ax) * nx + (Z - az) * nz          # distance beyond the line
+    v = Y - y0
+    a = SLEEVE_FWD * m
+    u2 = u * math.cos(a) - v * math.sin(a)
+    v2 = u * math.sin(a) + v * math.cos(a)
+    return X + (u2 - u) * nx, y0 + v2, Z + (u2 - u) * nz
+
 def surf(px, py, side, d_px=None):
     X, Z = X_of(px), Z_of(py)
     d = (seam_dist_px(px, py) if d_px is None else d_px) * S
-    return Vector((X, mid(X, Z) + side * thickness(X, Z, d) / 2, Z))
+    return Vector(sleeve_forward(X, mid(X, Z) + side * thickness(X, Z, d) / 2, Z))
 
-# ---------------------------------------------------------------- the hanger (collider): jersey.py's walnut body
-HCAP = 0.013
-def h_top(X): return 0.3215 - 0.55 * X * X
-def h_height(X): return 0.034 - 0.06 * abs(X) + 0.006 * smoothstep(0.12, 0.19, abs(X))
-def h_thick(X): return 0.0125 + 0.008 * smoothstep(0.09, 0.185, abs(X))
-
+# ---------------------------------------------------------------- the hanger (collider): hanger.py's slim club hanger
+sys.path.append(HERE)
+from hanger import HL, h_top, h_height, h_thick, hanger_y
+import hanger as _hanger
 def hanger_body(name, grow=0.0):
-    b = bmesh.new()
-    xs = []
-    for k in range(0, 8):
-        th = k / 7 * math.pi / 2
-        xs.append((-(HL - HCAP) - HCAP * math.cos(th), math.sin(th)))
-    nm = 44
-    for k in range(1, nm):
-        xs.append((-(HL - HCAP) + 2 * (HL - HCAP) * k / nm, 1.0))
-    for k in range(7, -1, -1):
-        th = k / 7 * math.pi / 2
-        xs.append(((HL - HCAP) + HCAP * math.cos(th), math.sin(th)))
-    rings = []
-    seg = 5
-    for X, sc in xs:
-        t = h_thick(X) + 2 * grow
-        hh = h_height(X) + 2 * grow
-        zc = h_top(X) - h_height(X) / 2
-        yc = hanger_y(X)
-        r = 0.46 * t
-        pts = []
-        for qy, qz, a0 in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)):
-            cy, cz = qy * (t / 2 - r), qz * (hh / 2 - r)
-            for j in range(seg):
-                a = math.radians(a0 + 90 * j / (seg - 1))
-                pts.append((cy + r * math.cos(a), cz + r * math.sin(a)))
-        X2 = X * (1 + grow / HL)
-        if sc < 1e-6:
-            rings.append([b.verts.new((X2, yc, zc))] * len(pts))
-        else:
-            rings.append([b.verts.new((X2, yc + py * sc, zc + pz * sc)) for py, pz in pts])
-    m = len(rings[0])
-    for r0, r1 in zip(rings, rings[1:]):
-        for j in range(m):
-            q = [r0[j], r0[(j + 1) % m], r1[(j + 1) % m], r1[j]]
-            q = [v for k, v in enumerate(q) if v not in q[:k]]
-            if len(q) >= 3:
-                b.faces.new(q)
-    bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-7)
-    bmesh.ops.recalc_face_normals(b, faces=b.faces)
-    return obj_from_bmesh(b, name, material("Wood", srgb("#5b3a22"), 0.0, 0.34))
+    mat = bpy.data.materials.get("Plastic") or material("Plastic", srgb("#1b2a66"), 0.0, 0.38)
+    return _hanger.hanger_body(name, mat, grow)
 
 # ---------------------------------------------------------------- build the garment
 def build_garment():
-    bpts, bdense = boundary(62)
-    fpts, fdense = boundary(96)
+    bpts, bdense = boundary(BACK_DIP)
+    fpts, fdense = boundary(FRONT_DIP)
     bv, bfaces = triangulate(bpts, panel_points(bpts, bdense, LAT))
     fv, ffaces = triangulate(fpts, panel_points(fpts, fdense, LAT))
     bm = bmesh.new()
@@ -397,11 +391,12 @@ def build_garment():
         kd.insert(c, i)
     kd.balance()
     stiff = [smoothstep(envf("EDGE_W", "0.03"), 0.004, kd.find(v.co)[2]) for v in bm.verts]
+    bm_pattern = [tuple(v[pat]) for v in bm.verts]
     # a little stiffer over the hanger's ends, so the shoulder rounds over them instead of folding square
-    sh = envf("SHOULDER_STIFF", "0.15")
+    sh = envf("SHOULDER_STIFF", "0.06")
     for i, v in enumerate(bm.verts):
         x, _, z = v.co
-        d2 = (abs(x) - 0.205) ** 2 + (z - (0.30 - DROP)) ** 2
+        d2 = (abs(x) - HL) ** 2 + (z - h_top(HL)) ** 2
         stiff[i] = max(stiff[i], sh * math.exp(-d2 / envf("SHOULDER_R", "0.045") ** 2))
     ob = obj_from_bmesh(bm, "Shirt", M_BACK)
     ob.data.materials.append(M_FRONT)
@@ -409,6 +404,16 @@ def build_garment():
     for i, w in enumerate(stiff):
         if w > 0:
             vg.add([i], w, "REPLACE")
+    # the underarms, shrunk a little in the simulation: it draws each sleeve's underside in towards the
+    # body, so the sleeves hang down off the shoulders (and bunch softly at the armpit) instead of standing out
+    ug = ob.vertex_groups.new(name="underarm")
+    pat = bm_pattern
+    R = envf("UNDERARM_R", "34")
+    for i, (px, py, _) in enumerate(pat):
+        d2 = min((px - 398) ** 2, (px - 114) ** 2) + (py - 204) ** 2
+        w = math.exp(-d2 / R ** 2)
+        if w > 0.02:
+            ug.add([i], w, "REPLACE")
     return ob
 
 def start_shape(garment, phase):
@@ -443,7 +448,7 @@ def drape(garment, seed, shift_x, tilt, frames, phase=0.0):
     cs = col.collision
     cs.thickness_outer = envf("COL_OUT", "0.002")
     cs.thickness_inner = 0.004
-    cs.cloth_friction = envf("COL_FRIC", "40")
+    cs.cloth_friction = envf("COL_FRIC", "80")
     cs.damping = 0.6
     cs.use_culling = False
 
@@ -451,7 +456,7 @@ def drape(garment, seed, shift_x, tilt, frames, phase=0.0):
     st = mod.settings
     st.quality = int(envf("QUALITY", "12"))
     st.mass = envf("MASS", "0.2")
-    st.air_damping = envf("AIR", "5.0")
+    st.air_damping = envf("AIR", "12.0")
     st.bending_model = "ANGULAR"
     st.tension_stiffness = st.compression_stiffness = envf("TENSION", "18")
     st.shear_stiffness = envf("SHEAR", "6")
@@ -463,6 +468,9 @@ def drape(garment, seed, shift_x, tilt, frames, phase=0.0):
     st.vertex_group_bending = "stiff"
     st.bending_stiffness_max = envf("BEND", "0.09") * envf("EDGE_BEND", "40")
     st.vertex_group_structural_stiffness = "stiff"
+    st.vertex_group_shrink = "underarm"
+    st.shrink_min = 0.0
+    st.shrink_max = envf("UNDERARM_SHRINK", "0.22")
     st.tension_stiffness_max = st.compression_stiffness_max = envf("TENSION", "18") * 3
     cc = mod.collision_settings
     cc.use_collision = True
@@ -496,6 +504,83 @@ def drape(garment, seed, shift_x, tilt, frames, phase=0.0):
     bpy.data.objects.remove(col)
     scene.frame_set(1)
     return out
+
+def untwist(garment, coords, phase=0.0, strength=1.0):
+    """Take out the drape's overall twist and lean, keeping its folds. A shirt on a hook hangs plumb, but the
+    solver settles it a little turned round or swung to one side (the old drape's BALE leaned): measured band
+    by band down the body (against the starting shape), the mean sideways shift and turn about the vertical are
+    undone, fading out towards the shoulders, which the hanger holds."""
+    pat = garment.data.attributes["pattern"].data
+    ref = start_shape(garment, phase)
+    n = len(coords)
+    PZ = [Z_of(pat[i].vector[1]) for i in range(n)]
+    PX = [X_of(pat[i].vector[0]) for i in range(n)]
+    body = [sleeve_mask(PX[i], PZ[i]) < 0.3 for i in range(n)]
+    BAND = 0.03
+    zmin, zmax = min(PZ), max(PZ)
+    nb = int((zmax - zmin) / BAND) + 1
+    acc = [[0.0] * 9 for _ in range(nb)]
+    for i in range(n):
+        if not body[i]:
+            continue
+        k = min(nb - 1, int((PZ[i] - zmin) / BAND))
+        r, c = ref[i], coords[i]
+        a_ = acc[k]
+        a_[0] += 1; a_[1] += r.x; a_[2] += r.y; a_[3] += c.x; a_[4] += c.y
+    cen = []
+    for a_ in acc:
+        m = max(a_[0], 1)
+        cen.append((a_[1] / m, a_[2] / m, a_[3] / m, a_[4] / m))
+    for i in range(n):
+        if not body[i]:
+            continue
+        k = min(nb - 1, int((PZ[i] - zmin) / BAND))
+        rx, ry, cx, cy = cen[k]
+        r, c = ref[i], coords[i]
+        ux, uy = r.x - rx, r.y - ry
+        vx, vy = c.x - cx, c.y - cy
+        acc[k][5] += ux * vy - uy * vx
+        acc[k][6] += ux * vx + uy * vy
+    theta = [math.atan2(a_[5], a_[6]) if a_[0] > 3 else 0.0 for a_ in acc]
+    shift = [cen[k][2] - cen[k][0] for k in range(nb)]
+    # smooth along the height
+    def smooth(v):
+        return [sum(v[j] * math.exp(-((j - k) / 1.5) ** 2) for j in range(nb)) / sum(math.exp(-((j - k) / 1.5) ** 2) for j in range(nb)) for k in range(nb)]
+    theta, shift = smooth(theta), smooth(shift)
+    print("  untwist: turn (deg) by band, hem to top:", [round(math.degrees(t), 1) for t in theta[::3]])
+    print("  untwist: sideways shift (mm):", [round(d * 1000, 1) for d in shift[::3]])
+    out = []
+    for i in range(n):
+        z = PZ[i]
+        f = (z - zmin) / BAND - 0.5
+        k0 = max(0, min(nb - 1, int(math.floor(f))))
+        k1 = min(nb - 1, k0 + 1)
+        t = clamp(f - k0, 0.0, 1.0)
+        th = theta[k0] * (1 - t) + theta[k1] * t
+        dx = shift[k0] * (1 - t) + shift[k1] * t
+        cx = cen[k0][2] * (1 - t) + cen[k1][2] * t
+        cy = cen[k0][3] * (1 - t) + cen[k1][3] * t
+        w = strength * smoothstep(0.27, 0.15, z)
+        a_ = -th * w
+        c = coords[i]
+        x, y = c.x - cx, c.y - cy
+        out.append(Vector((cx + x * math.cos(a_) - y * math.sin(a_) - dx * w, cy + x * math.sin(a_) + y * math.cos(a_), c.z)))
+    return out
+
+def fold_depth(garment, coords, label):
+    """How deep the back's folds are: the spread (std dev, mm) of its depth along rows across the body."""
+    pat = garment.data.attributes["pattern"].data
+    rows = {}
+    for i, c in enumerate(coords):
+        px, py, side = pat[i].vector
+        if side < 0 and 130 < px < 382:
+            rows.setdefault(int(py // 40), []).append(c.y)
+    out = []
+    for k in sorted(rows):
+        ys = rows[k]
+        m = sum(ys) / len(ys)
+        out.append(round(1000 * math.sqrt(sum((y - m) ** 2 for y in ys) / len(ys)), 1))
+    print(f"  fold depth ({label}), std mm by row, collar to hem:", out)
 
 def relax(me, coords, iters=1, k=0.35):
     """A light Laplacian pass on the settled cloth (not its open edges): irons out solver jitter."""
@@ -567,7 +652,7 @@ def band(maps, segs, width, over, t_out, t_in, w_in, name, ds=3.5):
         samples = opening_samples(seg, ds)
         # which way is into the panel: test a step either side against the panel's outline
         (x0, y0), (nx, ny) = samples[len(samples) // 2]
-        poly = boundary(62 if mi == 0 else 96)[1]
+        poly = boundary(BACK_DIP if mi == 0 else FRONT_DIP)[1]
         sign = 1 if point_in_poly(x0 + nx * 4, y0 + ny * 4, poly) else -1
         if si > 0:
             samples = samples[1:]           # the corner was the previous panel's last ring
@@ -612,14 +697,14 @@ def trims(garment):
     me = garment.data
     me.update()
     maps = [PanelMap(me, 0), PanelMap(me, 1)]
-    bseg = SEGS(62)
-    fseg = SEGS(96)
+    bseg = SEGS(BACK_DIP)
+    fseg = SEGS(FRONT_DIP)
     rev = lambda sg: (sg[0], sg[1], *sg[2:][::-1])
     # each opening once round: along the back, then back along the front
     neck = [(0, bseg[0]), (1, rev(fseg[0]))]
     cuff_r = [(0, bseg[4]), (1, rev(fseg[4]))]
     cuff_l = [(0, bseg[12]), (1, rev(fseg[12]))]
-    parts = [band(maps, neck, envf("COLLAR_W", "0.016"), 0.004, 0.0019, 0.0015, 0.010, "Collar")]
+    parts = [band(maps, neck, envf("COLLAR_W", "0.011"), 0.0035, 0.0017, 0.0014, 0.009, "Collar")]
     parts.append(band(maps, cuff_r, envf("CUFF_W", "0.019"), 0.0025, 0.0018, 0.0014, 0.010, "CuffR"))
     parts.append(band(maps, cuff_l, envf("CUFF_W", "0.019"), 0.0025, 0.0018, 0.0014, 0.010, "CuffL"))
     for o in bpy.context.scene.objects:
@@ -639,12 +724,16 @@ M_FRONT = material("ShirtFront", srgb("#e9edf3"), 0.0, 0.8)
 M_TRIM = material("Trim", srgb("#132257"), 0.0, 0.7)
 
 garment = build_garment()
-A = drape(garment, int(envf("SEED", "3")), envf("SHIFT_X", "0.003"), envf("TILT", "0.012"), FRAMES)
-A = relax(garment.data, A, int(envf("RELAX", "1")))
+A = drape(garment, int(envf("SEED", "3")), envf("SHIFT_X", "0.0"), envf("TILT", "0.0"), FRAMES)
+fold_depth(garment, start_shape(garment, 0.0), "start")
+fold_depth(garment, A, "A")
+A = untwist(garment, A, 0.0, envf("UNTWIST", "1"))
+A = relax(garment.data, A, int(envf("RELAX", "3")))
 B = None
 if VARIANT:
-    B = drape(garment, int(envf("SEED_B", "11")), envf("SHIFT_X_B", "0.003"), envf("TILT_B", "-0.004"), FRAMES, envf("PHASE_B", "2.2"))
-    B = relax(garment.data, B, int(envf("RELAX", "1")))
+    B = drape(garment, int(envf("SEED_B", "11")), envf("SHIFT_X_B", "0.0"), envf("TILT_B", "0.0"), FRAMES, envf("PHASE_B", "2.2"))
+    B = untwist(garment, B, envf("PHASE_B", "2.2"), envf("UNTWIST", "1"))
+    B = relax(garment.data, B, int(envf("RELAX", "3")))
     # Where the cloth lies on the hanger, B takes A's shape (fading out a few cm away), so that any
     # blend of the two (Shirt.tsx mixes them per shirt) stays clear of the hanger too: two clear
     # drapes can still cross it halfway between them.
@@ -715,6 +804,59 @@ if B is not None:
         print(f"blend {t}: cloth triangles crossing the hanger:", len(BVHTree.FromPolygons(co, polys).overlap(hb)),
               "verts inside:", len(inside), "deepest (mm):", round(max(inside, default=0) * 1000, 1))
 
+# ---------------------------------------------------------------- the folds' shading: ambient occlusion per vertex
+def fold_occlusion(coords, rays=int(envf("AO_RAYS", "40")), reach=envf("AO_REACH", "0.06")):
+    """How open each point of the cloth is to the room (1) or tucked into a fold (less): the share of a
+    cosine-weighted hemisphere of rays that leave within `reach`, on whichever side of the (double-sided)
+    cloth is more open, i.e. its outside (the inside always meets the other panel). The hanger occludes too."""
+    me = garment.data
+    polys = [tuple(p.vertices) for p in me.polygons]
+    hb = hanger_body("AOHanger")
+    hv = [v.co.copy() for v in hb.data.vertices]
+    hp = [tuple(p.vertices) for p in hb.data.polygons]
+    bpy.data.objects.remove(hb)
+    n0 = len(coords)
+    tree = BVHTree.FromPolygons(list(coords) + hv, polys + [tuple(i + n0 for i in p) for p in hp])
+    # vertex normals of this shape
+    acc = [Vector() for _ in coords]
+    for p in polys:
+        a_, b_, c_ = (coords[i] for i in p[:3])
+        fn = (b_ - a_).cross(c_ - a_)
+        for i in p:
+            acc[i] += fn
+    rnd = random.Random(5)
+    dirs = []
+    for k in range(rays):          # a cosine-weighted hemisphere about +Z, stratified
+        u = (k + rnd.random()) / rays
+        phi = 2 * math.pi * ((k * 0.618034) % 1.0)
+        r = math.sqrt(u)
+        dirs.append(Vector((r * math.cos(phi), r * math.sin(phi), math.sqrt(max(0.0, 1 - u)))))
+    out = []
+    for i, c in enumerate(coords):
+        nrm = acc[i].normalized() if acc[i].length > 1e-12 else Vector((0, -1, 0))
+        best = 0.0
+        for sgn in (1.0, -1.0):
+            nz = nrm * sgn
+            q = nz.to_track_quat("Z", "Y")
+            o = c + nz * 0.0012
+            free = 0
+            for d in dirs:
+                hit = tree.ray_cast(o, q @ d, reach)
+                if hit[0] is None:
+                    free += 1
+            best = max(best, free / rays)
+        out.append(best)
+    return out
+
+AO_A = fold_occlusion(A)
+AO_B = fold_occlusion(B) if B is not None else AO_A
+print("occlusion A: min", round(min(AO_A), 2), "mean", round(sum(AO_A) / len(AO_A), 3), " B: min", round(min(AO_B), 2), "mean", round(sum(AO_B) / len(AO_B), 3))
+# stored as the cloth's vertex colour: red = drape A's, green = drape B's (Shirt.tsx mixes them by the blend)
+col = garment.data.color_attributes.new("Fold", "BYTE_COLOR", "POINT")
+for i, (a_, b_) in enumerate(zip(AO_A, AO_B)):
+    col.data[i].color = (a_, b_, 1.0, 1.0)
+garment.data.color_attributes.active_color = col
+
 if EXPORT:
     for o in bpy.context.scene.objects:
         o.select_set(o in (garment, trim))
@@ -722,7 +864,7 @@ if EXPORT:
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=False, export_yup=True,
                               export_texcoords=True, export_normals=True, export_cameras=False, export_lights=False,
                               export_morph=True, export_morph_normal=True, export_morph_tangent=False,
-                              export_meshopt_compression_enable=True)
+                              export_vertex_color="ACTIVE", export_meshopt_compression_enable=True)
     print("exported", path, os.path.getsize(path), "bytes")
 
 # ---------------------------------------------------------------- previews

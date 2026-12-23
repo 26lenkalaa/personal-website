@@ -132,25 +132,26 @@ export function HUD({ paths }: Props) {
             initial={{ opacity: 0, x: -12 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -12 }}
-            className="fixed left-4 top-4 z-30 md:left-6 md:top-6"
+            // phones: in from the screen's corner, clear of a notch or rounded corner
+            className="fixed left-4 top-4 z-30 md:left-6 md:top-6 phone:left-[var(--safe-l)] phone:top-[var(--safe-t)]"
           >
             <Link
               href="/"
               aria-label={noWebGL ? "Back to the start" : "Back to the room"}
-              className="group flex items-center gap-2 rounded-[3px] bg-lily py-2 pl-2 pr-3.5 font-label text-[16px] font-semibold tracking-[0.03em] text-navy transition hover:bg-white md:py-2.5 md:pl-3 md:pr-5"
+              className="group flex items-center gap-2 rounded-[3px] bg-lily py-2 pl-2 pr-3.5 font-label text-[16px] font-semibold tracking-[0.03em] text-navy transition hover:bg-white active:bg-mist md:py-2.5 md:pl-3 md:pr-5 phone:min-h-11 phone:py-0 phone:pl-2.5 phone:pr-4 pointer-coarse:min-h-11"
             >
               <span className="grid h-6 w-6 place-items-center rounded-[3px] bg-navy text-lily transition group-hover:-translate-x-0.5">
                 <Arrow dir="left" className="h-3.5 w-3.5" />
               </span>
               {/* short on phones, where the full label covered the station signs */}
-              <span className="md:hidden">Back</span>
+              <span className="md:hidden sideways:inline">Back</span>
               {/* without WebGL there's no room to go back to, only the list of sections */}
-              <span className="hidden md:inline">{noWebGL ? "Back to the start" : "Back to the room"}</span>
+              <span className="hidden md:inline sideways:hidden">{noWebGL ? "Back to the start" : "Back to the room"}</span>
               {/* Esc goes straight to the room only from a spot's own page; from
                   a sub-page (one project) it goes back to the spot first, and
                   that card's close button carries the hint instead. */}
               {pathname === stations[index].href && (
-                <kbd className="ml-1 hidden rounded border border-navy/25 px-1.5 text-[11px] font-semibold text-navy/75 md:inline">
+                <kbd className="ml-1 hidden rounded border border-navy/25 px-1.5 text-[11px] font-semibold text-navy/75 md:inline sideways:hidden">
                   Esc
                 </kbd>
               )}
@@ -162,7 +163,7 @@ export function HUD({ paths }: Props) {
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            className="fixed left-4 top-4 z-30 md:left-6 md:top-6"
+            className="fixed left-4 top-4 z-30 md:left-6 md:top-6 phone:left-[var(--safe-l)] phone:top-[var(--safe-t)]"
           >
             {/* Overview: a logotype in the corner, like a sign over the door, then
                 who I am and the shortcuts a recruiter wants. On a navy panel
@@ -170,15 +171,16 @@ export function HUD({ paths }: Props) {
                 programme: over the room the small lines sat on whatever the
                 camera showed, and lost their contrast where the lit ceiling met
                 the wall. */}
-            <div className="w-fit rounded-[4px] border-t-[3px] border-gold bg-navy-deep/90 px-4 pb-3.5 pt-3 shadow-[0_18px_40px_-20px_rgba(4,8,24,0.85)] md:px-6 md:pb-4 md:pt-4">
+            {/* data-intro: CameraRig frames a phone's room under this panel's bottom edge */}
+            <div data-intro="" className="w-fit rounded-[4px] border-t-[3px] border-gold bg-navy-deep/90 px-4 pb-3.5 pt-3 shadow-[0_18px_40px_-20px_rgba(4,8,24,0.85)] md:px-6 md:pb-4 md:pt-4 phone:pb-3 phone:pr-3 phone:pt-2.5 sideways:flex sideways:items-center sideways:gap-5 sideways:px-4">
               {/* The logotype, with the fast path for recruiters (everything on
                   one plain page) beside it: up here, the panel stays short
                   enough to leave the CONTACT sign and the tunnel in view. */}
-              <div className="flex items-start justify-between gap-6">
+              <div className="flex items-start justify-between gap-6 phone:items-center phone:gap-5 sideways:contents">
                 {/* a white focus ring here: gold would blend into the logo's gold */}
                 <Link href="/" className="block w-fit [--focus-ring:var(--lily)]">
-                  <span className="block font-label text-[30px] font-bold uppercase leading-[0.9] tracking-[0.06em] md:text-[46px]">{brandLead}</span>
-                  <span className="mt-1.5 flex w-fit items-center gap-2.5 font-label text-[12px] md:mt-2 md:text-[15px] font-semibold uppercase leading-none tracking-[0.32em] text-gold">
+                  <span className="block font-label text-[30px] font-bold uppercase leading-[0.9] tracking-[0.06em] md:text-[46px] sideways:text-[28px]">{brandLead}</span>
+                  <span className="mt-1.5 flex w-fit items-center gap-2.5 font-label text-[12px] md:mt-2 md:text-[15px] font-semibold uppercase leading-none tracking-[0.32em] text-gold sideways:mt-1.5 sideways:text-[12px]">
                     <span aria-hidden className="h-[2px] w-5 bg-gold" />
                     {brandTail}
                     <span aria-hidden className="-ml-1.5 h-[2px] w-5 bg-gold" />
@@ -186,19 +188,30 @@ export function HUD({ paths }: Props) {
                 </Link>
                 <Link
                   href="/simple"
-                  className="mt-1 hidden shrink-0 items-center gap-2 rounded-[3px] bg-lily px-4 py-2 text-sm font-semibold text-navy transition hover:bg-white md:inline-flex"
+                  className="mt-1 hidden shrink-0 items-center gap-2 rounded-[3px] bg-lily px-4 py-2 text-sm font-semibold text-navy transition hover:bg-white md:inline-flex sideways:hidden"
                 >
                   Quick portfolio view <Arrow />
+                </Link>
+                {/* Phones: the way out of the room (everything on one plain
+                    page) beside the logotype, as a button a thumb can hit.
+                    Projects and Resume are in the dock along the bottom. */}
+                <Link
+                  href="/simple"
+                  className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-[3px] border border-lily/30 px-3 font-label text-[15px] font-semibold tracking-[0.03em] text-lily transition-colors active:bg-lily/10 md:hidden sideways:order-last sideways:inline-flex"
+                >
+                  Simple view <Arrow className="h-3.5 w-3.5" />
                 </Link>
               </div>
               {/* On phones the intro is one compact strip, so the room fills the
                   screen; the contact links live in the Contact station there. */}
-              <p className="mt-2.5 font-label text-[15px] font-semibold tracking-[0.02em] text-lily md:mt-3 md:text-[17px]">
-                {site.name} · {site.studying}
-              </p>
-              <p className="mt-0.5 font-label text-[13px] font-medium tracking-[0.03em] text-mist md:text-[15px]">{site.standing}</p>
+              <div>
+                <p className="mt-2.5 font-label text-[15px] font-semibold tracking-[0.02em] text-lily md:mt-3 md:text-[17px] phone:mt-2 sideways:mt-0 sideways:text-[15px]">
+                  {site.name} · {site.studying}
+                </p>
+                <p className="mt-0.5 font-label text-[13px] font-medium tracking-[0.03em] text-mist md:text-[15px] sideways:text-[13px]">{site.standing}</p>
+              </div>
               {/* How to reach me, without opening anything first. */}
-              <ul aria-label="Contact" className="mt-2 hidden flex-wrap items-center gap-x-4 gap-y-1 font-label text-[15px] font-medium tracking-[0.02em] md:flex">
+              <ul aria-label="Contact" className="mt-2 hidden flex-wrap items-center gap-x-4 gap-y-1 font-label text-[15px] font-medium tracking-[0.02em] md:flex sideways:hidden">
                 <li>
                   <a href={`mailto:${site.email}`} className="text-lily underline decoration-lily/40 underline-offset-4 transition hover:decoration-lily">
                     {site.email}
@@ -217,12 +230,6 @@ export function HUD({ paths }: Props) {
                   </li>
                 ))}
               </ul>
-              <nav className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 font-label text-[15px] font-medium tracking-[0.02em] md:hidden">
-                {/* Projects and Resume are in the bottom bar already; only the way out of the room here */}
-                <Link href="/simple" className="text-lily/80 underline decoration-lily/20 underline-offset-4">
-                  Simple view
-                </Link>
-              </nav>
             </div>
           </m.div>
         )}
@@ -230,6 +237,10 @@ export function HUD({ paths }: Props) {
     </>
   );
 }
+
+// Every link in the bottom bar: pressed in on touch, a thumb's height on phones.
+const dockLink =
+  "inline-flex items-center justify-center transition-colors hover:text-lily active:bg-lily/10 phone:min-h-11 phone:min-w-11 phone:py-0 upright:min-h-12";
 
 /**
  * The bottom of the screen: a bar for moving around the room and, in the
@@ -248,7 +259,11 @@ export function HUDDock({ paths }: Props) {
 
   return (
     <>
-      <div className="pointer-events-none fixed inset-x-0 bottom-6 z-10 flex justify-center px-4">
+      {/* Phones: a dock along the bottom, the width of the screen when upright,
+          above the home indicator, every link a full thumb's height (48px).
+          On its side, the station bar moves to the bottom-left corner, under
+          the room, so the card can stand the full height on the right. */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-6 z-10 flex justify-center px-4 phone:bottom-[var(--safe-b)] upright:px-3 sideways:pl-[var(--safe-l)] sideways:pr-[var(--safe-r)]">
         {/* initial={false}: drawn at once on the first page, so it's there
             without JavaScript too (it used to wait at opacity 0 for a slide-in) */}
         <AnimatePresence mode="wait" initial={false}>
@@ -259,26 +274,26 @@ export function HUDDock({ paths }: Props) {
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 12 }}
-              className="pointer-events-auto flex items-stretch rounded-[3px] border border-lily/10 bg-navy-deep font-label text-[16px] tracking-[0.04em]"
+              className="pointer-events-auto flex items-stretch rounded-[3px] border border-lily/10 bg-navy-deep font-label text-[16px] tracking-[0.04em] upright:w-full upright:text-[15px] sideways:mr-auto"
             >
-              <Link href={prev.href} className="inline-flex items-center gap-1.5 px-4 py-2.5 text-lily/65 transition-colors hover:text-lily">
+              <Link href={prev.href} className={`${dockLink} gap-1.5 px-4 py-2.5 text-lily/65 upright:flex-1`}>
                 <Arrow dir="left" /> {prev.section}
               </Link>
               {/* The current spot: plain text on its own page; from a sub-page
                   (one project) it leads back to that section's main view. */}
               {pathname === stations[index].href ? (
-                <span aria-current="page" className="border-x border-lily/10 px-5 py-2.5 font-semibold text-lily shadow-[inset_0_-3px_0_var(--gold)]">
+                <span aria-current="page" className="inline-flex items-center justify-center border-x border-lily/10 px-5 py-2.5 font-semibold text-lily shadow-[inset_0_-3px_0_var(--gold)] phone:min-h-11 upright:min-h-12 upright:flex-[1.3_1_0%] upright:px-2">
                   {stations[index].section}
                 </span>
               ) : (
                 <Link
                   href={stations[index].href}
-                  className="inline-flex items-center gap-1.5 border-x border-lily/10 px-5 py-2.5 font-semibold text-lily shadow-[inset_0_-3px_0_var(--gold)] transition-colors hover:bg-lily/5"
+                  className={`${dockLink} gap-1.5 border-x border-lily/10 px-5 py-2.5 font-semibold text-lily shadow-[inset_0_-3px_0_var(--gold)] hover:bg-lily/5 upright:flex-[1.3_1_0%] upright:px-2`}
                 >
                   <Arrow dir="left" /> All {stations[index].section.toLowerCase()}
                 </Link>
               )}
-              <Link href={next.href} className="inline-flex items-center gap-1.5 px-4 py-2.5 text-lily/65 transition-colors hover:text-lily">
+              <Link href={next.href} className={`${dockLink} gap-1.5 px-4 py-2.5 text-lily/65 upright:flex-1`}>
                 {next.section} <Arrow />
               </Link>
             </m.nav>
@@ -291,21 +306,24 @@ export function HUDDock({ paths }: Props) {
               // Phones, and windows too short for the team sheet (a phone on
               // its side), get the link bar instead. So does a browser without
               // WebGL, where the team sheet (which waits for the room) never comes.
-              className={`flex-col items-center gap-3 ${noWebGL ? "flex" : "hidden max-md:flex [@media(max-height:639px)]:flex"}`}
+              className={`flex-col items-center gap-3 upright:w-full upright:gap-2.5 ${noWebGL ? "flex" : "hidden max-md:flex [@media(max-height:639px)]:flex"}`}
             >
               {/* Only over the room itself, once it's on screen: not on a "not found"
                   page (its card sits here) or where the room couldn't load. */}
               {pathname === "/" && roomReady && <p className="font-label text-[15px] font-semibold tracking-[0.04em] text-lily/85 [text-shadow:0_1px_8px_rgba(7,11,26,0.95)]">
-                  <span className="pointer-coarse:hidden">Click</span>
-                  <span className="hidden pointer-coarse:inline">Tap</span> anything in the room
+                  <span className="pointer-coarse:hidden">Click anything in the room</span>
+                  <span className="hidden pointer-coarse:inline pointer-coarse:portrait:hidden">Tap anything in the room</span>
+                  {/* upright, the room is wider than the screen: a drag looks along it (CameraRig) */}
+                  <span className="hidden pointer-coarse:portrait:inline">Tap anything · Drag to look around</span>
                 </p>}
-              <nav aria-label="Sections" className="pointer-events-auto flex flex-wrap justify-center rounded-[3px] border border-lily/10 bg-navy-deep font-label text-[15px] tracking-[0.03em]">
+              {/* data-dock: CameraRig frames a phone's room to end above this, and the hint over it */}
+              <nav data-dock="" aria-label="Sections" className="pointer-events-auto flex flex-wrap justify-center rounded-[3px] border border-lily/10 bg-navy-deep font-label text-[15px] tracking-[0.03em] upright:w-full upright:flex-nowrap">
                 {stations.map((s) => (
                   <Link
                     key={s.href}
                     href={s.href}
                     // Narrow enough for all five on one row on a 375px-wide phone.
-                    className="px-2.5 py-2.5 text-lily/80 transition-colors hover:text-lily hover:shadow-[inset_0_-3px_0_var(--gold)]"
+                    className={`${dockLink} px-2.5 py-2.5 text-lily/80 hover:shadow-[inset_0_-3px_0_var(--gold)] upright:flex-1 upright:px-1`}
                   >
                     {s.section}
                   </Link>
