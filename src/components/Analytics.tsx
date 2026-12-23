@@ -2,7 +2,7 @@
 
 import Script from "next/script";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 /**
  * Privacy-friendly visit counts (GoatCounter, 26lenkalaa.goatcounter.com): no
@@ -16,12 +16,23 @@ const CODE = process.env.NEXT_PUBLIC_GOATCOUNTER || "26lenkalaa";
 
 type GoatCounter = { count?: (vars: { path: string; title?: string }) => void; no_onload?: boolean };
 
+const never = () => () => {};
+/** Real visits only: not local builds, and not automated browsers (the site's own tests). */
+function useCountable() {
+  return useSyncExternalStore(
+    never,
+    () => !navigator.webdriver && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname),
+    () => false,
+  );
+}
+
 export function Analytics() {
   const pathname = usePathname();
   const first = useRef(true);
+  const countable = useCountable();
 
   useEffect(() => {
-    if (!CODE) return;
+    if (!CODE || !countable) return;
     // the script counts the first page itself; later ones are in-app navigations
     if (first.current) {
       first.current = false;
@@ -29,9 +40,9 @@ export function Analytics() {
     }
     const gc = (window as unknown as { goatcounter?: GoatCounter }).goatcounter;
     gc?.count?.({ path: pathname, title: document.title });
-  }, [pathname]);
+  }, [pathname, countable]);
 
-  if (!CODE) return null;
+  if (!CODE || !countable) return null;
   return (
     <Script
       data-goatcounter={`https://${CODE}.goatcounter.com/count`}
