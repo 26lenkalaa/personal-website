@@ -54,3 +54,26 @@ Quick visual take, as received:
 - Nothing newly broken in home/About/Contact; overlays legible.
 
 Actions: shirt rework in progress (drape, hanger, kit pattern); the RESUME sign now rests on the board; the still's button became an invitation ("Step into the live 3D room") with a short "quick view" note.
+
+## Full run-through (2026-12-23, after PR #55)
+
+Verdict as received: **pass overall, no dead links by click-through, stadium screen lit.** What's left is polish and how loading feels, not anything broken.
+
+Leftovers:
+
+- Stadium screen: lit in live 3D ("LENKALA 19" over the pitch and floodlights). The still / no-GPU view doesn't show the jumbotron, so that mode is unverified.
+- Jerseys and carpet: still partial. The shirts look flat, the bottom third of the frame is empty grey carpet, and the floor crest is cropped by the bottom edge.
+- Boots: paired under the bench now, but the pink pair still looks flat, slipper-like and bright.
+- Trophies: the trophy on the bench is unchanged. The big shield trophy has a blank plaque, and one gold cup seems to float above its base.
+- Loading: deep links show a dark blank beat before the still room and the panel settle. A deep link opened in a fresh tab lands in the still view even after choosing live 3D elsewhere. Coming back from simple view re-runs the dark 3D load. The first live load took roughly 10–15 s in the cloud browser, with a "taking longer than usual" message.
+- Simple view: the sticky nav's anchor jumps land clear, but the nav is translucent while scrolling, so text shows through at the top edge.
+- Signs: RESUME still hovers above the tactics board with a visible gap. The BLOG sign looks the same.
+- Text: "write-upunder" is missing a space in the WaterTracker card's DOM text (a line break hides it visually).
+
+Passed: header, team sheet, all sections and four project cards, the image dialog, wrapping project arrows, the one-page Resume PDF, the blog post, simple view, the bottom-nav cycle, Escape, keyboard order/focus/Enter/kick-ball, tuck persistence both ways, and both themed 404s. In-room transitions are smooth once loaded. Links checked by clicking through: TaBet Live, the CVC GitHub repo, all GitHub repos and the PDF.
+
+The reviewer flagged two checker artefacts, both confirmed against the source: a LinkedIn href with an invented suffix (the source is plain `abhinav-lenkala`), and a resume filename that is the download name rather than a broken link.
+
+Unverified: mobile, share metadata, the LinkedIn profile, sound, kicking the ball with a mouse click.
+
+EAFC verdict: closer (lit jumbotron, padded tunnel, mounted signs, closed cabinet, paired boots). Cloth, carpet, and floating signs and trophies keep it from fully landing.
