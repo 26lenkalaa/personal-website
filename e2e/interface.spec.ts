@@ -118,6 +118,18 @@ test.describe("Escape", () => {
     await expect(page).toHaveURL(/\/about\/?$/);
   });
 
+  // Alt+arrow (Cmd+arrow on a Mac) is the browser's back and forward: the room
+  // answered it too, opening a spot while the browser went elsewhere.
+  test("the arrow keys with Alt, Cmd, Ctrl or Shift are left to the browser", async ({ page }) => {
+    await page.goto("");
+    await waitForRoom(page);
+    for (const mod of ["Alt", "Meta", "Control", "Shift"]) await page.keyboard.press(`${mod}+ArrowRight`);
+    await page.waitForTimeout(1000);
+    await expect(page).toHaveURL(ROOM);
+    await page.keyboard.press("ArrowRight");
+    await expect(page).toHaveURL(/\/about\/?$/);
+  });
+
   test("goes back to the room from an unknown address", async ({ page }) => {
     await page.goto("no-such-page/");
     await expect(page.getByRole("heading", { level: 1, name: "This page isn't here" })).toBeVisible();

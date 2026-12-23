@@ -187,6 +187,18 @@ test.describe("the blog", () => {
     });
   }
 
+  // The post's page covers the sound button's corner: it sat there dimmed, Tab
+  // still reached it out of sight, and a click on it closed the post.
+  test("an open post has no sound button under it, and the board has it back", async ({ page }) => {
+    const sound = page.getByRole("button", { name: /^Sound (on|off)$/ });
+    await page.goto(`blog/${posts[0].slug}/`);
+    await expect(page.getByRole("heading", { level: 1, name: posts[0].title })).toBeVisible();
+    await expect(sound).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/\/blog\/?$/);
+    await expect(sound).toBeVisible();
+  });
+
   // The post mixed curly apostrophes with the odd straight one in one paragraph.
   test("the post's apostrophes all match", async ({ page }) => {
     await page.goto(`blog/${posts[0].slug}/`);
