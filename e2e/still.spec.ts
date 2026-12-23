@@ -17,10 +17,11 @@ const stations = [
 ];
 
 test.describe("the still room (no GPU)", () => {
-  test.beforeEach(async ({ page }, info) => {
+  test.beforeEach(async ({ context }, info) => {
     const soft = !!(process.env.CI || process.env.SOFTWARE_GL);
     test.skip(!soft || !info.project.name.match(/chromium|android/), "needs software WebGL (SOFTWARE_GL=1)");
-    void page;
+    // as in playwright.config: a busy CI machine mustn't see the live room give way to the still
+    await context.addInitScript(() => localStorage.setItem("room:patience", "600"));
   });
 
   test("shows the picture, not the 3D room, with a link on each station", async ({ page, isMobile }) => {
