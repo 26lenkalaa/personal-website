@@ -145,3 +145,26 @@ Actions (round 8):
   - Alt/Cmd/Ctrl/Shift + arrow is left to the browser, in the room and on project cards.
   - The sound button hides under an open blog post.
   - The CVC shield sways in its close-up instead of spinning to show its blank back.
+
+## Run-through after round 8 (2026-12-23, after PR #58)
+
+Verdict as received: **pass, with one visual item still open.** Almost everything from the previous run-through is fixed or mitigated, with no regressions once warm.
+
+Fixed or mitigated:
+
+- Cold loading: the static room picture shows at once.
+  - A deep link to About shows the picture and the card instantly, with no near-black panel. The software loader explains itself and offers "Switch to quick view", and the live room was up by about the 15-second check.
+  - Coming back from the simple view is instant (it took over 35 s that morning), and an About click no longer hangs.
+  - Timings are coarse and depend on the cloud GPU.
+- About jersey: the centre Lenkala shirt is the same size and proportion as the others, with no overlap, legible and shaded. It still looks slightly flat next to its neighbours.
+- Pink cleats: darker magenta with navy shading, and paired. The green pair is still bright, but paired and shaded.
+- 404: the "Wrong turn." panel sits over the static room picture, with links home and to the simple view. Escape returns home.
+
+Still open:
+
+- King's bench trophy looks wiry, drippy and partly transparent, and shows a white L-shaped artefact while the room loads. It doesn't match Bale's solid silver cup.
+- Naming: the 3D header says "Quick portfolio view" / "Switch to quick view", but the URL and the page title still say "simple". The simple view's tags for the Clubhouse project leave out "Blender", which the 3D card lists.
+
+Passed: header, team sheet, all sections and four project cards, the diagram dialog, the bottom-nav cycle, Escape paths, arrow-key cycling with wrap-around, Tab focus and Enter, the sound toggle state, 404s. Links pass (TaBet Live, CVC GitHub, LinkedIn exact, one-page PDF). A checker artefact claimed the TaBet GitHub link points to a "TaBet-ML-Model-Edition" repo, but projects.ts has plain `TaBet`.
+
+Unverified: mobile, share metadata, LinkedIn contents, actual sound output, kicking the ball with a mouse click, tuck persistence, exact cold-load seconds.
