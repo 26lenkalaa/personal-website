@@ -29,7 +29,7 @@ test.describe("the still room (no GPU)", () => {
     const room = page.locator("[data-still-room]");
     await expect(room.locator("img")).toBeVisible();
     await expect(page.locator("canvas")).toHaveCount(0);
-    await expect(room.getByRole("button", { name: "Load the 3D room anyway" })).toBeVisible();
+    await expect(room.getByRole("button", { name: /live 3D room/ })).toBeVisible();
     // Every link is there for assistive tech; on a desktop each is also on screen.
     for (const s of stations) await expect(room.getByRole("link", { name: s.name })).toHaveCount(1);
     if (!isMobile) for (const s of stations) await expect(room.getByRole("link", { name: s.name })).toBeVisible();
@@ -70,9 +70,9 @@ test.describe("the still room (no GPU)", () => {
     }
   });
 
-  test("Load the 3D room anyway starts the live room", async ({ page }) => {
+  test("Step into the live 3D room starts the live room", async ({ page }) => {
     await page.goto("");
-    await page.locator("[data-still-room]").getByRole("button", { name: "Load the 3D room anyway" }).click();
+    await page.locator("[data-still-room]").getByRole("button", { name: /live 3D room/ }).click();
     await expect(page.locator("[data-still-room]")).toHaveCount(0);
     await waitForRoom(page);
     await expect(page.locator("canvas")).toBeVisible();

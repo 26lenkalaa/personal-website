@@ -359,7 +359,8 @@ export function Whiteboard() {
         <Optional fallback={<Frame />}>
           <BoardModel tex={tex} />
         </Optional>
-        <Sign text="RESUME" width={0.86} height={0.2} position={[0, CENTER_Y + BH / 2 + 0.17, 0.02]} />
+        {/* resting on the board's top rail (its bottom edge ~1 cm above the board), not hovering over it */}
+        <Sign text="RESUME" width={0.86} height={0.2} position={[0, CENTER_Y + BH / 2 + 0.1 + 0.012, 0.02]} />
         <group position={[0, CENTER_Y, 0]}>
           {FORMATION.map(([fx, fy], i) => {
             const x = (PITCH.x + PITCH.w * fx - 0.5) * BW;

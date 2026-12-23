@@ -100,13 +100,21 @@ export function StillRoom({ onLoad3D }: { onLoad3D?: () => void }) {
         </ul>
       )}
       {onLoad3D && (
-        <button
-          type="button"
-          onClick={onLoad3D}
-          className="absolute bottom-[112px] left-1/2 z-10 -translate-x-1/2 md:bottom-auto md:left-auto md:right-4 md:top-4 md:translate-x-0 rounded-[3px] border border-lily/40 bg-navy-deep/80 px-3.5 py-2 font-label text-base tracking-wide font-semibold text-lily backdrop-blur-sm hover:border-gold hover:text-gold"
-        >
-          Load the 3D room anyway
-        </button>
+        // An invitation, not a fallback notice: this device draws 3D without a
+        // graphics card, so the room opens as a picture first (instant, and
+        // every spot works); the live room is one tap away for anyone who wants it.
+        <div className="absolute bottom-[112px] left-1/2 z-10 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-col items-center gap-1.5 md:bottom-auto md:left-auto md:right-4 md:top-4 md:translate-x-0 md:items-end">
+          <button
+            type="button"
+            onClick={onLoad3D}
+            className="inline-flex items-center gap-2 rounded-[3px] border border-gold/70 bg-navy-deep/85 px-4 py-2.5 font-label text-base font-semibold tracking-wide text-lily shadow-[0_8px_24px_-12px_rgba(0,0,0,0.8)] backdrop-blur-sm transition hover:border-gold hover:bg-navy hover:text-gold"
+          >
+            Step into the live 3D room <span aria-hidden>→</span>
+          </button>
+          <p className="rounded-[3px] bg-navy-deep/70 px-2.5 py-1 font-label text-[13px] tracking-wide text-lily/85 backdrop-blur-sm">
+            Quick view: a picture of the room, for devices without a graphics card
+          </p>
+        </div>
       )}
     </div>
   );
