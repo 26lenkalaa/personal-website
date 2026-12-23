@@ -194,6 +194,9 @@ test.describe("the blog", () => {
     await page.goto(`blog/${posts[0].slug}/`);
     await expect(page.getByRole("heading", { level: 1, name: posts[0].title })).toBeVisible();
     await expect(sound).toHaveCount(0);
+    // the post's HTML shows before its code runs: wait until it has taken the
+    // keyboard (it moves focus into itself), or an early Escape goes nowhere
+    await expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true);
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(/\/blog\/?$/);
     await expect(sound).toBeVisible();

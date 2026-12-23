@@ -25,7 +25,7 @@ const room3d = { name: "room:3d", value: "1" };
 // ten minutes; loading.spec.ts shortens it to see the fallback happen.
 const patient = { name: "room:patience", value: "600" };
 // WebKit on CI's Linux machines doesn't say its WebGL is drawn on the CPU (it
-// names no software renderer), so desktop Safari got the full-quality room at
+// names no software renderer), so Safari (desktop and iPhone) got the full-quality room at
 // twice the resolution there, and its room tests took 2-4 minutes each. Tell
 // the site it's GPU-less, so it gets the lighter room that Chrome's runs on
 // SwiftShader already get. (Locally, with a GPU, it keeps the full room;
@@ -62,7 +62,8 @@ export default defineConfig({
       use: { ...devices["Desktop Safari"], viewport: { width: 1280, height: 800 }, ...(webkitState && { storageState: webkitState }) },
     },
     { name: "android", use: { ...devices["Pixel 7"], launchOptions: chromeGL } },
-    { name: "iphone", timeout: webkitTimeout, use: { ...devices["iPhone 15"] } },
+    // (on CI it has desktop Safari's lighter room too: the same WebKit, drawing on the CPU unannounced)
+    { name: "iphone", timeout: webkitTimeout, use: { ...devices["iPhone 15"], ...(webkitState && { storageState: webkitState }) } },
   ],
   webServer: {
     command: "node scripts/serve-out.mjs",

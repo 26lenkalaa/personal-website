@@ -116,7 +116,15 @@ export function HUD({ paths }: Props) {
       if (e.key === "ArrowLeft") router.push(focused ? prev.href : stations[n - 1].href);
       if (e.key === "ArrowRight") router.push(focused ? next.href : stations[0].href);
       if (e.key === "Escape") {
-        // Escape always means "back to the room". (A spot's card handles it
+        // A blog post goes back to the board (or to the simple view it came
+        // from), as the post itself does. The post's own handler takes it once
+        // the post has hydrated; a long page hydrates after this one, and an
+        // Escape pressed in between went to the room instead.
+        if (/^\/blog\/[^/]+$/.test(pathname)) {
+          router.push(new URLSearchParams(window.location.search).get("from") === "simple" ? "/simple#writing" : "/blog");
+          return;
+        }
+        // Escape otherwise means "back to the room". (A spot's card handles it
         // first, and from a sub-page goes back through its section.)
         if (pathname !== "/") router.push("/");
         // Already in the room, but an object clicked a moment ago may still be
