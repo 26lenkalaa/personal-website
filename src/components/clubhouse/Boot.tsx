@@ -47,7 +47,10 @@ export const COLOURWAYS = {
   // navy fading to gold: mine
   clubhouse: { pattern: "fade", upper: "#132257", upper2: "#c9a55a", collar: "#0c1636", accent: "#c9a55a", sole: "#c9a55a", studs: "#f2f3f5", laces: "#f2f3f5" },
   voltSurge: { pattern: "fade3", upper: "#d7ff2e", upper2: "#46f0a2", upper3: "#0b1022", collar: "#0b1022", accent: "#0b1022", sole: "#d7ff2e", studs: "#0b1022", laces: "#0b1022" },
-  pinkShock: { pattern: "fade", upper: "#ff4fb3", upper2: "#ffd1ec", collar: "#ff4fb3", accent: "#1a1030", sole: "#ff4fb3", laces: "#ffd1ec" },
+  // Berry pink fading to plum at the heel, on a white soleplate with pink studs
+  // and a navy knit collar. It was candy pink all over (collar, sole and studs
+  // too), which from the room read as a pair of slippers.
+  pinkShock: { pattern: "fade", upper: "#cc4489", upper2: "#6e1d58", collar: "#151b30", accent: "#f2efe9", sole: "#f2efe9", studs: "#c23d80", laces: "#f2efe9" },
   chromeStrike: { metallic: true, pattern: "zigzag", upper: "#c7ccd3", upper2: "#0d0f14", upper3: "#c9a55a", collar: "#0d0f14", accent: "#c9a55a", sole: "#0d0f14", studs: "#c9a55a", laces: "#c9a55a" },
   midnightShard: { pattern: "geo", upper: "#0c1636", upper2: "#3b5bdb", upper3: "#c9a55a", collar: "#0c1636", accent: "#c9a55a", sole: "#0c1636", studs: "#c9a55a", laces: "#f2f3f5" },
   tealStorm: { pattern: "stripes", upper: "#0f8f8a", upper2: "#0a3c4a", upper3: "#e6fffb", collar: "#0a3c4a", accent: "#e6fffb", sole: "#e6fffb", laces: "#e6fffb" },
