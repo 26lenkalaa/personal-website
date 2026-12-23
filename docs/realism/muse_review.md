@@ -41,3 +41,16 @@ First load, team sheet, all sections expanded, blog post, simple view, one-page 
 Cut short at your wrap-up, so unverified: parallax, kick-ball activation, expanded-state reload persistence, PDF link click-through, browser-back behavior — plus the usual mobile layout, share metadata, and LinkedIn profile behind its wall. Everything else on the checklist completed.
 
 If you do one more visual pass, I'd spend it on jersey drape/detail and filling the foreground/tunnel — those are what separate this from EAFC's lived-in feel now, not the concept.
+
+## Second look (2026-12-23, after PRs #47–#51)
+
+Quick visual take, as received:
+
+- Closer to EAFC; the tunnel is the clearest win (padded navy walls, vertical light strips, the AL crest over the doorway, the lit stadium with the "SIGNING WINDOW OPEN — LENKALA 19" billboard).
+- Fixed: signs read as flush wall plaques (RESUME still hovered slightly above the tactics board); the cabinet's lower part is solid cupboard doors; the blog cubbies are filled with grounded pairs; the About zoom shows the full motto.
+- The foreground is still a large carpet area, but the checkered texture, crest rug, ball and team sheet make it feel less empty.
+- **Biggest remaining gap: the jerseys.** "Names/numbers are crisp with shading, but they read as stiff paper cutouts — no drape, folds, hanger weight, or fabric sheen, especially in the About zoom."
+- The page first showed the static still with a "Load the 3D room anyway" button (the reviewer's browser has no GPU); clicking it loaded the room normally. "If a first-time visitor hits it unexpectedly, it's a speed bump before the wow."
+- Nothing newly broken in home/About/Contact; overlays legible.
+
+Actions: shirt rework in progress (drape, hanger, kit pattern); the RESUME sign now rests on the board; the still's button became an invitation ("Step into the live 3D room") with a short "quick view" note.
