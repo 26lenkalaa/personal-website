@@ -20,7 +20,7 @@ mkdirSync(OUT, { recursive: true });
 
 const SETS = {
   desktop: { prefix: "d", viewport: { width: 1920, height: 1200 }, scale: 1, quality: 82, maxKB: 250 },
-  phone: { prefix: "p", viewport: { width: 390, height: 844 }, scale: 2, quality: 78, maxKB: 200, mobile: true },
+  phone: { prefix: "p", viewport: { width: 390, height: 844 }, scale: 2, quality: 68, maxKB: 200, mobile: true },
 };
 const PAGES = { home: "", about: "about/", projects: "projects/", resume: "resume/", blog: "blog/", contact: "contact/" };
 // The hover label each station's hotspot carries in the room (see Hotspot).

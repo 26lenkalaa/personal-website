@@ -1,6 +1,6 @@
 "use client";
 
-import { getWebGLSupport } from "@/lib/renderTier";
+import { force3DRoom, getWebGLSupport } from "@/lib/renderTier";
 import { useRoomReady } from "@/lib/roomReady";
 import { usePath } from "@/lib/usePath";
 import { AnimatePresence, m } from "motion/react";
@@ -28,6 +28,15 @@ function useHydrated() {
  */
 export function useNoWebGL() {
   return useSyncExternalStore(never, () => getWebGLSupport() === "none", () => false);
+}
+
+/**
+ * True on a GPU-less browser that shows the pre-rendered still of the room
+ * (it hasn't asked for the live one), where "drag to look around" isn't so.
+ * Checked after hydration, like useNoWebGL.
+ */
+function useStillRoom() {
+  return useSyncExternalStore(never, () => getWebGLSupport() === "software" && !force3DRoom(), () => false);
 }
 
 /**
@@ -142,6 +151,8 @@ export function HUD({ paths }: Props) {
             <Link
               href="/"
               aria-label={noWebGL ? "Back to the start" : "Back to the room"}
+              // the Esc key's hint below is for sighted keyboard users; this says it to assistive tech
+              aria-keyshortcuts={pathname === stations[index].href ? "Escape" : undefined}
               className="group flex items-center gap-2 rounded-[3px] bg-lily py-2 pl-2 pr-3.5 font-label text-[16px] font-semibold tracking-[0.03em] text-navy transition hover:bg-white active:bg-mist md:py-2.5 md:pl-3 md:pr-5 phone:min-h-11 phone:py-0 phone:pl-2.5 phone:pr-4 pointer-coarse:min-h-11"
             >
               <span className="grid h-6 w-6 place-items-center rounded-[3px] bg-navy text-lily transition group-hover:-translate-x-0.5">
@@ -155,7 +166,7 @@ export function HUD({ paths }: Props) {
                   a sub-page (one project) it goes back to the spot first, and
                   that card's close button carries the hint instead. */}
               {pathname === stations[index].href && (
-                <kbd className="ml-1 hidden rounded border border-navy/25 px-1.5 text-[11px] font-semibold text-navy/75 md:inline sideways:hidden">
+                <kbd aria-hidden="true" className="ml-1 hidden rounded border border-navy/25 px-1.5 text-[11px] font-semibold text-navy/75 md:inline sideways:hidden">
                   Esc
                 </kbd>
               )}
@@ -256,6 +267,7 @@ export function HUDDock({ paths }: Props) {
   const { path: pathname, settled, index, focused, ownPage } = useRoute(paths);
   const roomReady = useRoomReady();
   const noWebGL = useNoWebGL();
+  const stillRoom = useStillRoom();
   const n = stations.length;
   const prev = stations[(index - 1 + n) % n];
   const next = stations[(index + 1) % n];
@@ -312,9 +324,13 @@ export function HUDDock({ paths }: Props) {
               // WebGL, where the team sheet (which waits for the room) never comes.
               className={`flex-col items-center gap-3 upright:w-full upright:gap-2.5 ${noWebGL ? "flex" : "hidden max-md:flex [@media(max-height:639px)]:flex"}`}
             >
-              {/* Only over the room itself, once it's on screen: not on a "not found"
-                  page (its card sits here) or where the room couldn't load. */}
-              {pathname === "/" && roomReady && <p className="font-label text-[15px] font-semibold tracking-[0.04em] text-lily/85 [text-shadow:0_1px_8px_rgba(7,11,26,0.95)]">
+              {/* Only over the room itself: not on a "not found" page (its card
+                  sits here), nor over the still of a room that can't be drawn.
+                  It's in the page's HTML from the first paint, dimmed until the
+                  room is on screen. (Added only once the room was up, it was the
+                  page's largest late paint: phones' Largest Contentful Paint
+                  waited for the whole 3D room, 17 s in Lighthouse.) */}
+              {pathname === "/" && !noWebGL && !stillRoom && <p className={`font-label text-[15px] font-semibold tracking-[0.04em] transition-colors duration-700 [text-shadow:0_1px_8px_rgba(7,11,26,0.95)] ${roomReady ? "text-lily/85" : "text-lily/50"}`}>
                   <span className="pointer-coarse:hidden">Click anything in the room</span>
                   <span className="hidden pointer-coarse:inline pointer-coarse:portrait:hidden">Tap anything in the room</span>
                   {/* upright, the room is wider than the screen: a drag looks along it (CameraRig) */}

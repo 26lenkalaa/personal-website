@@ -13,7 +13,7 @@ const pages = ["", "about", "projects", "blog", "resume", "contact", "simple", .
 // Every Blender model and baked light map the room loads must make it into the export.
 const models = readdirSync("public/models").filter((f) => f.endsWith(".glb")).map((f) => `models/${f}`);
 const lightmaps = readdirSync("public/lightmaps").filter((f) => f.endsWith(".webp")).map((f) => `lightmaps/${f}`);
-const files = ["icon-32.png", "icon-48.png", "apple-touch-icon.png", "favicon.ico", "opengraph-image.jpg", "resume.pdf", "abhinav.jpg", ...models, ...lightmaps];
+const files = ["icon-32.png", "icon-48.png", "apple-touch-icon.png", "favicon.ico", "opengraph-image.jpg", "resume.pdf", "abhinav-336.webp", ...models, ...lightmaps];
 
 const failures = [];
 for (const page of pages) {

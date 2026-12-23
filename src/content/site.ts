@@ -23,7 +23,7 @@ export const site = {
   // A copy of my resume without my phone number, in /public.
   resumeUrl: "/resume.pdf",
   // Square, cropped at the bottom of the tie like my GitHub photo. In /public.
-  photo: { src: "/abhinav.jpg", alt: "Abhinav Lenkala in a navy suit and tie", width: 720, height: 720 },
+  photo: { src: "/abhinav-336.webp", alt: "Abhinav Lenkala in a navy suit and tie", width: 336, height: 336 },
 
   bio: [
     "I'm a first-year at Northeastern studying Artificial Intelligence and Mathematics through Khoury College. I like projects where data, code and a real question meet, like whether a model can price a Premier League match as well as the bookmakers.",
