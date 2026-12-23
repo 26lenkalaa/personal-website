@@ -129,3 +129,102 @@ test.describe("the simple view and back", () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe("a deep link's first screen", () => {
+  test("has the card, the still's placeholder and the loader before any code has run", async ({ page }) => {
+    await page.route(/\.js(\?|$)/, (route) => route.abort());
+    await page.goto("about/");
+    // the card is there as it lands, not waiting for a camera move
+    const card = page.locator("[data-focus-card]");
+    await expect(card.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(card).toHaveCSS("opacity", "1");
+    // a blurred copy of the still, inline, so the first paint is never a dark screen
+    const ph = page.locator('[data-still-ph="about"]');
+    expect(await ph.evaluate((el) => getComputedStyle(el).backgroundImage)).toMatch(/^url\("data:image\/webp;base64,/);
+    // and the picture itself, asked for first
+    expect(await page.locator("[data-backdrop] img").getAttribute("fetchpriority")).toBe("high");
+  });
+
+  test("Escape and Back to the room work while the room is still loading", async ({ page }) => {
+    await page.goto("about/");
+    await expect(page.locator("[data-focus-card]").getByRole("heading", { level: 1 })).toBeVisible();
+    const loader = page.locator("[data-room] > div", { hasText: /Loading the room/ });
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(ROOM);
+    await page.goto("contact/");
+    await page.getByRole("link", { name: "Back to the room" }).last().click();
+    await expect(page).toHaveURL(ROOM);
+    await expect(loader).toBeAttached();
+  });
+});
+
+test.describe("an unknown address", () => {
+  test("stands its card on the overview's still, without starting the room; Back to the room brings it up", async ({ page }) => {
+    const roomFiles: string[] = [];
+    page.on("request", (r) => {
+      if (/\/(models|lightmaps|textures)\//.test(r.url())) roomFiles.push(r.url());
+    });
+    await page.goto("no-such-page/");
+    await expect(page.getByRole("heading", { level: 1, name: "This page isn't here" })).toBeVisible();
+    await expect(page.locator("[data-backdrop] img")).toHaveAttribute("src", /-home\.webp/);
+    await expect(page.locator("[data-room] > div", { hasText: /Loading the room/ })).toHaveAttribute("aria-hidden", "true");
+    await page.waitForTimeout(1500);
+    await expect(page.locator("canvas")).toHaveCount(0);
+    expect(roomFiles).toEqual([]);
+    await page.getByRole("link", { name: "Back to the room" }).last().click();
+    await expect(page).toHaveURL(ROOM);
+    await waitForRoom(page);
+    await expect(page.locator("[data-room] canvas, [data-still-room]").first()).toBeVisible();
+  });
+});
+
+test.describe("when the live room doesn't come up", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "WEBGL_lose_context, and one engine is enough for the logic");
+
+  test("a lost WebGL context mid-load leaves the still and a way to try again, and keeps the choice", async ({ page }) => {
+    test.slow(); // the room loads again at the end
+    await page.addInitScript(() => {
+      // lose the room's context (not the probe's, which isn't in the page) soon after it's made
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+        const ctx = (get as (...a: unknown[]) => unknown).call(this, type, ...rest) as WebGLRenderingContext | null;
+        const w = window as unknown as { __lost?: boolean };
+        if (/webgl/.test(type) && this.isConnected && ctx && !w.__lost) {
+          w.__lost = true;
+          setTimeout(() => ctx.getExtension("WEBGL_lose_context")?.loseContext(), 300);
+        }
+        return ctx;
+      } as typeof get;
+    });
+    await page.goto("about/");
+    const note = page.locator("[data-room-fallback]");
+    await expect(note).toContainText("lost its graphics");
+    await expect(page.locator("[data-still-room] img")).toBeVisible();
+    await expect(page.locator("canvas")).toHaveCount(0);
+    await waitForRoom(page); // the loader's gone, not left up for good
+    await expect(page.locator("[data-focus-card]").getByRole("heading", { level: 1 })).toBeVisible();
+    // only the quick view forgets the live room
+    expect(await page.evaluate(() => localStorage.getItem("room:3d"))).toBe("1");
+    await note.getByRole("button", { name: /Try the live room again/ }).click();
+    await expect(note).toHaveCount(0);
+    await waitForRoom(page);
+    await expect(page.locator("[data-room] canvas")).toBeVisible();
+  });
+
+  test("a live room that never comes up gives way to the still", async ({ page }) => {
+    // the room's code never arrives; a short patience stands in for the real minute
+    await page.addInitScript(() => localStorage.setItem("room:patience", "3"));
+    await page.route(/\/_next\/static\/chunks\/.*\.js/, async (route) => {
+      const res = await route.fetch();
+      const body = await res.text();
+      // hold back only the room's own code (three.js lives there)
+      if (body.includes("WebGLRenderer")) return; // never answered
+      await route.fulfill({ response: res, body });
+    });
+    await page.goto("");
+    const note = page.locator("[data-room-fallback]");
+    await expect(note).toContainText("taking too long", { timeout: 30_000 });
+    await expect(page.locator("[data-still-room]").getByRole("link", { name: /^About/ })).toHaveCount(1);
+    expect(await page.evaluate(() => localStorage.getItem("room:3d"))).toBe("1");
+  });
+});
