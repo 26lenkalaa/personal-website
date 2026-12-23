@@ -184,8 +184,9 @@ const HONOURS: Record<string, { trophy: ReactNode; foot: Footprint; title: strin
     title: "Golden Boot",
     detail: "Premier League 2021–22",
   },
-  // the "big ears", tall enough to read as the real trophy from the locker view
-  Bale: { trophy: <Model file="champions-league.glb" scale={1.1} />, foot: [0.11, 0.11, 0], title: "Champions League", detail: "5× winner · 2014–2022" },
+  // the "big ears", tall enough to read as the famous cup from the locker view
+  // (an original design: broad, thick ears, a stout stem, on a black plinth)
+  Bale: { trophy: <Model file="champions-league.glb" scale={1.1} />, foot: [0.17, 0.17, 0], title: "Champions League", detail: "5× winner · 2014–2022" },
   // the 2008 trophy as Spurs lifted it: open cup, chased silver, white streamers
   King: { trophy: <Model file="league-cup.glb" scale={1} />, foot: [0.15, 0.15, 0], title: "League Cup", detail: "Winning captain · 2008" },
 };
