@@ -87,13 +87,13 @@ test.describe("the still room (no GPU)", () => {
     await expect(tab.locator("[data-still-room]")).toHaveCount(0);
   });
 
-  test("drawn in software, the live room says why it's slow, and the quick view is a click away", async ({ page, context }) => {
+  test("drawn in software, the live room says why it's slow, and the picture view is a click away", async ({ page, context }) => {
     await page.goto("?room=3d");
     // said up front, not after a wait
     await expect(page.getByRole("status")).toContainText("No graphics card found", { timeout: 5_000 });
     await waitForRoom(page);
     // in the room's overview, a way back to the picture
-    await page.getByRole("button", { name: "Switch to the quick view" }).click();
+    await page.getByRole("button", { name: "Switch to the picture view" }).click();
     await expect(page.locator("[data-still-room] img")).toBeVisible();
     await expect(page.locator("canvas")).toHaveCount(0);
     // remembered: a new tab opens on the picture again
@@ -103,9 +103,9 @@ test.describe("the still room (no GPU)", () => {
     await expect(tab.locator("canvas")).toHaveCount(0);
   });
 
-  test("the quick view can be picked while the live room is still loading", async ({ page }) => {
+  test("the picture view can be picked while the live room is still loading", async ({ page }) => {
     await page.goto("?room=3d");
-    await page.getByRole("button", { name: "Switch to the quick view" }).click();
+    await page.getByRole("button", { name: "Switch to the picture view" }).click();
     await expect(page.locator("[data-still-room] img")).toBeVisible();
     await expect(page.locator("canvas")).toHaveCount(0);
     await expect(page.locator("[data-still-room]").getByRole("button", { name: /live 3D room/ })).toBeVisible();

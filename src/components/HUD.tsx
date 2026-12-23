@@ -116,7 +116,15 @@ export function HUD({ paths }: Props) {
       if (e.key === "ArrowLeft") router.push(focused ? prev.href : stations[n - 1].href);
       if (e.key === "ArrowRight") router.push(focused ? next.href : stations[0].href);
       if (e.key === "Escape") {
-        // Escape always means "back to the room". (A spot's card handles it
+        // A blog post goes back to the board (or to the simple view it came
+        // from), as the post itself does. The post's own handler takes it once
+        // the post has hydrated; a long page hydrates after this one, and an
+        // Escape pressed in between went to the room instead.
+        if (/^\/blog\/[^/]+$/.test(pathname)) {
+          router.push(new URLSearchParams(window.location.search).get("from") === "simple" ? "/simple#writing" : "/blog");
+          return;
+        }
+        // Escape otherwise means "back to the room". (A spot's card handles it
         // first, and from a sub-page goes back through its section.)
         if (pathname !== "/") router.push("/");
         // Already in the room, but an object clicked a moment ago may still be
@@ -214,7 +222,8 @@ export function HUD({ paths }: Props) {
                   href="/simple"
                   className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-[3px] border border-lily/30 px-3 font-label text-[15px] font-semibold tracking-[0.03em] text-lily transition-colors active:bg-lily/10 md:hidden sideways:order-last sideways:inline-flex"
                 >
-                  Simple view <Arrow className="h-3.5 w-3.5" />
+                  {/* the quick portfolio view, short for a phone's width */}
+                  Quick view <Arrow className="h-3.5 w-3.5" />
                 </Link>
               </div>
               {/* On phones the intro is one compact strip, so the room fills the

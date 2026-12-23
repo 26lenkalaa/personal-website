@@ -14,7 +14,7 @@ import { site } from "@/content/site";
 import { withBase } from "@/lib/withBase";
 import { Arrow } from "@/components/Arrow";
 
-export const metadata: Metadata = { ...pageMetadata("Simple view", "/simple/"), ...canonical("/simple") };
+export const metadata: Metadata = { ...pageMetadata("Quick portfolio view", "/simple/"), ...canonical("/simple") };
 
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 

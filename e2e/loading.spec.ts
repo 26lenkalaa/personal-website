@@ -78,7 +78,7 @@ async function countDraws(page: Page) {
   return () => page.evaluate(() => (window as unknown as { __draws: number }).__draws);
 }
 
-const toSimple = (page: Page) => page.getByRole("link", { name: /^(Quick portfolio view|Simple view)/ }).filter({ visible: true }).first();
+const toSimple = (page: Page) => page.getByRole("link", { name: /^(Quick portfolio view|Quick view)/ }).filter({ visible: true }).first();
 
 test.describe("the simple view and back", () => {
   test("landing on the simple view doesn't start the room", async ({ page }) => {
