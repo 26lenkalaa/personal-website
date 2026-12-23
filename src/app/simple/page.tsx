@@ -20,7 +20,7 @@ const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section id={slugify(title)} className="scroll-mt-16 border-t border-navy/10 py-10">
+    <section id={slugify(title)} className="scroll-mt-24 border-t border-navy/10 py-10">
       <h2 className="font-display text-2xl font-extrabold tracking-tight">{title}</h2>
       <div className="mt-5">{children}</div>
     </section>
