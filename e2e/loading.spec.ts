@@ -100,6 +100,31 @@ test.describe("the simple view and back", () => {
     await expect(page.locator("[data-room] canvas, [data-still-room]").first()).toBeVisible();
   });
 
+  // A post opened from a link (a shared post) is read on its own, over its
+  // still: the room's 3 MB waits until the reader leaves the posts.
+  test("landing on a blog post doesn't start the room; the board does", async ({ page }) => {
+    const roomFiles: string[] = [];
+    page.on("request", (r) => {
+      if (/\/(models|lightmaps|textures)\//.test(r.url())) roomFiles.push(r.url());
+    });
+    test.slow(); // the room loads on the way to the board
+    await page.goto("blog/thinking-reed/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    // (once the post has hydrated: it takes the keyboard)
+    await expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+    await page.waitForTimeout(3000); // past the 2.5 s the room otherwise waits at most
+    await expect(page.locator("[data-room] canvas")).toHaveCount(0);
+    expect(roomFiles).toEqual([]);
+    // the post's still behind it, with no loader over it
+    await expect(page.locator("[data-backdrop] img")).toBeAttached();
+    await expect(page.getByRole("status")).not.toBeVisible();
+    // and the way back to the board starts it
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/\/blog\/?$/);
+    await waitForRoom(page);
+    await expect(page.locator("[data-room] canvas, [data-still-room]").first()).toBeVisible();
+  });
+
   test("the room waits, paused and out of reach, behind the simple view; coming back is instant", async ({ page }) => {
     test.slow(); // the whole room loads first (drawn in software on CI)
     const errors = trackErrors(page);
