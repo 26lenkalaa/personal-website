@@ -141,8 +141,30 @@ export function ClubhouseCanvas({ paths }: { /** every real page's path, as the 
   // and not on the simple view or a not-found page: landing there never
   // starts the room. Once started, the room stays for the rest of the visit
   // (hidden and paused on the simple view), so coming back from it is instant.
+  // It starts once the page itself has loaded (its still, fonts and code) and
+  // the browser is idle, or 2.5 s after the page's code runs at the latest:
+  // started at once, its 3 MB of models and textures shared a phone's
+  // connection with the still that's on screen meanwhile, and its code with the
+  // page's first paint.
   const [awake, setAwake] = useState(false);
-  if (hydrated && !onSimple && !notFound && !awake) setAwake(true);
+  const wanted = hydrated && !onSimple && !notFound;
+  useEffect(() => {
+    if (!wanted || awake) return;
+    let idle = 0;
+    const go = () => setAwake(true);
+    const whenIdle = () => {
+      if ("requestIdleCallback" in window) idle = requestIdleCallback(go, { timeout: 800 });
+      else go();
+    };
+    const latest = setTimeout(go, 2500);
+    if (document.readyState === "complete") whenIdle();
+    else window.addEventListener("load", whenIdle, { once: true });
+    return () => {
+      clearTimeout(latest);
+      window.removeEventListener("load", whenIdle);
+      if (idle) cancelIdleCallback(idle);
+    };
+  }, [wanted, awake]);
   // the visitor's own pick this visit ("Step into the live 3D room", or back to the quick view)
   const [picked, setPicked] = useState<"still" | "3d" | null>(null);
   // The live room didn't come up (or stopped drawing): the still stands in,
