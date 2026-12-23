@@ -62,9 +62,9 @@ export function Later({ children }: { children: ReactNode }) {
  * arrives (it mounts with the object, once its model has loaded).
  */
 function CastShadows() {
-  const gl = useThree((s) => s.gl);
+  const get = useThree((s) => s.get);
   useEffect(() => {
-    gl.shadowMap.needsUpdate = true;
-  }, [gl]);
+    get().gl.shadowMap.needsUpdate = true;
+  }, [get]);
   return null;
 }

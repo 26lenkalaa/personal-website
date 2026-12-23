@@ -29,8 +29,9 @@ const retryUrl = (url: string, n: number) => (n === 0 ? url : `${url}${url.inclu
 // changed, so the room is revealed once everything it shows has arrived (see
 // whenLoaded) instead of objects popping in after the loader has gone.
 let inFlight = 0;
-// objects whose model has arrived but which React hasn't drawn in yet (see HoldReveal)
+// objects still waiting for their model (see HoldReveal), and how many have come in
 let held = 0;
+let arrived = 0;
 let lastChange = 0;
 const changed = () => (lastChange = performance.now());
 
@@ -44,11 +45,15 @@ export function HoldReveal() {
     changed();
     return () => {
       held--;
+      arrived++;
       changed();
     };
   }, []);
   return null;
 }
+
+/** How many objects have come into the scene so far (for building their shaders early). */
+export const arrivals = () => arrived;
 
 async function withRetries<T>(url: string, load: (url: string) => Promise<T>): Promise<T> {
   inFlight++;

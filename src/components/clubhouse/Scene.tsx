@@ -24,7 +24,7 @@ import { Wear } from "./Wear";
 import { TrophyCabinet } from "./TrophyCabinet";
 import { Tunnel } from "./Tunnel";
 import { Whiteboard } from "./Whiteboard";
-import { whenLoaded } from "./loaders";
+import { arrivals, whenLoaded } from "./loaders";
 import { type SurfaceName, useSurface } from "./surfaces";
 
 /** A spotlight aimed at a point in the room. */
@@ -72,13 +72,6 @@ const FLOOR_TARGET: [number, number, number] = [0, 0, 0.5];
 const SHELF_TARGET: [number, number, number] = [-4.3, 1.2, -2.2];
 const BOARD_TARGET: [number, number, number] = [4.35, 1.2, -1.3];
 
-/**
- * Once everything the room shows has loaded and is in the scene (whenLoaded:
- * the models too, which each load on their own, see Optional), compiles every
- * shader in the background (where the browser supports it) before the first
- * frame, so the page doesn't freeze while they build and nothing pops in
- * after the loader has gone.
- */
 // The room is drawn into the effects chain's buffer, not straight onto the
 // page, and three builds each shader differently for the two (no tone mapping
 // or sRGB output inside the chain). Compiled for the page, as it was, every
@@ -98,27 +91,36 @@ function compileForEffects(gl: WebGLRenderer, scene: Object3D, camera: Camera) {
   return done;
 }
 
+/**
+ * Once everything the room shows has loaded and is in the scene (whenLoaded:
+ * the models too, which each load on their own, see Optional), compiles every
+ * shader in the background (where the browser supports it) before the first
+ * frame, so the page doesn't freeze while they build and nothing pops in
+ * after the loader has gone.
+ */
 function Warmup({ onReady, software }: { onReady: () => void; software: boolean }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
   useEffect(() => {
     let alive = true;
-    // Shaders are built for what has arrived while the rest downloads, so
-    // little is left to do once it all has: compiling, then reading each
-    // finished program's settings back from the GPU, which took a quarter of a
-    // second when it all waited for the first frame. (Not without a GPU,
-    // where the materials are swapped for plainer ones first.)
+    // On a GPU, shaders are built for whatever has arrived while the rest
+    // still downloads (checked every 300 ms, when something new is in), so
+    // little is left once it all has: compiling, then reading each finished
+    // program's settings back from the GPU, the slowest part of the first
+    // frame. (Not without a GPU, where materials are swapped for plainer ones first.)
     let busy = false;
+    let seen = -1;
     const prepare = () => {
       if (busy) return Promise.resolve();
       busy = true;
+      seen = arrivals();
       return compileForEffects(gl, scene, camera).then(() => {
-          for (const program of gl.info.programs ?? []) program.getUniforms();
-          busy = false;
-        });
+        for (const program of gl.info.programs ?? []) program.getUniforms();
+        busy = false;
+      });
     };
-    const early = software ? undefined : setInterval(prepare, 300);
+    const early = software ? undefined : setInterval(() => arrivals() !== seen && prepare(), 300);
     whenLoaded()
       .then(() => {
         clearInterval(early);

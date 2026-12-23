@@ -137,7 +137,10 @@ async function pack(file, base, { reordered }) {
         else if (semantic.startsWith("TEXCOORD")) {
           const arr = a.getArray();
           let lo = Infinity, hi = -Infinity;
-          for (const v of arr) (lo = Math.min(lo, v)), (hi = Math.max(hi, v));
+          for (const v of arr) {
+            lo = Math.min(lo, v);
+            hi = Math.max(hi, v);
+          }
           if (lo >= 0 && hi <= 1) a.setArray(toUint16(arr, BITS.TEXCOORD)).setNormalized(true);
         }
       }
