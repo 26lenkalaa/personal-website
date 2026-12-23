@@ -120,3 +120,28 @@ Still open:
 Passed: header, team sheet hide/show and its persistence, all sections and four project cards, the nav cycle, Escape, arrow keys, Tab focus, Enter kick, blog, simple view, the one-page PDF, and the sound toggle (audible). Links are exact, and click-through is verified (TaBet Live, CVC GitHub, LinkedIn, résumé PDF).
 
 Unverified: mobile, share metadata, the LinkedIn/Instagram profiles, the jumbotron in the static/no-GPU view, kicking the ball with a mouse click, real-device load times.
+
+Actions (round 8):
+
+- About close-up:
+  - My shirt no longer lifts out, grows and turns to show its front.
+  - It hangs on its own hanger in its bay, back out and the same size as the other four, clear of the dividers.
+  - On About, my bay's warm light comes up a little. With a GPU, the shirt sways gently on its hook and settles; with reduced motion it stays still.
+- Cold loading without a GPU:
+  - The loading ball's animation was starving the room of drawing time. The page's own frames are drawn on the CPU too, in the same process as WebGL. In software the ball now rests until the room has drawn: about 47% faster to the live room (home: 9 s → 5 s at a 4× slower CPU).
+  - Two duplicate shader programs are no longer built.
+- First paint:
+  - Every page's HTML carries a tiny blurred copy of its station's still, so the first frame is a soft room, never near-black. The still itself is fetched at high priority.
+  - The loader is a small panel over a light veil, no longer a dark screen.
+  - A deep link's card is visible from the first paint.
+- Don't hang: a lost WebGL context, an error in the room, or a watchdog (60 s in software, 90 s with a GPU, counted only while on screen and after downloads go quiet) falls back to the still room with "Try the live room again". Only the quick view forgets the live-room choice.
+- Back from a fresh simple view: the home still shows at once, and the simple view fetches it at low priority when idle.
+- 404: the card stands on the home still. No loader runs and no room downloads behind it.
+- Props:
+  - The pink cleats are calmer raspberry to plum, with a knit texture and a soft sheen on GPU.
+  - The big-eared silver cup was re-modelled: broad domed ears, a stout stem and foot, an original design.
+  - Without a GPU, gold, silver and steel now look like metal (cheap matcaps) instead of flat beige.
+- Bug hunt fixes:
+  - Alt/Cmd/Ctrl/Shift + arrow is left to the browser, in the room and on project cards.
+  - The sound button hides under an open blog post.
+  - The CVC shield sways in its close-up instead of spinning to show its blank back.
