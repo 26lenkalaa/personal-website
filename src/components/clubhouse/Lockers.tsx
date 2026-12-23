@@ -190,15 +190,13 @@ function Boots({ style, mirror = false }: { style: BootStyle; mirror?: boolean }
   );
 }
 
-/** A walnut hanger with a chrome hook, modelled in Blender to sit inside the shirt. */
-// each shirt's drop (m, no longer used: a shirt hangs from its own hanger), turn and lean (radians), so the row isn't five copies
-const HANG: [number, number, number][] = [
-  [-0.012, 0.05, 0.03],
-  [0.008, -0.07, -0.02],
-  [0, 0, 0],
-  [-0.015, 0.09, -0.035],
-  [0.006, -0.04, 0.025],
-];
+/**
+ * A slim navy club hanger with a chrome swivel hook, modelled in Blender
+ * (blender/agent-jerseys/hanger.py); each shirt was cloth-simulated on it.
+ */
+// How far each hanger has swivelled on its hook (radians), so the row isn't five
+// copies. Only a turn: a shirt on a hook hangs plumb, so none of them leans.
+const HANG_TURN = [0.05, -0.07, 0, 0.08, -0.04];
 
 function Hanger({ position = [0, 1.38, -LD / 2 + 0.14] }: { position?: [number, number, number] }) {
   const metal = useMetalEnvironment();
@@ -511,8 +509,8 @@ function Locker({ index, oak, timber, vinyl, back }: { index: number; oak: Surfa
         </>
       ) : (
         <>
-          {/* hung by hand: each a touch off square and at its own height on the rail */}
-          <group position={[0, 1.8, -LD / 2 + 0.14]} rotation={[0, HANG[index][1], HANG[index][2]]}>
+          {/* hung by hand from the rail (y 1.80), each swivelled a touch on its hook */}
+          <group position={[0, 1.8, -LD / 2 + 0.14]} rotation={[0, HANG_TURN[index], 0]}>
             <group position={[0, -0.42, 0]}>
               <Optional>
                 <Hanger position={[0, 0, 0]} />
