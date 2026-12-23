@@ -51,8 +51,8 @@ function useStillRoom() {
  * differed from the server's HTML (React error #418).
  */
 function useRoute(paths: string[]) {
-  // "/about/index.html" is /about/ too: the HUD looks the same at either
-  const path = usePath().replace(/\/index\.html$/, "") || "/";
+  // ("/about/index.html" is /about/ too: usePath reads it as /about)
+  const path = usePath();
   const hydrated = useHydrated();
   const known = paths.includes(path);
   const index = stationIndex(path);
