@@ -218,13 +218,16 @@ export function Sound() {
       type="button"
       aria-pressed={on}
       onClick={toggle}
-      className="fixed right-4 top-4 z-30 inline-flex items-center gap-2 rounded-[3px] border border-lily/10 bg-navy-deep px-3 py-2 font-label text-[16px] font-semibold tracking-[0.04em] text-lily/80 transition-colors hover:text-lily md:bottom-6 md:top-auto"
+      // Phones, upright or on their side: a 44px square in the top-right
+      // corner, level with the intro or the Back button, the icon alone (the
+      // words stay for screen readers); the bottom edge is the dock's.
+      className="fixed right-4 top-4 z-30 inline-flex items-center gap-2 rounded-[3px] border border-lily/10 bg-navy-deep px-3 py-2 font-label text-[16px] font-semibold tracking-[0.04em] text-lily/80 transition-colors hover:text-lily active:bg-navy md:bottom-6 md:top-auto phone:bottom-auto phone:right-[var(--safe-r)] phone:top-[var(--safe-t)] phone:h-11 phone:w-11 phone:justify-center phone:p-0"
     >
-      <svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4 phone:h-5 phone:w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <path d="M3 8v4h3l4 3.5v-11L6 8z" fill="currentColor" stroke="none" />
         {on ? <path d="M13 7.5a3.5 3.5 0 010 5M15.5 5a7 7 0 010 10" /> : <path d="M13.5 7.5l4 5M17.5 7.5l-4 5" />}
       </svg>
-      {on ? "Sound on" : "Sound off"}
+      <span className="phone:sr-only">{on ? "Sound on" : "Sound off"}</span>
     </button>
   );
 }

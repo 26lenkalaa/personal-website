@@ -1,9 +1,9 @@
 "use client";
 
 import { usePath } from "@/lib/usePath";
-import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
-import { MathUtils, Vector3, type PerspectiveCamera } from "three";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useRef } from "react";
+import { MathUtils, Vector2, Vector3, type PerspectiveCamera } from "three";
 import { homeView, stationFor, type View } from "@/content/stations";
 import { prefersReducedMotion } from "./helpers";
 import { ROOM, TUNNEL } from "./Room";
@@ -49,6 +49,11 @@ const aimFraction = (aspect: number) => MathUtils.lerp(0.38, 0.32, MathUtils.smo
 const LOOK_DISTANCE = 11;
 // FocusCard: 380px wide + 32px margin, beside the object on landscape screens 768px and up.
 const CARD_PX = 380 + 32;
+// A phone on its side (landscape, 500px tall or less, whatever its width):
+// the card stands beside the object there too, narrower (FocusCard's
+// `sideways:` width, min(380px, 46vw)) and 12px from the edge.
+const SIDEWAYS_MAX_H = 500;
+const sidewaysCardPx = (width: number) => Math.min(380, width * 0.46) + 24;
 // Phones and portrait tablets have the card along the bottom instead (see
 // FocusCard): the object is framed in the space between the Back button and
 // the card's top edge, measured from the page, since cards differ in height
@@ -56,6 +61,154 @@ const CARD_PX = 380 + 32;
 const BACK_BUTTON_PX = { phone: 60, tall: 72 };
 // how much of that space a station's subject may fill (the rest is a margin)
 const FILL = 0.9;
+
+// A phone held upright sees the overview through a tall, narrow window: the
+// widest lens takes in the room's width only as a thin band across the middle
+// of the screen, under a slab of empty ceiling, over a slab of dark carpet,
+// its lettering small and its objects small to tap. Instead the lens closes in
+// until the room fills the space between the intro (top) and the dock (bottom):
+// from the ceiling line over the lockers down to the crest's front edge on the
+// carpet. It starts on my locker, 19, in the middle of the five, and the
+// visitor drags to look along the room (see `around`).
+const UPRIGHT_TOP_Y = 3.3; // the ceiling line on the back wall (m)
+const UPRIGHT_FLOOR_Z = 1.9; // the woven crest's front edge on the carpet (it's centred at z 0.85, 2 m across)
+const MY_LOCKER: [number, number] = [0, ROOM.BACK + 0.25]; // its x and z
+// The intro's bottom edge and the dock's top edge, measured (these until
+// they're on screen: px from the top, and from the bottom), and the room
+// left clear over the dock for the hint above it ("Tap anything").
+const INTRO_PX = 140;
+const DOCK_PX = 72;
+const HINT_PX = 34;
+
+/**
+ * Looking around the overview: wherever the room is wider than the screen (a
+ * phone held upright, a portrait tablet), a drag sideways turns the camera
+ * along it, following the finger, and a flick glides on and slows, with a
+ * soft stop at either end. Only the overview's aim turns; the lens and the
+ * camera's place stay put. Taps still open what they land on; a drag, or a
+ * tap that stops a glide, opens nothing.
+ */
+const around = {
+  /** radians added to the overview's aim (positive turns right), and how far it may go each way */
+  offset: 0,
+  min: 0,
+  max: 0,
+  /** the glide after a flick (radians a second) */
+  velocity: 0,
+  /** radians per pixel dragged, so the room keeps pace with the finger */
+  perPx: 0,
+  /** whether the room is wider than the screen right now (set each frame) */
+  enabled: false,
+  /** the pointer dragging, if any (-1: none) */
+  pointer: -1,
+  lastX: 0,
+  lastT: 0,
+  moved: 0,
+  /** this press stopped a glide, so it isn't a tap on what's under it */
+  caught: false,
+  /** the visitor has looked around: a mouse's slow automatic pan stops for good */
+  dragged: false,
+  /** the click that ends a drag opens nothing */
+  swallowClick: false,
+  /** the last pointer was a finger or a pen: no mouse parallax */
+  touch: false,
+  /** the first look at the room starts a touch to the right and settles on the locker, at this time (s) */
+  settleAt: -1,
+};
+// how far a press moves before it's a drag, not a tap (px)
+const DRAG_PX = 8;
+// how quickly a flick's glide slows (per second), and how far past either end a drag can pull (radians)
+const GLIDE = 3.2;
+const OVERPULL = 0.06;
+
+/** The overview's look-around: one step of its glide, and its spring back from past either end. */
+function stepAround(dt: number, now: number) {
+  const a = around;
+  if (a.pointer >= 0) return; // the finger has it
+  if (a.settleAt >= 0 && now > a.settleAt) {
+    a.offset *= Math.exp(-dt * 1.5);
+    if (Math.abs(a.offset) < 1e-4) a.settleAt = -1;
+  }
+  if (a.velocity) {
+    a.offset += a.velocity * dt;
+    a.velocity *= Math.exp(-dt * GLIDE);
+    if (Math.abs(a.velocity) < 0.004) a.velocity = 0;
+  }
+  const edge = MathUtils.clamp(a.offset, a.min, a.max);
+  if (edge !== a.offset) {
+    a.velocity = 0;
+    a.offset += (edge - a.offset) * (1 - Math.exp(-dt * 12));
+    if (Math.abs(edge - a.offset) < 1e-4) a.offset = edge;
+  }
+}
+
+/** Listens for the drags that look around the overview (see `around`). */
+function useLookAround() {
+  const canvas = useThree((state) => state.gl.domElement);
+  useEffect(() => {
+    const a = around;
+    const down = (e: PointerEvent) => {
+      a.touch = e.pointerType !== "mouse";
+      if (e.target !== canvas || !e.isPrimary) return;
+      a.swallowClick = false;
+      if (!a.enabled) return;
+      a.caught = Math.abs(a.velocity) > 0.05 || (a.settleAt >= 0 && Math.abs(a.offset) > 0.01);
+      a.velocity = 0;
+      a.settleAt = -1;
+      a.pointer = e.pointerId;
+      a.lastX = e.clientX;
+      a.lastT = e.timeStamp;
+      a.moved = 0;
+    };
+    const move = (e: PointerEvent) => {
+      a.touch = e.pointerType !== "mouse";
+      if (e.pointerId === a.pointer) {
+        const dx = e.clientX - a.lastX;
+        a.moved += Math.abs(dx);
+        if (a.moved > DRAG_PX) {
+          a.dragged = true;
+          // dragged left, the room follows the finger left: the camera turns right
+          let turn = -dx * a.perPx;
+          // past either end the room comes along reluctantly, and only so far
+          if ((a.offset > a.max && turn > 0) || (a.offset < a.min && turn < 0)) turn *= 0.35;
+          a.offset = MathUtils.clamp(a.offset + turn, a.min - OVERPULL, a.max + OVERPULL);
+          const dt = Math.max(e.timeStamp - a.lastT, 1) / 1000;
+          a.velocity = a.velocity * 0.2 + (turn / dt) * 0.8;
+        }
+        a.lastX = e.clientX;
+        a.lastT = e.timeStamp;
+      }
+      // The room's own pointer handling never sees a finger move: it lit the
+      // labels of whatever slid under a dragging finger, one after another.
+      // (A tap still reaches it, from its press and its click.)
+      if (a.touch && e.target === canvas) e.stopPropagation();
+    };
+    const up = (e: PointerEvent) => {
+      if (e.pointerId !== a.pointer) return;
+      a.pointer = -1;
+      // held still before letting go: no glide (nor ever, with reduced motion)
+      if (e.timeStamp - a.lastT > 90 || a.moved <= DRAG_PX || prefersReducedMotion()) a.velocity = 0;
+      a.swallowClick = a.moved > DRAG_PX || a.caught;
+    };
+    const click = (e: MouseEvent) => {
+      if (a.swallowClick && e.target === canvas) e.stopPropagation();
+      a.swallowClick = false;
+    };
+    // (capture, on the window: ahead of the room's own handlers on the canvas)
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointermove", move, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+    window.addEventListener("click", click, true);
+    return () => {
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointermove", move, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+      window.removeEventListener("click", click, true);
+    };
+  }, [canvas]);
+}
 // The tunnel: a corridor 1.2 m wide going back from the opening in the back wall.
 // Moving straight to or from its view cut through its walls and the lockers
 // beside it, and partway along looked square at a side wall. Instead the camera
@@ -123,6 +276,50 @@ export function ignoreClick(href: string | null, e: Click) {
   return same || Math.hypot(e.clientX - travel.x, e.clientY - travel.y) < SAME_SPOT_PX;
 }
 
+// A fingertip is no pointer: a tap that lands just off an object (the strip
+// of wall between a sign and its locker, a gap between two trophies) counts
+// as a tap on the nearest one within this far (px), looked for in rings
+// around it. A miss on a station's page reads as "back to the room", so a
+// near-miss there used to throw the visitor out of the cabinet.
+const SLOP_PX = [10, 20];
+const probe = new Vector2();
+
+/** Widens taps by a finger's width (see SLOP_PX). Mouse clicks are left exact. */
+function useTapSlop() {
+  const get = useThree((state) => state.get);
+  const setEvents = useThree((state) => state.setEvents);
+  useEffect(() => {
+    const exact = get().events.compute;
+    if (!exact) return;
+    setEvents({
+      compute(event, state, previous) {
+        exact(event, state, previous);
+        // (Safari's click after a tap is a plain mouse event: the press before it says it was a finger)
+        const kind = (event as PointerEvent).pointerType;
+        const finger = kind ? kind !== "mouse" : around.touch;
+        if (!finger || (event.type !== "pointerdown" && event.type !== "pointerup" && event.type !== "click")) return;
+        const targets = state.internal.interaction;
+        if (!targets.length || state.raycaster.intersectObjects(targets, true).length) return;
+        const { x, y } = state.pointer;
+        for (const r of SLOP_PX) {
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2;
+            probe.set(x + (Math.cos(a) * r * 2) / state.size.width, y + (Math.sin(a) * r * 2) / state.size.height);
+            state.raycaster.setFromCamera(probe, state.camera);
+            if (state.raycaster.intersectObjects(targets, true).length) {
+              state.pointer.copy(probe);
+              return;
+            }
+          }
+        }
+        // nothing that near: the tap stands where it landed
+        state.raycaster.setFromCamera(state.pointer, state.camera);
+      },
+    });
+    return () => setEvents({ compute: exact });
+  }, [get, setEvents]);
+}
+
 /** Glides the camera to whichever object the current page belongs to. */
 export function CameraRig() {
   const pathname = usePath();
@@ -136,6 +333,12 @@ export function CameraRig() {
   // lens is shifted rather than the camera lowered, so the subject sits in the
   // space above the card and the camera keeps its height.
   const shift = useRef(0);
+  // The intro's bottom edge and the dock's top on a phone, re-measured now and then.
+  const hud = useRef({ at: -1, intro: INTRO_PX, dock: -1 });
+  // the look-around's turn as of the last overview frame (null: not in the overview)
+  const lastTurn = useRef<number | null>(null);
+  useLookAround();
+  useTapSlop();
 
   useFrame((state, delta) => {
     const camera = state.camera as PerspectiveCamera;
@@ -149,10 +352,14 @@ export function CameraRig() {
     let snap = false;
     const first = !started.current;
     started.current = true;
+    const reduced = prefersReducedMotion();
     if (station) {
-      // Same test as FocusCard's layout: phones, and any screen taller than wide.
+      // Same test as FocusCard's layout: the card is beside the object on
+      // landscape screens 768px and up, and on any phone on its side; below
+      // it on phones held upright and on anything taller than wide.
+      const side = size.width > size.height && (size.width >= 768 || size.height <= SIDEWAYS_MAX_H);
+      const cardBelow = !side;
       const phone = size.width < 768;
-      const cardBelow = phone || size.height >= size.width;
       // a station's own item (a trophy lifted out of the cabinet) has its own close-up
       const item = pathname !== station.href;
       const view: View =
@@ -169,7 +376,8 @@ export function CameraRig() {
         dir.subVectors(look, pos);
         const dist = dir.length();
         right.crossVectors(dir.normalize(), up).normalize();
-        const shiftBy = ((CARD_PX / 2) / (size.width / 2)) * dist * tanHalf * aspect * k;
+        const cardPx = size.height <= SIDEWAYS_MAX_H ? sidewaysCardPx(size.width) : CARD_PX;
+        const shiftBy = ((cardPx / 2) / (size.width / 2)) * dist * tanHalf * aspect * k;
         look.addScaledVector(right, shiftBy);
       } else {
         // The card sits at the bottom, so the subject goes in the space above
@@ -177,7 +385,9 @@ export function CameraRig() {
         const now = state.clock.elapsedTime;
         if (now - card.current.at > 0.25) {
           const el = document.querySelector("[data-focus-card]");
-          card.current = { at: now, top: el ? el.getBoundingClientRect().top : null };
+          // (a phone's card opened up to read is measured as it sits closed:
+          // opened, it covers the room, and the camera stays where it was)
+          if (!el?.hasAttribute("data-sheet-open")) card.current = { at: now, top: el ? el.getBoundingClientRect().top : null };
         }
         const top = phone ? BACK_BUTTON_PX.phone : BACK_BUTTON_PX.tall;
         const bottom = Math.max((card.current.top ?? size.height * 0.55) - 16, top + 80);
@@ -201,18 +411,83 @@ export function CameraRig() {
       const toLeft = Math.atan2(FIT_LEFT[0] - pos.x, pos.z - FIT_LEFT[1]) - FIT_MARGIN;
       const toRight = Math.atan2(FIT_RIGHT[0] - pos.x, pos.z - FIT_RIGHT[1]) + FIT_MARGIN;
       const half = (toRight - toLeft) / 2;
-      const tanV = Math.min(Math.tan(half) / aspect, MAX_TAN);
+      const now = state.clock.elapsedTime;
+      let tanV: number;
+      let yaw: number;
+      let pitch: number;
+      if (size.width < 768 && size.height > size.width) {
+        // A phone held upright (see UPRIGHT_TOP_Y): aimed at my locker, the
+        // lens and the tilt that put the ceiling line just under the intro and
+        // the crest's front edge just over the dock. Worked out for the
+        // starting aim, so the lens doesn't breathe as the visitor looks around.
+        yaw = Math.atan2(MY_LOCKER[0] - pos.x, pos.z - MY_LOCKER[1]);
+        if (now - hud.current.at > 0.5) {
+          const intro = document.querySelector("[data-intro]");
+          const dock = document.querySelector("[data-dock]");
+          hud.current = {
+            at: now,
+            intro: intro ? intro.getBoundingClientRect().bottom : INTRO_PX,
+            dock: dock ? dock.getBoundingClientRect().top : size.height - DOCK_PX,
+          };
+        }
+        const c = Math.cos(yaw);
+        // (their angles above and below level)
+        const rise = Math.atan2(UPRIGHT_TOP_Y - pos.y, (pos.z - ROOM.BACK) / c);
+        const drop = Math.atan2(-pos.y, (pos.z - UPRIGHT_FLOOR_Z) / c);
+        // where on screen each goes, from 1 (top edge) to -1 (bottom edge)
+        const uTop = 1 - (2 * (hud.current.intro + 8)) / size.height;
+        const uBottom = 1 - (2 * (hud.current.dock - HINT_PX)) / size.height;
+        // The narrowest lens that fits both (a wider one only fits them more
+        // easily, so halve the interval until it's found).
+        const miss = (t: number) => Math.tan(drop - rise + Math.atan(uTop * t)) - uBottom * t;
+        let lo = 0.05;
+        let hi = MAX_TAN;
+        if (miss(hi) <= 0) lo = hi;
+        else
+          for (let i = 0; i < 24; i++) {
+            const mid = (lo + hi) / 2;
+            if (miss(mid) > 0) hi = mid;
+            else lo = mid;
+          }
+        tanV = (lo + hi) / 2;
+        pitch = rise - Math.atan(uTop * tanV);
+        // how far it can turn before either end of the room reaches the screen's edge
+        const seen = Math.atan(tanV * aspect);
+        around.min = Math.min(0, toLeft + seen - yaw);
+        around.max = Math.max(0, toRight - seen - yaw);
+        // The first look starts a touch to the right and settles on my locker
+        // once the room is up, a hint that there's more to either side.
+        // (Not for automated browsers, whose tests aim at objects on screen.)
+        if (first && !reduced && !navigator.webdriver && around.max > 0) {
+          around.offset = Math.min(around.max, 0.12);
+          around.settleAt = now + 1.2;
+        }
+      } else {
+        tanV = Math.min(Math.tan(half) / aspect, MAX_TAN);
+        // Tall screens can't fit it even at the widest lens: it pans slowly
+        // across (with a mouse, until the visitor drags), or the visitor drags.
+        const pan = Math.max(0, half - Math.atan(tanV * aspect));
+        around.min = -pan;
+        around.max = pan;
+        yaw = (toLeft + toRight) / 2;
+        if (!reduced && !around.dragged && !around.touch) yaw += Math.sin(now * 0.15) * pan;
+        pitch = 0; // set below, once the aim is known
+      }
+      around.enabled = around.max - around.min > 1e-3;
+      around.perPx = (2 * tanV * aspect) / size.width;
+      stepAround(Math.min(delta, 0.1), now);
+      yaw += around.offset;
       fov = MathUtils.radToDeg(2 * Math.atan(tanV));
-      // Tall screens can't fit it even at the widest lens: slowly pan across instead.
-      const pan = Math.max(0, half - Math.atan(tanV * aspect));
-      let yaw = (toLeft + toRight) / 2;
-      if (!prefersReducedMotion()) yaw += Math.sin(state.clock.elapsedTime * 0.15) * pan;
-      // Tilt so the BLOG sign's top lands where it should on screen.
       const fx = Math.sin(yaw);
       const fz = -Math.cos(yaw);
-      const depth = (AIM.x - pos.x) * fx + (AIM.z - pos.z) * fz;
-      const top = Math.max(size.width >= 768 ? HEADER_PX : 0, size.height * aimFraction(aspect));
-      const pitch = Math.atan2(AIM.y - pos.y, depth) - Math.atan((1 - (2 * top) / size.height) * tanV);
+      if (!(size.width < 768 && size.height > size.width)) {
+        // Tilt so the BLOG sign's top lands where it should on screen (on a
+        // phone on its side, under its one-line intro rather than a desktop's).
+        const depth = (AIM.x - pos.x) * fx + (AIM.z - pos.z) * fz;
+        const header = size.width >= 768 && size.height > SIDEWAYS_MAX_H ? HEADER_PX : 0;
+        const top = Math.max(header, size.height * aimFraction(aspect));
+        pitch = Math.atan2(AIM.y - pos.y, depth) - Math.atan((1 - (2 * top) / size.height) * tanV);
+      }
       const ahead = Math.cos(pitch) * LOOK_DISTANCE;
       look.set(pos.x + fx * ahead, pos.y + Math.sin(pitch) * LOOK_DISTANCE, pos.z + fz * ahead);
       snap = first;
@@ -222,7 +497,6 @@ export function CameraRig() {
 
     // In and out of the tunnel along its corridor (see TUNNEL_FRONT). Reduced
     // motion cuts straight to the spot, so there's no path to plan.
-    const reduced = prefersReducedMotion();
     const cam = camera.position;
     let lookRate = MOVE_RATE;
     if (!reduced) {
@@ -275,8 +549,9 @@ export function CameraRig() {
       look.y += Math.sin(e * 0.13 + 0.4) * 0.012 * k;
     }
 
-    // A hint of parallax from the mouse, just enough to feel alive.
-    const sway = reduced ? 0 : station ? 0.015 : SWAY;
+    // A hint of parallax from the mouse, just enough to feel alive. (Not from
+    // a finger: the room would lurch towards every tap, and along with a drag.)
+    const sway = reduced || around.touch ? 0 : station ? 0.015 : SWAY;
     pos.x += pointer.x * sway;
     pos.y += pointer.y * sway * 0.3;
 
@@ -299,6 +574,14 @@ export function CameraRig() {
       } else if (zoom) camera.updateProjectionMatrix();
     } else if (v?.enabled) camera.clearViewOffset();
     else if (zoom) camera.updateProjectionMatrix();
+    // A look-around turns the view at once, with the finger, rather than
+    // being eased in like a move: what the camera is looking at turns with it.
+    const turn = station ? null : around.offset;
+    if (turn !== null && lastTurn.current !== null && turn !== lastTurn.current) {
+      dir.subVectors(currentLook.current, camera.position).applyAxisAngle(up, lastTurn.current - turn);
+      currentLook.current.copy(camera.position).add(dir);
+    }
+    lastTurn.current = turn;
     currentLook.current.lerp(look, lookRate === MOVE_RATE ? t : 1 - Math.exp(-Math.min(delta, 0.25) * lookRate));
     camera.lookAt(currentLook.current);
 
