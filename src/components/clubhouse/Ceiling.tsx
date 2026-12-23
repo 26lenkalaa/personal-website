@@ -182,7 +182,7 @@ export function useCeilingGeometry() {
  * blender/bake_room.py put its downlights, so the scallops baked on the walls
  * get a visible source; the front field fills out the grid beyond the tray.
  */
-const DOWNLIGHTS: [number, number][] = [
+export const DOWNLIGHTS: [number, number][] = [
   ...[-2.75, -0.94, 0.94, 2.8].map((x) => [x, -4.6] as [number, number]),
   ...[-1, 1].flatMap((s) =>
     [-3.2, -1.2, 0.8, 2.8, 4.8, 6.8, 8.5].map(

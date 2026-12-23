@@ -70,12 +70,51 @@ test.describe("the still room (no GPU)", () => {
     }
   });
 
-  test("Step into the live 3D room starts the live room", async ({ page }) => {
+  test("Step into the live 3D room starts the live room, and new tabs keep it", async ({ page, context }) => {
     await page.goto("");
     await page.locator("[data-still-room]").getByRole("button", { name: /live 3D room/ }).click();
     await expect(page.locator("[data-still-room]")).toHaveCount(0);
     await waitForRoom(page);
     await expect(page.locator("canvas")).toBeVisible();
+    // a deep link opened in a new tab (no ?room=3d) goes straight to the live room too
+    // (the first tab closed: two rooms drawn on the CPU at once crawl)
+    const tab = await context.newPage();
+    await page.close();
+    await tab.goto("about/");
+    await waitForRoom(tab);
+    await expect(tab.locator("canvas")).toBeVisible();
+    await expect(tab.locator("[data-still-room]")).toHaveCount(0);
+  });
+
+  test("drawn in software, the live room says why it's slow, and the quick view is a click away", async ({ page, context }) => {
+    await page.goto("?room=3d");
+    // said up front, not after a wait
+    await expect(page.getByRole("status")).toContainText("No graphics card found", { timeout: 5_000 });
+    await waitForRoom(page);
+    // in the room's overview, a way back to the picture
+    await page.getByRole("button", { name: "Switch to the quick view" }).click();
+    await expect(page.locator("[data-still-room] img")).toBeVisible();
+    await expect(page.locator("canvas")).toHaveCount(0);
+    // remembered: a new tab opens on the picture again
+    const tab = await context.newPage();
+    await tab.goto("contact/");
+    await expect(tab.locator("[data-still-room] img")).toBeVisible();
+    await expect(tab.locator("canvas")).toHaveCount(0);
+  });
+
+  test("the quick view can be picked while the live room is still loading", async ({ page }) => {
+    await page.goto("?room=3d");
+    await page.getByRole("button", { name: "Switch to the quick view" }).click();
+    await expect(page.locator("[data-still-room] img")).toBeVisible();
+    await expect(page.locator("canvas")).toHaveCount(0);
+    await expect(page.locator("[data-still-room]").getByRole("button", { name: /live 3D room/ })).toBeVisible();
+  });
+
+  test("a deep link's picture is the page's own, from the first paint", async ({ page }) => {
+    await page.goto("resume/", { waitUntil: "commit" });
+    // in the page's HTML, so there by the time anything is drawn; then the quick view itself, on the same picture
+    await expect(page.locator("[data-backdrop] img, [data-still-room] img")).toHaveAttribute("src", /d-resume\.webp/, { timeout: 5_000 });
+    await expect(page.locator("[data-still-room] img")).toHaveAttribute("src", /d-resume\.webp/);
   });
 
   test("?room=3d skips the still", async ({ page }) => {

@@ -54,3 +54,39 @@ Quick visual take, as received:
 - Nothing newly broken in home/About/Contact; overlays legible.
 
 Actions: shirt rework in progress (drape, hanger, kit pattern); the RESUME sign now rests on the board; the still's button became an invitation ("Step into the live 3D room") with a short "quick view" note.
+
+## Full run-through (2026-12-23, after PR #55)
+
+Verdict as received: **pass overall, no dead links by click-through, stadium screen lit.** What's left is polish and how loading feels, not anything broken.
+
+Leftovers:
+
+- Stadium screen: lit in live 3D ("LENKALA 19" over the pitch and floodlights). The still / no-GPU view doesn't show the jumbotron, so that mode is unverified.
+- Jerseys and carpet: still partial. The shirts look flat, the bottom third of the frame is empty grey carpet, and the floor crest is cropped by the bottom edge.
+- Boots: paired under the bench now, but the pink pair still looks flat, slipper-like and bright.
+- Trophies: the trophy on the bench is unchanged. The big shield trophy has a blank plaque, and one gold cup seems to float above its base.
+- Loading: deep links show a dark blank beat before the still room and the panel settle. A deep link opened in a fresh tab lands in the still view even after choosing live 3D elsewhere. Coming back from simple view re-runs the dark 3D load. The first live load took roughly 10–15 s in the cloud browser, with a "taking longer than usual" message.
+- Simple view: the sticky nav's anchor jumps land clear, but the nav is translucent while scrolling, so text shows through at the top edge.
+- Signs: RESUME still hovers above the tactics board with a visible gap. The BLOG sign looks the same.
+- Text: "write-upunder" is missing a space in the WaterTracker card's DOM text (a line break hides it visually).
+
+Passed: header, team sheet, all sections and four project cards, the image dialog, wrapping project arrows, the one-page Resume PDF, the blog post, simple view, the bottom-nav cycle, Escape, keyboard order/focus/Enter/kick-ball, tuck persistence both ways, and both themed 404s. In-room transitions are smooth once loaded. Links checked by clicking through: TaBet Live, the CVC GitHub repo, all GitHub repos and the PDF.
+
+The reviewer flagged two checker artefacts, both confirmed against the source: a LinkedIn href with an invented suffix (the source is plain `abhinav-lenkala`), and a resume filename that is the download name rather than a broken link.
+
+Unverified: mobile, share metadata, the LinkedIn profile, sound, kicking the ball with a mouse click.
+
+EAFC verdict: closer (lit jumbotron, padded tunnel, mounted signs, closed cabinet, paired boots). Cloth, carpet, and floating signs and trophies keep it from fully landing.
+
+Actions (round 7):
+
+- Stadium screen in the still view: already lit. The Contact still (desktop and phone) shows the "LENKALA 19" screen; the home still is too far away to read it.
+- Floor: the crest now sits in a woven centre circle, set back so it's whole at every common size (1280x720 up to 1920x1200, and phones both ways). Warm pools of light from the downlights fall on the carpet. If the circle doesn't fit, the overview framing raises the room first and only then widens the lens a little. No new furniture.
+- Shirts: re-simulated so the sleeves hang down with weight and the shoulders slope over the hanger. Folds show as light and shade, with a polyester sheen on GPU, and each shirt casts a soft shadow on its locker.
+- Signs: RESUME is clamped to a header bar across the whiteboard's posts and rests on the board. BLOG stands on the hutch's crown, the way PROJECTS sits on the cabinet.
+- Trophies: the "floating gold cup" was Son's Golden Boot, held up on rods above its plinth; it now stands on its studs. The bench honours sat about 1 cm into the cushions; they now rest on them with contact shadows. The CVC shield is engraved (reeds, "SPECTRUM ANALYSIS", "CVC"). The honours stay on the bench, as the owner asked.
+- Boots: the pink pair is now berry pink to plum, with a white soleplate, studs, white laces and a navy collar.
+- Loading: every page's HTML carries its station's still, so there's no dark blank beat; the live room fades in over it. The live-3D choice is remembered across tabs and visits, and GPU-less visitors get a "Switch to the quick view" control. The room is kept, paused, behind the simple view, so coming back is instant. In software, the loader says up front that drawing takes a few seconds.
+- Simple view: the sticky nav is opaque at every width. The narrow-screen fade was a mask on the whole bar; it's on the links now.
+- "write-upunder": the hint is now one string. It was three text nodes, which some DOM readers join without the space.
+- Ball: a mouse click kicks it (now covered by a test), and the "Kick me" label no longer flickers at the panel seams.

@@ -7,6 +7,7 @@ import { MathUtils, Vector2, Vector3, type PerspectiveCamera } from "three";
 import { homeView, stationFor, type View } from "@/content/stations";
 import { prefersReducedMotion } from "./helpers";
 import { ROOM, TUNNEL } from "./Room";
+import { FLOOR_FRONT } from "./Wear";
 
 const pos = new Vector3();
 const look = new Vector3();
@@ -45,6 +46,22 @@ const AIM = new Vector3(-4.3, 2.56, -2.2);
 // (about 240 px tall), lower on tall screens, where the room sits in the middle
 const HEADER_PX = 275;
 const aimFraction = (aspect: number) => MathUtils.lerp(0.38, 0.32, MathUtils.smoothstep(aspect, 0.75, 1.3));
+// The woven crest and its circle on the carpet stay whole in the overview: the
+// circle's front edge (plus a little carpet) sits at least EDGE_PX above the
+// bottom of the screen, or just above the link bar where there's one (a phone
+// on its side, a short window; its hint is only a line of text, which may sit
+// over the carpet). Where the room's width leaves too little height for that,
+// the room rises first, its signs up to HEADER_MIN_PX from the top (a phone on
+// its side: just under its intro strip), and only then does the lens widen, as
+// little as fits and by MAX_WIDEN at most: any more and the room gets too small
+// to read. Where even that wouldn't fit (a short window, whose link bar sits
+// right over the crest), it doesn't widen at all.
+const FLOOR_Z = FLOOR_FRONT + 0.1;
+const EDGE_PX = 24;
+const DOCK_GAP_PX = 10;
+const HEADER_MIN_PX = 250;
+const SIDEWAYS_INTRO_GAP = 10;
+const MAX_WIDEN = 1.2;
 // how far ahead the overview looks: about the lockers, so the sway pivots on them
 const LOOK_DISTANCE = 11;
 // FocusCard: 380px wide + 32px margin, beside the object on landscape screens 768px and up.
@@ -71,7 +88,7 @@ const FILL = 0.9;
 // carpet. It starts on my locker, 19, in the middle of the five, and the
 // visitor drags to look along the room (see `around`).
 const UPRIGHT_TOP_Y = 3.3; // the ceiling line on the back wall (m)
-const UPRIGHT_FLOOR_Z = 1.9; // the woven crest's front edge on the carpet (it's centred at z 0.85, 2 m across)
+const UPRIGHT_FLOOR_Z = FLOOR_Z; // the front edge of the woven crest's circle on the carpet
 const MY_LOCKER: [number, number] = [0, ROOM.BACK + 0.25]; // its x and z
 // The intro's bottom edge and the dock's top edge, measured (these until
 // they're on screen: px from the top, and from the bottom), and the room
@@ -325,7 +342,9 @@ export function CameraRig() {
   const pathname = usePath();
   const station = stationFor(pathname);
   const currentLook = useRef(new Vector3(...homeView.look));
-  // the first frame cuts straight to the overview's framing, rather than zooming in from the Canvas's lens
+  // the first frame cuts straight to its view (the overview's framing, or a
+  // deep link's station), rather than zooming in from the Canvas's lens: the
+  // page's still of that view is what the loader fades off (StillRoom)
   const started = useRef(false);
   // The card's top edge on screen, re-measured a few times a second.
   const card = useRef({ at: -1, top: null as number | null });
@@ -415,21 +434,25 @@ export function CameraRig() {
       let tanV: number;
       let yaw: number;
       let pitch: number;
-      if (size.width < 768 && size.height > size.width) {
+      // the BLOG sign's top, px from the top of the screen (not upright)
+      let aimTop = 0;
+      const upright = size.width < 768 && size.height > size.width;
+      if (now - hud.current.at > 0.5) {
+        const intro = document.querySelector("[data-intro]")?.getBoundingClientRect();
+        // (on a desktop screen the link bar is hidden: no box)
+        const dock = document.querySelector("[data-dock]")?.getBoundingClientRect();
+        hud.current = {
+          at: now,
+          intro: intro ? intro.bottom : INTRO_PX,
+          dock: dock && dock.height > 0 ? dock.top : upright ? size.height - DOCK_PX : -1,
+        };
+      }
+      if (upright) {
         // A phone held upright (see UPRIGHT_TOP_Y): aimed at my locker, the
         // lens and the tilt that put the ceiling line just under the intro and
         // the crest's front edge just over the dock. Worked out for the
         // starting aim, so the lens doesn't breathe as the visitor looks around.
         yaw = Math.atan2(MY_LOCKER[0] - pos.x, pos.z - MY_LOCKER[1]);
-        if (now - hud.current.at > 0.5) {
-          const intro = document.querySelector("[data-intro]");
-          const dock = document.querySelector("[data-dock]");
-          hud.current = {
-            at: now,
-            intro: intro ? intro.getBoundingClientRect().bottom : INTRO_PX,
-            dock: dock ? dock.getBoundingClientRect().top : size.height - DOCK_PX,
-          };
-        }
         const c = Math.cos(yaw);
         // (their angles above and below level)
         const rise = Math.atan2(UPRIGHT_TOP_Y - pos.y, (pos.z - ROOM.BACK) / c);
@@ -464,12 +487,48 @@ export function CameraRig() {
         }
       } else {
         tanV = Math.min(Math.tan(half) / aspect, MAX_TAN);
+        yaw = (toLeft + toRight) / 2;
+        // Where the BLOG sign's top goes (on a phone on its side, under its
+        // one-line intro rather than a desktop's header), then the woven
+        // crest's circle kept in frame under it (see FLOOR_Z).
+        const sideways = size.height <= SIDEWAYS_MAX_H;
+        const header = size.width >= 768 && !sideways ? HEADER_PX : 0;
+        aimTop = Math.max(header, size.height * aimFraction(aspect));
+        const highest = Math.min(aimTop, sideways ? hud.current.intro + SIDEWAYS_INTRO_GAP : HEADER_MIN_PX);
+        const bottom = hud.current.dock >= 0 ? hud.current.dock - DOCK_GAP_PX : size.height - EDGE_PX;
+        // (their angles above and below level, straight ahead of the room's middle)
+        const fx = Math.sin(yaw);
+        const fz = -Math.cos(yaw);
+        const rise = Math.atan2(AIM.y - pos.y, (AIM.x - pos.x) * fx + (AIM.z - pos.z) * fz);
+        const drop = Math.atan2(-pos.y, -pos.x * fx + (FLOOR_Z - pos.z) * fz);
+        const u = (px: number) => 1 - (2 * px) / size.height;
+        const uBottom = u(bottom);
+        // the circle's front edge, with the sign's top at `top` (1: top edge, -1: bottom edge)
+        const floorAt = (top: number, t: number) => Math.tan(drop - rise + Math.atan(u(top) * t)) / t;
+        if (floorAt(aimTop, tanV) < uBottom) {
+          // Raise the room until it's in, as far as the sign's top may go...
+          const raised = (1 - Math.tan(rise - drop + Math.atan(uBottom * tanV)) / tanV) * (size.height / 2);
+          aimTop = Math.max(raised, highest);
+          if (floorAt(aimTop, tanV) < uBottom) {
+            // ...then widen the lens, as little as fits (halving the interval),
+            // if a lens no more than MAX_WIDEN wider fits at all
+            let lo = tanV;
+            let hi = Math.min(MAX_TAN, tanV * MAX_WIDEN);
+            if (floorAt(aimTop, hi) >= uBottom) {
+              for (let i = 0; i < 20; i++) {
+                const mid = (lo + hi) / 2;
+                if (floorAt(aimTop, mid) >= uBottom) hi = mid;
+                else lo = mid;
+              }
+              tanV = hi;
+            }
+          }
+        }
         // Tall screens can't fit it even at the widest lens: it pans slowly
         // across (with a mouse, until the visitor drags), or the visitor drags.
         const pan = Math.max(0, half - Math.atan(tanV * aspect));
         around.min = -pan;
         around.max = pan;
-        yaw = (toLeft + toRight) / 2;
         if (!reduced && !around.dragged && !around.touch) yaw += Math.sin(now * 0.15) * pan;
         pitch = 0; // set below, once the aim is known
       }
@@ -480,13 +539,10 @@ export function CameraRig() {
       fov = MathUtils.radToDeg(2 * Math.atan(tanV));
       const fx = Math.sin(yaw);
       const fz = -Math.cos(yaw);
-      if (!(size.width < 768 && size.height > size.width)) {
-        // Tilt so the BLOG sign's top lands where it should on screen (on a
-        // phone on its side, under its one-line intro rather than a desktop's).
+      if (!upright) {
+        // Tilt so the BLOG sign's top lands where it should on screen (aimTop).
         const depth = (AIM.x - pos.x) * fx + (AIM.z - pos.z) * fz;
-        const header = size.width >= 768 && size.height > SIDEWAYS_MAX_H ? HEADER_PX : 0;
-        const top = Math.max(header, size.height * aimFraction(aspect));
-        pitch = Math.atan2(AIM.y - pos.y, depth) - Math.atan((1 - (2 * top) / size.height) * tanV);
+        pitch = Math.atan2(AIM.y - pos.y, depth) - Math.atan((1 - (2 * aimTop) / size.height) * tanV);
       }
       const ahead = Math.cos(pitch) * LOOK_DISTANCE;
       look.set(pos.x + fx * ahead, pos.y + Math.sin(pitch) * LOOK_DISTANCE, pos.z + fz * ahead);
@@ -494,12 +550,13 @@ export function CameraRig() {
     }
     goal.copy(pos);
     goalLook.copy(look);
+    if (first) snap = true;
 
     // In and out of the tunnel along its corridor (see TUNNEL_FRONT). Reduced
-    // motion cuts straight to the spot, so there's no path to plan.
+    // motion and the first frame cut straight to the spot, so there's no path to plan.
     const cam = camera.position;
     let lookRate = MOVE_RATE;
-    if (!reduced) {
+    if (!reduced && !snap) {
       const off = Math.abs(cam.x - TUNNEL.x);
       const out = cam.z - ROOM.BACK; // how far into the room (negative: in the corridor)
       const inside = cam.z < INSIDE && off < TUNNEL.width * 0.75;

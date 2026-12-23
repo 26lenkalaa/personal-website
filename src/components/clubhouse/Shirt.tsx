@@ -1,9 +1,13 @@
 "use client";
 
-import { CanvasTexture, Color, DoubleSide, MeshStandardMaterial, NoColorSpace, RepeatWrapping, ShaderChunk, SRGBColorSpace, Vector2, type Texture } from "three";
+import { useFrame } from "@react-three/fiber";
+import { useMemo, useRef } from "react";
+import { CanvasTexture, Color, DoubleSide, type Mesh, type MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, NoColorSpace, type Object3D, RepeatWrapping, ShaderChunk, SRGBColorSpace, Vector2, Vector3, type Texture } from "three";
+import { assetUrl } from "@/lib/assets";
 import { drawCrestBadge } from "@/lib/crest";
 import { isSoftwareRenderer } from "@/lib/renderTier";
-import { C, face, rng, useCanvasTexture } from "./helpers";
+import { C, face, rng, useCanvasTexture, useEased, useIsAt } from "./helpers";
+import { useGLB } from "./loaders";
 import { crispOnCompile, preloadModel, useModel } from "./useModel";
 import { Optional } from "./Optional";
 
@@ -854,10 +858,11 @@ function drawSponsor(ctx: CanvasRenderingContext2D, w: number, fill: string) {
 /**
  * How each shirt hangs: a blend between the two drapes settled in Blender
  * (see blender/agent-jerseys/drape.py), so the row isn't five copies of one
- * fold. Mine (19) hangs in the first, which reads best from the front when it
- * turns round on About.
+ * fold. Mine (19) hangs halfway between them: the blend that keeps the
+ * sponsor and the crest clear of the folds (on a phone, a fold across the
+ * sponsor swallowed a letter) when it turns round on About.
  */
-const DRAPE: Record<number, number> = { 10: 0.65, 7: 0.3, 19: 0, 11: 0.85, 26: 0.45 };
+const DRAPE: Record<number, number> = { 10: 0.7, 7: 0.3, 19: 0.5, 11: 0.95, 26: 0.1 };
 const drapeOf = (number: number) => DRAPE[number] ?? ((number * 0.37) % 1);
 
 /**
@@ -908,11 +913,42 @@ const CLOTH_ROUGHNESS = 0.6;
  * B), and the shader mixes the two by the shirt's blend. It's what makes the
  * folds read as light and shadow even under a light straight from the front.
  */
-const FOLD_SHADE = 1.35;
+const FOLD_SHADE = 1.9;
 
 /** The inside of the shirt, seen through the collar and the sleeves: the bare cloth, a shade darker. */
 const INSIDE = new Color(FABRIC).multiply(CLOTH).multiplyScalar(0.86);
 const insideGlsl = `vec3(${INSIDE.r.toFixed(3)}, ${INSIDE.g.toFixed(3)}, ${INSIDE.b.toFixed(3)})`;
+
+/**
+ * The light from the strip under each locker's shelf, just above the shirt,
+ * raking down the cloth (and a little from the room's side): the folds' upper
+ * flanks, the shoulders and the tops of the sleeves catch it, their undersides
+ * fall into shade. The room's spots light the shirts almost head on, which
+ * leaves a drape's relief nearly invisible; this is what shows it. Measured
+ * against the shirt hanging flat (facing the room), so it adds relief without
+ * brightening or darkening the cloth overall; and on the drape's own surface,
+ * not the knit's, whose fine relief it would only turn into noise. The same
+ * strip leaves the hem a little dimmer than the shoulders (by the pattern's
+ * height, so only on the printed sides, which have the map's coordinates).
+ */
+const RELIEF = 1.8;
+const RELIEF_DIR = new Vector3(-0.3, 1, 0.12).normalize();
+const HEM_SHADE = 0.86;
+/**
+ * And where the cloth turns away from the room (round the sides, under the
+ * sleeves, into the deep folds), the cubicle's walls keep the light off it:
+ * the shirt reads as a body of cloth with sides, not a flat print.
+ */
+const WRAP_SHADE = 0.7;
+const RELIEF_GLSL = `
+	{
+		vec3 nWorld = ( vec4( clothNormal, 0.0 ) * viewMatrix ).xyz;
+		diffuseColor.rgb *= clamp( 1.0 + ${RELIEF.toFixed(2)} * ( dot( nWorld, vec3( ${RELIEF_DIR.x.toFixed(3)}, ${RELIEF_DIR.y.toFixed(3)}, ${RELIEF_DIR.z.toFixed(3)} ) ) - ${RELIEF_DIR.z.toFixed(3)} ), 0.45, 1.35 );
+		diffuseColor.rgb *= mix( 1.0, ${WRAP_SHADE.toFixed(2)}, pow( 1.0 - clamp( nWorld.z, 0.0, 1.0 ), 1.5 ) );
+		#ifdef USE_MAP
+			diffuseColor.rgb *= mix( 1.0, ${HEM_SHADE.toFixed(2)}, smoothstep( 0.2, 1.0, vMapUv.y ) );
+		#endif
+	}`;
 
 /**
  * The cloth is one surface drawn from both sides, printed outside and plain
@@ -932,7 +968,7 @@ function fabricOnCompile(shader: { fragmentShader: string; uniforms: Record<stri
 	diffuseColor.rgb *= mix( vec3( 1.0 ), ${whiteGlsl}, smoothstep( 0.08, 0.55, dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ) );
 	#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
 		float foldOpen = mix( vColor.r, vColor.g, drapeB );
-		diffuseColor.rgb *= clamp( 1.0 - ${FOLD_SHADE.toFixed(2)} * ( 1.0 - foldOpen ), 0.45, 1.0 );
+		diffuseColor.rgb *= clamp( 1.0 - ${FOLD_SHADE.toFixed(2)} * ( 1.0 - foldOpen ), 0.4, 1.0 );
 	#endif`,
     )
     // the print (marked by its lower alpha in the map) is smoother than the cloth
@@ -946,10 +982,10 @@ function fabricOnCompile(shader: { fragmentShader: string; uniforms: Record<stri
     // frontOnCompile add its knit to the line below.
     .replace(
       "#include <normal_fragment_maps>",
-      ShaderChunk.normal_fragment_maps.replace(
+      "vec3 clothNormal = normal;\n" + ShaderChunk.normal_fragment_maps.replace(
         "mapN.xy *= normalScale;",
         `mapN.xy *= normalScale;\n\tmapN.xy *= smoothstep( ${PRINT_ALPHA.toFixed(2)}, 1.0, diffuseColor.a );`,
-      ),
+      ) + RELIEF_GLSL,
     );
 }
 
@@ -1001,6 +1037,21 @@ function getKnit() {
 const KNIT_SCALE = 0.22;
 
 /**
+ * Polyester kit fabric's sheen: a soft, cool lustre that gathers where the
+ * cloth turns away from you (the folds' flanks, the sides as they wrap round,
+ * the sleeves' rolls), which is what tells knit fabric from paper. Only with a
+ * GPU: without one the room's materials become plain Lambert anyway (Scene.tsx),
+ * so the shirts start as the cheaper standard material there.
+ */
+const SHEEN = { sheen: 0.55, sheenRoughness: 0.42, sheenColor: new Color(0.62, 0.66, 0.74) };
+
+/** The cloth's material: double-sided, shaded by its baked folds (vertex colour), with the knit's relief. */
+function clothMaterial(params: { map?: Texture; color?: Color }) {
+  const base = { ...params, roughness: CLOTH_ROUGHNESS, side: DoubleSide, vertexColors: true, normalMap: getKnit(), normalScale: new Vector2(KNIT_SCALE, KNIT_SCALE) };
+  return isSoftwareRenderer() ? new MeshStandardMaterial(base) : new MeshPhysicalMaterial({ ...base, ...SHEEN });
+}
+
+/**
  * Printed kit fabric: satin-sheen polyester, its knit catching the light up
  * close, shaded in its folds. One shader for every shirt (three keys programs
  * on the callback's source, the same for all); only the drape blend differs.
@@ -1009,7 +1060,7 @@ function kitFabric(source: Texture, drape: number) {
   const map = source.clone();
   map.flipY = false; // glTF UVs
   map.needsUpdate = true;
-  const mat = new MeshStandardMaterial({ map, roughness: CLOTH_ROUGHNESS, side: DoubleSide, vertexColors: true, normalMap: getKnit(), normalScale: new Vector2(KNIT_SCALE, KNIT_SCALE) });
+  const mat = clothMaterial({ map });
   mat.color.copy(CLOTH);
   mat.onBeforeCompile = (shader) => fabricOnCompile(shader, drape);
   return mat;
@@ -1138,7 +1189,7 @@ const plain = new Map<number, MeshStandardMaterial>();
 function plainFabric(drape: number) {
   let mat = plain.get(drape);
   if (!mat) {
-    mat = new MeshStandardMaterial({ color: new Color(FABRIC).multiply(CLOTH), roughness: CLOTH_ROUGHNESS, side: DoubleSide, vertexColors: true, normalMap: getKnit(), normalScale: new Vector2(KNIT_SCALE, KNIT_SCALE) });
+    mat = clothMaterial({ color: new Color(FABRIC).multiply(CLOTH) });
     mat.onBeforeCompile = (shader) => fabricOnCompile(shader, drape);
     plain.set(drape, mat);
   }
@@ -1221,3 +1272,156 @@ function ShirtModel({ back, front, drape }: { back: Texture; front?: Texture; dr
   return <primitive object={object} />;
 }
 preloadModel("shirt.glb");
+
+/**
+ * Where the locker's slatted back panel is, behind the shirt's hanging point
+ * (metres along the shirt's -z): the hanger hangs 12 cm in front of the slats,
+ * and the shadow lies just in front of them (and of the lockers' light wash).
+ */
+const PANEL_GAP = 0.108;
+/**
+ * How steeply the shadow falls: metres down the panel per metre the cloth
+ * stands off it. The lockers' spot is 1.9 m up and 3.6 m out (0.55), and the
+ * strip under each shelf lights the shirt from just above, so it falls steeper.
+ */
+const SHADOW_DROP = 0.9;
+/** The shadow's texture resolution: about 4 mm a pixel, plenty for a shadow this soft. */
+const SHADOW_PX = 240;
+
+/**
+ * The shirt's soft shadow on the locker's back panel: the cloth (and its
+ * hanger) as the lockers' spot sees it, cast back and down onto the slats.
+ * The back panel draws with baked light, so it can't take a live shadow; this
+ * is the shadow's shape drawn once from the model itself (its drape blend and
+ * turn included), as a tight contact shadow inside a wide, faint falloff.
+ * Without it the shirt sat flat on the wood like a sticker.
+ */
+function shadowTexture(roots: Object3D[], drape: number, turn: number, lean: number, drop: number) {
+  const pts: number[] = [];
+  const tris: number[] = [];
+  const v = new Vector3();
+  const dv = new Vector3();
+  const c = Math.cos(turn);
+  const s = Math.sin(turn);
+  for (const root of roots) {
+    root.updateMatrixWorld(true);
+    root.traverse((o) => {
+      const mesh = o as Mesh;
+      if (!mesh.isMesh) return;
+      const g = mesh.geometry;
+      const pos = g.attributes.position;
+      const morph = g.morphAttributes.position?.[0];
+      const base = pts.length / 2;
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        if (morph && drape) v.addScaledVector(dv.fromBufferAttribute(morph, i), drape);
+        v.applyMatrix4(mesh.matrixWorld);
+        // turned on its hook, then cast along the light onto the panel
+        const x = v.x * c + v.z * s;
+        const z = -v.x * s + v.z * c;
+        const depth = z + PANEL_GAP;
+        pts.push(x + depth * lean, v.y - depth * drop);
+      }
+      const index = g.index;
+      const n = index ? index.count : pos.count;
+      for (let i = 0; i < n; i++) tris.push(base + (index ? index.getX(i) : i));
+    });
+  }
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i < pts.length; i += 2) {
+    x0 = Math.min(x0, pts[i]);
+    x1 = Math.max(x1, pts[i]);
+    y0 = Math.min(y0, pts[i + 1]);
+    y1 = Math.max(y1, pts[i + 1]);
+  }
+  // room round the silhouette for the falloff
+  const pad = 0.09;
+  x0 -= pad;
+  x1 += pad;
+  y0 -= pad;
+  y1 += pad;
+  const W = Math.round((x1 - x0) * SHADOW_PX);
+  const H = Math.round((y1 - y0) * SHADOW_PX);
+  // The silhouette, filled triangle by triangle into a mask. (A canvas path of
+  // twelve thousand little triangles took a fifth of a second to fill; this
+  // takes a few milliseconds.)
+  const silhouette = document.createElement("canvas");
+  silhouette.width = W;
+  silhouette.height = H;
+  const sctx = silhouette.getContext("2d")!;
+  const mask = sctx.createImageData(W, H);
+  const px = (k: number) => (pts[k * 2] - x0) * SHADOW_PX;
+  const py = (k: number) => (y1 - pts[k * 2 + 1]) * SHADOW_PX;
+  for (let i = 0; i < tris.length; i += 3) {
+    const ax = px(tris[i]), ay = py(tris[i]);
+    const bx = px(tris[i + 1]), by = py(tris[i + 1]);
+    const cx = px(tris[i + 2]), cy = py(tris[i + 2]);
+    const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    if (!area) continue;
+    const left = Math.max(0, Math.floor(Math.min(ax, bx, cx)));
+    const right = Math.min(W - 1, Math.ceil(Math.max(ax, bx, cx)));
+    const top = Math.max(0, Math.floor(Math.min(ay, by, cy)));
+    const bottom = Math.min(H - 1, Math.ceil(Math.max(ay, by, cy)));
+    for (let y = top; y <= bottom; y++)
+      for (let x = left; x <= right; x++) {
+        // pixel centres inside the triangle (either winding)
+        const u = ((bx - x - 0.5) * (cy - y - 0.5) - (by - y - 0.5) * (cx - x - 0.5)) / area;
+        const w = ((cx - x - 0.5) * (ay - y - 0.5) - (cy - y - 0.5) * (ax - x - 0.5)) / area;
+        if (u >= 0 && w >= 0 && u + w <= 1) mask.data[(y * W + x) * 4 + 3] = 255;
+      }
+  }
+  sctx.putImageData(mask, 0, 0);
+  // drawn far off the canvas, so only its blurred shadow lands here: the wide,
+  // faint falloff (the room's light, mostly blocked), then the contact shadow
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d")!;
+  const OFF = W + 200;
+  ctx.shadowOffsetX = OFF;
+  for (const [blur, alpha] of [
+    [0.06, 0.5],
+    [0.02, 0.8],
+  ]) {
+    ctx.shadowBlur = blur * SHADOW_PX;
+    ctx.shadowColor = `rgba(0,0,0,${alpha})`;
+    ctx.drawImage(silhouette, -OFF, 0);
+  }
+  const map = new CanvasTexture(canvas);
+  map.colorSpace = SRGBColorSpace;
+  return { map, size: [x1 - x0, y1 - y0] as [number, number], centre: [(x0 + x1) / 2, (y0 + y1) / 2] as [number, number] };
+}
+
+function ShadowDecal({ number, turn, lean, opacity, away }: { number: number; turn: number; lean: number; opacity: number; away?: string }) {
+  const shirt = useGLB(assetUrl("/models/shirt.glb")).scene;
+  const hanger = useGLB(assetUrl("/models/hanger.glb")).scene;
+  // the lockers' spot is about 3.6 m out and 1.9 m up from the shirts
+  const { map, size, centre } = useMemo(() => shadowTexture([shirt, hanger], drapeOf(number), turn, lean, SHADOW_DROP), [shirt, hanger, number, turn, lean]);
+  const material = useRef<MeshBasicMaterial>(null);
+  // my shirt's shadow goes with it when it lifts out on About
+  const out = useEased(useIsAt(away ?? "\0"), 2.6);
+  useFrame(() => {
+    if (away && material.current) material.current.opacity = opacity * Math.max(0, 1 - out.current * 2.5);
+  });
+  return (
+    <mesh position={[centre[0], centre[1], -PANEL_GAP]} renderOrder={1} raycast={() => null}>
+      <planeGeometry args={size} />
+      <meshBasicMaterial ref={material} map={map} color="#000" transparent opacity={opacity} depthWrite={false} polygonOffset polygonOffsetFactor={-2} />
+    </mesh>
+  );
+}
+
+/**
+ * A hanging shirt's shadow on the locker's back, placed at the shirt's hanging
+ * point (the hanger's origin). `turn` is how far the hanger has swivelled on
+ * its hook, `x` the locker's position across the room (the spot is in the
+ * middle, so the outer shirts' shadows fall a little outwards); with `away`,
+ * the shadow fades while that page is open (my shirt lifts out on About).
+ */
+export function ShirtShadow({ number, turn = 0, x = 0, opacity = 0.7, away }: { number: number; turn?: number; x?: number; opacity?: number; away?: string }) {
+  return (
+    <Optional>
+      <ShadowDecal number={number} turn={turn} lean={x / 3.6} opacity={opacity} away={away} />
+    </Optional>
+  );
+}

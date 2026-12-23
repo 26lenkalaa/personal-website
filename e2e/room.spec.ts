@@ -54,6 +54,54 @@ test.describe("the 3D room", () => {
     await page.keyboard.press("Enter");
   });
 
+  // On a short laptop screen (where the room's view of the floor ends
+  // soonest), the ball sits inside the woven crest's circle, in view and clear
+  // of the team sheet, and a click kicks it.
+  test("the ball rests in view on the carpet, clear of the team sheet, and a click kicks it", async ({ page, isMobile }) => {
+    test.skip(isMobile, "desktop only");
+    test.slow(); // the room's load, then the camera settling after each move of the mouse
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("");
+    await waitForRoom(page);
+    // its "Kick me" label floats over it (shown on hover)
+    const label = page.getByText("Kick me", { exact: true });
+    const centre = async () => {
+      let last: { x: number; y: number } | null = null;
+      for (let i = 0; i < 40; i++) {
+        const box = await label.boundingBox();
+        const now = box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : null;
+        if (now && last && Math.abs(now.x - last.x) < 2 && Math.abs(now.y - last.y) < 2) return now;
+        last = now;
+        await page.waitForTimeout(250);
+      }
+      throw new Error("the ball's label never settled");
+    };
+    // (shown on hover, as React has it: not the opacity, which eases in)
+    const shown = () => label.evaluate((el) => el.classList.contains("opacity-100"));
+    // the mouse near it first, so the camera's sway towards the pointer has settled
+    let over = await centre();
+    await page.mouse.move(over.x, over.y + 50);
+    over = await centre();
+    // the label floats 0.36 m over the ball's middle, about 57px over it here
+    // (the ball is some 34px across); it shows while the pointer is on the ball
+    const ball = { x: over.x, y: over.y + 57 };
+    await page.mouse.move(ball.x, ball.y);
+    await expect.poll(shown, { message: "the ball is under the pointer", timeout: 20_000 }).toBe(true);
+    expect(ball.y, "well above the bottom edge").toBeLessThan(720 - 60);
+    const sheet = (await page.getByText("TEAM SHEET", { exact: true }).locator("xpath=ancestor::div[contains(@class,'fixed')][1]").boundingBox())!;
+    expect(ball.x > sheet.x + sheet.width || ball.y < sheet.y, "clear of the team sheet").toBe(true);
+
+    await page.mouse.click(ball.x, ball.y);
+    // kicked: the label goes, and the ball rolls away
+    await expect.poll(shown).toBe(false);
+    await expect
+      .poll(async () => {
+        const box = (await label.boundingBox())!;
+        return Math.hypot(box.x + box.width / 2 - over.x, box.y + box.height / 2 - over.y);
+      })
+      .toBeGreaterThan(20);
+  });
+
   const objects = [
     { label: "my locker", path: "about", heading: /about/i },
     { label: "tactics board", path: "resume", heading: /resume/i },

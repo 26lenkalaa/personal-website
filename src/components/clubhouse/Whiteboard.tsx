@@ -2,8 +2,10 @@
 
 import { RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
-import { MeshStandardMaterial, type Group, type Texture } from "three";
+import { useEffect, useMemo, useRef } from "react";
+import { MeshStandardMaterial, type BufferGeometry, type Group, type Texture } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { site } from "@/content/site";
 import { C, display, springOut, useCanvasTexture, useEased, useIsAt } from "./helpers";
 import { Hotspot } from "./Hotspot";
@@ -14,6 +16,17 @@ import { Optional } from "./Optional";
 const BW = 1.6;
 const BH = 1.03;
 const CENTER_Y = 1.36;
+// The frame's top, from the model (blender/agent-furniture/whiteboard): the
+// posts' plastic caps end at POST_TOP, the aluminium trim's lip at RAIL_TOP.
+const POST_X = BW / 2 + 0.07;
+const POST_TOP = CENTER_Y + BH / 2 + 0.12;
+const RAIL_TOP = CENTER_Y + BH / 2 + 0.025;
+// The RESUME sign's nominal size (Sign draws it 1.35 times larger).
+const SIGN = { w: 0.86, h: 0.2 };
+const HEADER = { h: 0.03, d: 0.03 };
+// the sign's centre plane, just in front of the header bar
+const SIGN_Z = HEADER.d / 2 + 0.0125 + 0.001;
+
 // Far enough off the wall that the feet and all four wheels clear it.
 export const BOARD_POS: [number, number, number] = [4.35, 0, -1.3];
 export const BOARD_ROT = -(Math.PI / 2 - 0.25);
@@ -294,8 +307,8 @@ preloadModel("whiteboard.glb");
 
 function Frame() {
   const alu = { color: "#c5cbd5", metalness: 0.85, roughness: 0.35 } as const;
-  const postX = BW / 2 + 0.07;
-  const postH = CENTER_Y + BH / 2 + 0.12;
+  const postX = POST_X;
+  const postH = POST_TOP;
   return (
     <>
       {/* side posts of a mobile whiteboard frame, with pivot knobs */}
@@ -335,6 +348,55 @@ function Frame() {
   );
 }
 
+/**
+ * The header the RESUME sign is fixed to. On its own the sign stood on the
+ * top rail with nothing holding it, and from the room it read as hovering
+ * over the board. A rail like the board's own runs across the tops of both
+ * posts, set into a moulded connector on each, and the sign is clamped to its
+ * front at both ends, its bottom edge resting on the board's top rail; either
+ * side of the sign the bar runs on to the posts, so it reads as part of the frame.
+ */
+function Header() {
+  const parts = useMemo(() => {
+    const signHalf = (SIGN.w * 1.35) / 2;
+    const y = POST_TOP + HEADER.h / 2 - 0.002;
+    const bar = new RoundedBoxGeometry(2 * POST_X + 0.03, HEADER.h, HEADER.d, 2, 0.006);
+    bar.translate(0, y, 0);
+    const pieces: BufferGeometry[] = [];
+    for (const s of [-1, 1]) {
+      // the corner connector over the post's top, like the board's own corner caps
+      const cap = new RoundedBoxGeometry(0.062, 0.064, 0.054, 2, 0.01);
+      cap.translate(s * POST_X, POST_TOP + 0.004, 0);
+      // a clamp at the sign's end, from the back of the bar round onto the sign's face
+      const z0 = -HEADER.d / 2;
+      const z1 = SIGN_Z + 0.014;
+      const clamp = new RoundedBoxGeometry(0.036, 0.05, z1 - z0, 2, 0.006);
+      clamp.translate(s * (signHalf - 0.004), y, (z0 + z1) / 2);
+      pieces.push(cap, clamp);
+    }
+    const plastic = mergeGeometries(pieces, false);
+    pieces.forEach((p) => p.dispose());
+    return { bar, plastic };
+  }, []);
+  useEffect(
+    () => () => {
+      parts.bar.dispose();
+      parts.plastic.dispose();
+    },
+    [parts],
+  );
+  return (
+    <>
+      <mesh geometry={parts.bar}>
+        <meshStandardMaterial color="#c5cbd5" metalness={0.9} roughness={0.32} />
+      </mesh>
+      <mesh geometry={parts.plastic}>
+        <meshStandardMaterial color="#1f2430" roughness={0.5} />
+      </mesh>
+    </>
+  );
+}
+
 /** A coaching board on wheels. On the Resume page it rolls a little closer. */
 export function Whiteboard() {
   const tex = usePitchTexture();
@@ -359,8 +421,9 @@ export function Whiteboard() {
         <Optional fallback={<Frame />}>
           <BoardModel tex={tex} />
         </Optional>
-        {/* resting on the board's top rail (its bottom edge ~1 cm above the board), not hovering over it */}
-        <Sign text="RESUME" width={0.86} height={0.2} position={[0, CENTER_Y + BH / 2 + 0.1 + 0.012, 0.02]} />
+        {/* clamped to the header bar, its bottom edge resting on the board's top rail */}
+        <Header />
+        <Sign text="RESUME" width={SIGN.w} height={SIGN.h} position={[0, RAIL_TOP + 0.001 + SIGN.h / 2, SIGN_Z]} />
         <group position={[0, CENTER_Y, 0]}>
           {FORMATION.map(([fx, fy], i) => {
             const x = (PITCH.x + PITCH.w * fx - 0.5) * BW;
