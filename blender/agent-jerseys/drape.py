@@ -28,7 +28,10 @@ little differently from one shared geometry (Shirt.tsx sets the blend per shirt)
 How it hangs like a real match shirt: the hanger's arms slope like shoulders, so the shoulder seams lie
 along them (no square "shoulder pads"); the rest shape remembers soft vertical folds and a fold falling
 from inside each hanger tip (memory()), which the hang keeps; the sleeves are turned a little forward
-(sleeve_forward()) and the underarms shrunk in the simulation, so they hang down off the shoulders; and
+(sleeve_forward()) and the underarms shrunk in the simulation (by 45% since round 7: at 22% the sleeves
+still stood out like a T, which read as a flat cut-out from the room), so they hang down off the
+shoulders with their weight; the sponsor and crest stiffen the cloth under them, so the folds run round
+the prints rather than through them; and
 after settling, each drape's overall twist and sideways lean are taken out (untwist()), so every shirt
 hangs plumb from its hook. Each drape's ambient occlusion is then baked into the cloth's vertex colour
 (red = A, green = B): Shirt.tsx darkens the folds' hollows with it, so they read under frontal light.
@@ -40,10 +43,12 @@ Env:
   VIEWS   comma list of preview renders: back, front, 34, side, close, cuff, shoulder, rake, raketop,
           rakefront (default "back,34,front"); "none". SHAPE=B previews the second drape.
   EXPORT  "1" (default) writes shirt.glb
-  FRAMES  simulated frames (default 300)
+  FRAMES  simulated frames (default 400; with AIR 16 the cloth has stopped swinging by then)
   VARIANT "1" (default) also simulates the B drape for the morph target
   FOLD_A, TIP_FOLD, SLEEVE_FWD, UNDERARM_SHRINK, UNTWIST, AO_RAYS: the folds' depth, the sleeves'
           turn and droop, the de-twist's strength, the occlusion bake's quality
+  FOLD_TOP, FOLD_FULL: the heights (m) where the remembered folds begin and reach full depth
+  PRINT_STIFF: how much the front's sponsor and crest stiffen the cloth under them (see PRINTS_FRONT)
 """
 import sys, os, math, random
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -59,7 +64,7 @@ os.makedirs(OUTD, exist_ok=True)
 VIEWS = [v for v in os.environ.get("VIEWS", "back,34,front").split(",") if v and v != "none"]
 EXPORT = os.environ.get("EXPORT", "1") == "1"
 TAG = os.environ.get("TAG", "")
-FRAMES = int(os.environ.get("FRAMES", "300"))
+FRAMES = int(os.environ.get("FRAMES", "400"))
 VARIANT = os.environ.get("VARIANT", "1") == "1"
 def envf(k, d): return float(os.environ.get(k, d))
 
@@ -289,7 +294,7 @@ def memory(X, Z):
       with height, which twisted the whole shirt round), and
       a fold falling from just inside each hanger tip, down and in, where the cloth hangs off the tip."""
     ph = FOLD_PHASE[0]
-    grow = smoothstep(0.22, -0.12, Z)
+    grow = smoothstep(envf("FOLD_TOP", "0.22"), envf("FOLD_FULL", "-0.12"), Z)
     lam = 0.13 + 0.06 * clamp(0.2 - Z, 0.0, 0.6)
     w = math.sin(2 * math.pi * X / lam + 0.7 + ph) + 0.4 * math.sin(2 * math.pi * X / 0.075 + 2.3 - 1.3 * ph)
     body = FOLD_A * grow * w
@@ -398,6 +403,15 @@ def build_garment():
         x, _, z = v.co
         d2 = (abs(x) - HL) ** 2 + (z - h_top(HL)) ** 2
         stiff[i] = max(stiff[i], sh * math.exp(-d2 / envf("SHOULDER_R", "0.045") ** 2))
+    # the heat-pressed sponsor and the embroidered crest stiffen the knit under them, so the folds run
+    # round them rather than through them (a fold across the sponsor swallowed a letter on phones)
+    ps = envf("PRINT_STIFF", "0.12")
+    for i, (px, py, side) in enumerate(bm_pattern):
+        if side <= 0:
+            continue
+        for (x0, y0, x1, y1), w in PRINTS_FRONT:
+            inside = smoothstep(x0 - 10, x0 + 6, px) * smoothstep(x1 + 10, x1 - 6, px) * smoothstep(y0 - 10, y0 + 6, py) * smoothstep(y1 + 10, y1 - 6, py)
+            stiff[i] = max(stiff[i], ps * w * inside)
     ob = obj_from_bmesh(bm, "Shirt", M_BACK)
     ob.data.materials.append(M_FRONT)
     vg = ob.vertex_groups.new(name="stiff")
@@ -415,6 +429,11 @@ def build_garment():
         if w > 0.02:
             ug.add([i], w, "REPLACE")
     return ob
+
+# The front's prints, in pattern px (the front's canvas is mirrored: pattern px = 512 - canvas x): the
+# sponsor across the chest (drawSponsor in Shirt.tsx) and the crest over the heart (crestAt), with how
+# much each stiffens the cloth (times PRINT_STIFF)
+PRINTS_FRONT = [((146, 258, 366, 318), 1.0), ((140, 72, 226, 166), 0.8)]
 
 def start_shape(garment, phase):
     """The loose starting (and rest) shape again, with the remembered creases shifted by `phase`."""
@@ -456,7 +475,7 @@ def drape(garment, seed, shift_x, tilt, frames, phase=0.0):
     st = mod.settings
     st.quality = int(envf("QUALITY", "12"))
     st.mass = envf("MASS", "0.2")
-    st.air_damping = envf("AIR", "12.0")
+    st.air_damping = envf("AIR", "16.0")
     st.bending_model = "ANGULAR"
     st.tension_stiffness = st.compression_stiffness = envf("TENSION", "18")
     st.shear_stiffness = envf("SHEAR", "6")
@@ -470,7 +489,7 @@ def drape(garment, seed, shift_x, tilt, frames, phase=0.0):
     st.vertex_group_structural_stiffness = "stiff"
     st.vertex_group_shrink = "underarm"
     st.shrink_min = 0.0
-    st.shrink_max = envf("UNDERARM_SHRINK", "0.22")
+    st.shrink_max = envf("UNDERARM_SHRINK", "0.45")
     st.tension_stiffness_max = st.compression_stiffness_max = envf("TENSION", "18") * 3
     cc = mod.collision_settings
     cc.use_collision = True

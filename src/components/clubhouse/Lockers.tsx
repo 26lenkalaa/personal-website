@@ -14,7 +14,7 @@ const OAK = "#8c6a4b";
 import { Hotspot } from "./Hotspot";
 import { Sign, nineSlice } from "./Sign";
 import { ROOM } from "./Room";
-import { Shirt, drawKitName, drawKitNumber } from "./Shirt";
+import { Shirt, ShirtShadow, drawKitName, drawKitNumber } from "./Shirt";
 import { Boot, COLOURWAYS, type BootStyle } from "./Boot";
 import { Honour } from "./Honours";
 import { crispOnCompile, preloadModel, useModel } from "./useModel";
@@ -505,6 +505,9 @@ function Locker({ index, oak, timber, vinyl, back }: { index: number; oak: Surfa
       {mine ? (
         <>
           <MyShirt />
+          <group position={[0, 1.38, -LD / 2 + 0.14]}>
+            <ShirtShadow number={site.number} x={lockerX(index)} away="/about" />
+          </group>
           {/* low and in front, so it lights the shirt without blowing out the nameplate */}
           {/* his bay alone gets a warm key, like a player's spot in a club's matchday dressing */}
           <pointLight position={[0, 1.55, 0.5]} intensity={0.75} distance={2.2} decay={1.6} color="#ffd9a6" />
@@ -519,6 +522,10 @@ function Locker({ index, oak, timber, vinyl, back }: { index: number; oak: Surfa
               </Optional>
               <Shirt number={PLAYERS[index].number} name={PLAYERS[index].name} sharpness={1.5} />
             </group>
+          </group>
+          {/* its shadow on the slats (outside the turn: it lies flat on the panel) */}
+          <group position={[0, 1.38, -LD / 2 + 0.14]}>
+            <ShirtShadow number={PLAYERS[index].number} turn={HANG_TURN[index]} x={lockerX(index)} />
           </group>
           {/* each legend's best-known honour on their seat */}
           <Honour player={PLAYERS[index].name} />
