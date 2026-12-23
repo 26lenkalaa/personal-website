@@ -168,3 +168,14 @@ Still open:
 Passed: header, team sheet, all sections and four project cards, the diagram dialog, the bottom-nav cycle, Escape paths, arrow-key cycling with wrap-around, Tab focus and Enter, the sound toggle state, 404s. Links pass (TaBet Live, CVC GitHub, LinkedIn exact, one-page PDF). A checker artefact claimed the TaBet GitHub link points to a "TaBet-ML-Model-Edition" repo, but projects.ts has plain `TaBet`.
 
 Unverified: mobile, share metadata, LinkedIn contents, actual sound output, kicking the ball with a mouse click, tuck persistence, exact cold-load seconds.
+
+Actions (round 9):
+
+- King's League Cup:
+  - The white satin streamers draped over its handles read as drips and streaks, and caused the white L-shaped artefact.
+  - The cup is re-exported without them (blender/agent-cups/league_cup.py, `RIBBONS=1` restores them), with handles 1.7× as thick. It now reads as solid silver next to Bale's cup, on GPU and in software.
+- Naming:
+  - /simple is the "Quick portfolio view" everywhere: header, 404, loader links and the page title. On a phone's narrow header it's "Quick view".
+  - The GPU-less still was also called a "quick view" ("Switch to the quick view"). It's now the "picture view", so the two no longer share a name.
+- Clubhouse tags: checker artefact. The simple view renders the same `tags` as the 3D card, and the live page lists Blender as a tag.
+- Not changed: the slight flatness of my shirt next to its neighbours, and the bright green boots (paired and shaded, as reviewed).
