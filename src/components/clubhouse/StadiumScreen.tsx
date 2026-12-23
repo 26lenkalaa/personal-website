@@ -189,8 +189,9 @@ export function StadiumScreen({ z }: { z: number }) {
           float front = (uT - 0.4) * 1.0;
           float shown = 1.0 - smoothstep(front - 0.12, front, along);
           vec3 lit = mix(back, words.rgb, words.a * shown);
-          // switched off: dark glass, a touch lighter towards the top where the floodlights catch it
-          vec3 glass = vec3(0.012, 0.015, 0.026) + vec3(0.012, 0.014, 0.02) * vMapUv.y;
+          // standing by: its navy panel and keyline glowing faintly (pure black read as a
+          // dead screen from the room), a touch lighter towards the top under the floodlights
+          vec3 glass = back * 0.2 + vec3(0.01, 0.012, 0.02) * vMapUv.y;
           diffuseColor.rgb = mix(glass, lit, power);
           `,
         );

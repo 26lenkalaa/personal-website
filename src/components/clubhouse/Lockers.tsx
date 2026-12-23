@@ -125,8 +125,10 @@ const BOOTS: BootStyle[] = [
   { ...COLOURWAYS.blackGold, kind: "control", pose: "neat" },
   { ...COLOURWAYS.voltSurge, kind: "speed", pose: "angled", mud: true },
   { ...COLOURWAYS.clubhouse, kind: "speed", pose: "neat" }, // mine
-  { ...COLOURWAYS.pinkShock, kind: "speed", pose: "tipped" },
-  { ...COLOURWAYS.heritageBlack, kind: "classic", pose: "apart", mud: true },
+  // upright, both boots in view: knocked over, the pink pair read as slippers, and
+  // kicked apart one black boot hid behind the bench leg
+  { ...COLOURWAYS.pinkShock, kind: "speed", pose: "angled" },
+  { ...COLOURWAYS.heritageBlack, kind: "classic", pose: "neat", mud: true },
 ];
 
 // Kicked off at the foot of the bench rather than tucked far under it, where
