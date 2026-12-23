@@ -13,6 +13,8 @@
 //   code has started)
 // - fcp: the browser's first contentful paint (the loader)
 // - ready: when the room is up (the loader turns aria-hidden="true")
+// - files-done: when the last of the room's models, light maps and surface maps
+//   arrived (measured from the request for the page)
 // - before: how many requests were made before the room was up, and their bytes
 // - bytes / requests: everything transferred in the first 8 s after that
 // Byte counts are what crossed the wire (compressed where the server compressed).
@@ -97,7 +99,9 @@ async function once(browser, net, screen) {
   const short = (u) => u?.replace(/^.*\/personal-website/, "").replace(/\?.*$/, "");
   const tl = [...timeline].map(([id, t]) => [short(urls.get(id)), Math.round((t.start - navStart) * 1000), t.end ? Math.round((t.end - navStart) * 1000) : null, t.priority, sizes.get(id)]).sort((a, b) => a[1] - b[1]);
   await context.close();
-  return { timeline: tl, protocol: m.protocol, hud: m.hud, fcp: m.fcp, ready: m.ready, before: m.before, bytes: wire, requests, files, wall: Date.now() - t0 };
+  // when the last of the room's own files (models, light maps, surface maps) arrived
+  const complete = Math.max(...tl.filter(([u]) => /^\/(models|lightmaps|textures)\//.test(u ?? "")).map(([, , end]) => end ?? 0));
+  return { complete, timeline: tl, protocol: m.protocol, hud: m.hud, fcp: m.fcp, ready: m.ready, before: m.before, bytes: wire, requests, files, wall: Date.now() - t0 };
 }
 
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
@@ -114,6 +118,7 @@ for (const net of Object.keys(NETWORKS)) {
       hud: pick((r) => r.hud),
       fcp: pick((r) => r.fcp),
       ready: pick((r) => r.ready),
+      complete: pick((r) => r.complete),
       beforeRequests: pick((r) => r.before.requests),
       beforeBytes: pick((r) => r.before.bytes),
       bytes: pick((r) => r.bytes),
@@ -123,7 +128,7 @@ for (const net of Object.keys(NETWORKS)) {
     };
     const r = results[key];
     console.log(
-      `${key.padEnd(16)} ${r.sample.protocol} hud ${(r.hud / 1000).toFixed(2)}s  fcp ${(r.fcp / 1000).toFixed(2)}s  ready ${(r.ready / 1000).toFixed(2)}s [${r.runs.join(", ")}]  ` +
+      `${key.padEnd(16)} ${r.sample.protocol} hud ${(r.hud / 1000).toFixed(2)}s  fcp ${(r.fcp / 1000).toFixed(2)}s  ready ${(r.ready / 1000).toFixed(2)}s [${r.runs.join(", ")}]  files-done ${(r.complete / 1000).toFixed(2)}s  ` +
         `before-ready ${r.beforeRequests} req ${(r.beforeBytes / 1024).toFixed(0)} KB  total ${r.requests} req ${(r.bytes / 1024).toFixed(0)} KB`,
     );
   }

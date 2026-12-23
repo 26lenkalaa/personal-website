@@ -28,7 +28,8 @@ import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS, EXTMeshoptCompression, KHRMeshQuantization } from "@gltf-transform/extensions";
 import { prune, reorder } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { join } from "node:path";
 
 const DIR = "public/models";
@@ -116,24 +117,13 @@ function quantizePositions(doc, mesh) {
   return true;
 }
 
-const files = process.argv.slice(2).length ? process.argv.slice(2) : readdirSync(DIR).filter((f) => f.endsWith(".glb")).sort();
-let before = 0, after = 0;
-for (const name of files) {
-  const file = name.includes("/") ? name : join(DIR, name);
-  const base = file.split("/").pop();
-  if (SKIP.has(base)) continue;
-  const size0 = statSync(file).size;
+/** The model packed as above; with `reorder`, its vertices also reordered for the compressor. */
+async function pack(file, base, { reordered }) {
   const doc = await io.read(file);
   const root = doc.getRoot();
-  if (root.listExtensionsUsed().some((e) => e.extensionName === "KHR_mesh_quantization")) {
-    console.log(`${base.padEnd(26)} already optimised`);
-    continue;
-  }
-
   for (const drop of UNUSED[base] ?? []) root.listNodes().find((n) => n.getName() === drop)?.dispose();
   // what the removed parts left behind; empty nodes stay (some are landmarks looked up by name)
   await doc.transform(prune({ keepLeaves: true, keepAttributes: true, keepIndices: true, keepExtras: true, keepSolidTextures: true }));
-
   for (const mesh of root.listMeshes()) {
     if (mesh.listPrimitives().some((p) => p.listTargets().length)) continue; // morph targets: left as they are
     quantizePositions(doc, mesh);
@@ -153,15 +143,37 @@ for (const name of files) {
       }
     }
   }
-
-  // vertices in the order the compressor packs best (each triangle keeps its winding)
-  await doc.transform(reorder({ encoder: MeshoptEncoder, target: "size" }));
+  // the vertex cache's order (each triangle keeps its winding): smaller for some models, larger
+  // for others whose export order already suits the compressor
+  if (reordered) await doc.transform(reorder({ encoder: MeshoptEncoder, target: "size" }));
   doc.createExtension(KHRMeshQuantization).setRequired(true);
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
-  await io.write(file, doc);
-  const size1 = statSync(file).size;
-  before += size0;
-  after += size1;
-  console.log(`${base.padEnd(26)} ${(size0 / 1024).toFixed(0).padStart(5)} KB -> ${(size1 / 1024).toFixed(0).padStart(5)} KB`);
+  return io.writeBinary(doc);
 }
-console.log(`total ${(before / 1024).toFixed(0)} KB -> ${(after / 1024).toFixed(0)} KB`);
+
+// What a visitor downloads: GitHub Pages gzips models.
+const wire = (bytes) => gzipSync(bytes, { level: 6 }).byteLength;
+
+const files = process.argv.slice(2).length ? process.argv.slice(2) : readdirSync(DIR).filter((f) => f.endsWith(".glb")).sort();
+let before = 0, after = 0;
+for (const name of files) {
+  const file = name.includes("/") ? name : join(DIR, name);
+  const base = file.split("/").pop();
+  if (SKIP.has(base)) continue;
+  const original = readFileSync(file);
+  if ((await io.readBinary(original)).getRoot().listExtensionsUsed().some((e) => e.extensionName === "KHR_mesh_quantization")) {
+    console.log(`${base.padEnd(26)} already optimised`);
+    continue;
+  }
+  // Whichever is smallest to download. A model with nothing to drop stays as
+  // exported if packing it doesn't pay (a few smooth ones compress as well already).
+  const candidates = [await pack(file, base, { reordered: false }), await pack(file, base, { reordered: true })];
+  if (!UNUSED[base]) candidates.push(original);
+  const best = candidates.reduce((a, b) => (wire(b) < wire(a) ? b : a));
+  if (best !== original) writeFileSync(file, best);
+  before += wire(original);
+  after += wire(best);
+  const how = best === original ? "kept as exported" : best === candidates[1] ? "packed, reordered" : "packed";
+  console.log(`${base.padEnd(26)} ${(wire(original) / 1024).toFixed(0).padStart(5)} KB -> ${(wire(best) / 1024).toFixed(0).padStart(5)} KB gzipped (${how})`);
+}
+console.log(`total ${(before / 1024).toFixed(0)} KB -> ${(after / 1024).toFixed(0)} KB gzipped`);

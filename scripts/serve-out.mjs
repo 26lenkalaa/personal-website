@@ -60,8 +60,11 @@ serve(async (req, res) => {
     let body = await readFile(file);
     res.setHeader("content-type", TYPES[extname(file)] ?? "application/octet-stream");
     if (GZIP && COMPRESSED.has(extname(file)) && /\bgzip\b/.test(req.headers["accept-encoding"] ?? "")) {
-      if (!zipped.has(file)) zipped.set(file, gzipSync(body, { level: 6 }));
-      body = zipped.get(file);
+      // keyed by the file's contents' date and size, so a rebuild is never served stale
+      const { mtimeMs, size } = await stat(file);
+      const key = `${file}:${mtimeMs}:${size}`;
+      if (!zipped.has(key)) zipped.set(key, gzipSync(body, { level: 6 }));
+      body = zipped.get(key);
       res.setHeader("content-encoding", "gzip");
       res.setHeader("vary", "accept-encoding");
     }

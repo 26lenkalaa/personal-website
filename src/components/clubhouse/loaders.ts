@@ -9,13 +9,13 @@ import {
   type BufferGeometry,
   DataTexture,
   Loader,
+  LoaderUtils,
   type Mesh,
   NoColorSpace,
   type Object3D,
   RepeatWrapping,
   SRGBColorSpace,
-  type Texture,
-  TextureLoader,
+  Texture,
   Vector3,
 } from "three";
 import { type GLTF, GLTFLoader, MeshoptDecoder } from "three-stdlib";
@@ -151,6 +151,37 @@ function unpack(scene: Object3D) {
   });
 }
 
+/**
+ * A picture (light map or surface map) as a texture, asked for at high
+ * priority and decoded off the main thread before it's handed over: decoded
+ * on first draw instead, the room's two dozen pictures held up its first
+ * frame. High priority because the room's shell waits on them, while each
+ * model can arrive on its own (models are asked for at low priority).
+ */
+function loadPicture(url: string) {
+  const image = new Image();
+  image.crossOrigin = "anonymous";
+  image.decoding = "async";
+  image.fetchPriority = "high";
+  image.src = url;
+  return image.decode().then(() => {
+    const texture = new Texture(image);
+    texture.needsUpdate = true;
+    return texture;
+  });
+}
+
+/**
+ * A model's file, asked for at low priority: the pictures the room's shell
+ * waits on come first (see loadPicture), then the models, which each appear
+ * on their own.
+ */
+async function fetchModel(url: string) {
+  const response = await fetch(url, { priority: "low" } as RequestInit);
+  if (!response.ok) throw new Error(`${response.status} ${response.statusText} for ${url}`);
+  return response.arrayBuffer();
+}
+
 /** The glTF loader the room uses (meshopt-compressed models), with retries. */
 export class ReliableGLTFLoader extends GLTFLoader {
   constructor() {
@@ -158,7 +189,8 @@ export class ReliableGLTFLoader extends GLTFLoader {
     this.setMeshoptDecoder(typeof MeshoptDecoder === "function" ? MeshoptDecoder() : MeshoptDecoder);
   }
   load(url: string, onLoad: (gltf: GLTF) => void, onProgress?: (event: ProgressEvent) => void, onError?: (event: ErrorEvent) => void) {
-    withRetries(url, (u) => new Promise<GLTF>((resolve, reject) => super.load(u, resolve, onProgress, reject))).then((gltf) => {
+    const base = LoaderUtils.extractUrlBase(url);
+    withRetries(url, (u) => fetchModel(u).then((data) => new Promise<GLTF>((resolve, reject) => this.parse(data, base, resolve, reject)))).then((gltf) => {
       unpack(gltf.scene);
       onLoad(gltf);
     }, onError);
@@ -177,9 +209,8 @@ useGLB.preload = (url: string) => useLoader.preload(ReliableGLTFLoader, url);
  * failing to draw.
  */
 export class LightmapLoader extends Loader<Texture> {
-  private images = new TextureLoader(this.manager);
-  load(url: string, onLoad: (texture: Texture) => void, onProgress?: (event: ProgressEvent) => void) {
-    withRetries(url, (u) => new Promise<Texture>((resolve, reject) => this.images.load(u, resolve, onProgress, reject))).then((texture) => {
+  load(url: string, onLoad: (texture: Texture) => void) {
+    withRetries(url, loadPicture).then((texture) => {
       texture.flipY = false; // baked in Blender's UV space, like a glTF texture
       texture.colorSpace = SRGBColorSpace;
       texture.needsUpdate = true;
@@ -196,11 +227,11 @@ export class LightmapLoader extends Loader<Texture> {
 
 /** A prop's baked light map: like LightmapLoader, on the model's second UV layout (uv1, "UVLight"). */
 export class PropLightmapLoader extends LightmapLoader {
-  load(url: string, onLoad: (texture: Texture) => void, onProgress?: (event: ProgressEvent) => void) {
+  load(url: string, onLoad: (texture: Texture) => void) {
     super.load(url, (texture) => {
       texture.channel = 1;
       onLoad(texture);
-    }, onProgress);
+    });
   }
 }
 
@@ -212,8 +243,7 @@ export class PropLightmapLoader extends LightmapLoader {
  * simply looks plainer instead of the room failing to draw.
  */
 export class SurfaceLoader extends Loader<Texture> {
-  private images = new TextureLoader(this.manager);
-  load(url: string, onLoad: (texture: Texture) => void, onProgress?: (event: ProgressEvent) => void) {
+  load(url: string, onLoad: (texture: Texture) => void) {
     const colour = /-(color|detail)\.webp/.test(url);
     const finish = (texture: Texture) => {
       texture.flipY = false; // glTF UV convention, like every model's own maps
@@ -223,7 +253,7 @@ export class SurfaceLoader extends Loader<Texture> {
       texture.needsUpdate = true;
       onLoad(texture);
     };
-    withRetries(url, (u) => new Promise<Texture>((resolve, reject) => this.images.load(u, resolve, onProgress, reject))).then(finish, () => {
+    withRetries(url, loadPicture).then(finish, () => {
       console.warn(`Couldn't load ${url}; drawing that surface plainer instead.`);
       const neutral = /-normal\.webp/.test(url) ? [128, 128, 255, 255] : [255, 255, 255, 255];
       finish(new DataTexture(new Uint8Array(neutral), 1, 1));

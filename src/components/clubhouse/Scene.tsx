@@ -8,7 +8,7 @@ import { BrightnessContrast, DepthOfField, EffectComposer, HueSaturation, SMAA, 
 import { ToneMappingMode, type DepthOfFieldEffect } from "postprocessing";
 import { useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { MeshLambertMaterial, type MeshStandardMaterial, PMREMGenerator, Vector3, type Material, type Mesh, type Object3D, type SpotLight, type Texture, type WebGLRenderTarget } from "three";
+import { type Camera, MeshLambertMaterial, type MeshStandardMaterial, PMREMGenerator, Vector3, type Material, type Mesh, type Object3D, type SpotLight, type Texture, type WebGLRenderer, WebGLRenderTarget } from "three";
 import { homeView, stationIndex } from "@/content/stations";
 import { LOOK } from "./looks";
 import { PrintEffect } from "./PrintEffect";
@@ -79,22 +79,58 @@ const BOARD_TARGET: [number, number, number] = [4.35, 1.2, -1.3];
  * frame, so the page doesn't freeze while they build and nothing pops in
  * after the loader has gone.
  */
+// The room is drawn into the effects chain's buffer, not straight onto the
+// page, and three builds each shader differently for the two (no tone mapping
+// or sRGB output inside the chain). Compiled for the page, as it was, every
+// shader was built a second time, synchronously, on the first frame (53 of
+// them, about a quarter of a second on a GPU and far longer without one).
+let compileTarget: WebGLRenderTarget | undefined;
+function compileForEffects(gl: WebGLRenderer, scene: Object3D, camera: Camera) {
+  compileTarget ??= new WebGLRenderTarget(1, 1);
+  const previous = gl.getRenderTarget();
+  gl.setRenderTarget(compileTarget);
+  // compileAsync builds every program before it first waits, so the target can be put back at once
+  const done = gl.compileAsync(scene, camera).then(
+    () => undefined,
+    () => undefined,
+  );
+  gl.setRenderTarget(previous);
+  return done;
+}
+
 function Warmup({ onReady, software }: { onReady: () => void; software: boolean }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
   useEffect(() => {
     let alive = true;
+    // Shaders are built for what has arrived while the rest downloads, so
+    // little is left to do once it all has: compiling, then reading each
+    // finished program's settings back from the GPU, which took a quarter of a
+    // second when it all waited for the first frame. (Not without a GPU,
+    // where the materials are swapped for plainer ones first.)
+    let busy = false;
+    const prepare = () => {
+      if (busy) return Promise.resolve();
+      busy = true;
+      return compileForEffects(gl, scene, camera).then(() => {
+          for (const program of gl.info.programs ?? []) program.getUniforms();
+          busy = false;
+        });
+    };
+    const early = software ? undefined : setInterval(prepare, 300);
     whenLoaded()
       .then(() => {
+        clearInterval(early);
         if (!alive) return;
         // without a GPU, plain materials before compiling, or every shader is built twice
         if (software) plainMaterials(scene);
-        return gl.compileAsync(scene, camera).catch(() => undefined);
+        return software ? compileForEffects(gl, scene, camera) : prepare();
       })
       .then(() => alive && onReady());
     return () => {
       alive = false;
+      clearInterval(early);
     };
   }, [gl, scene, camera, onReady, software]);
   return null;
