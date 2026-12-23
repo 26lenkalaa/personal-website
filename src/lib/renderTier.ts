@@ -104,9 +104,11 @@ function probeWebGL(): "none" | "software" | "gpu" {
 // Some browsers hide which renderer they use: WebKit on a GPU-less Linux
 // machine (as on CI) names no software renderer, so the room was drawn there
 // at full quality and twice the resolution, all on the CPU. "room:gl" =
-// "software" in localStorage treats this browser as GPU-less anyway: the test
-// runs set it for that WebKit, and it previews the no-GPU room on any machine.
+// "software" in localStorage (or ?gl=software in the address) treats this
+// browser as GPU-less anyway: the test runs set it for that WebKit, and it
+// previews the no-GPU room on any machine.
 function softwareAsked() {
+  if (new URLSearchParams(window.location.search).get("gl") === "software") return true;
   try {
     return localStorage.getItem("room:gl") === "software";
   } catch {

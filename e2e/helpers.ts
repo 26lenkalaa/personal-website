@@ -8,6 +8,26 @@ export async function waitForRoom(page: Page) {
 }
 
 /**
+ * Waits until the page has drawn `n` more frames, and at least `ms`. On a busy
+ * GPU-less machine a frame can take longer than a short timeout, and two looks
+ * at a label with no frame between them read as "settled" mid-move: a drag on
+ * a phone then seemed to do nothing at all.
+ */
+export async function afterFrames(page: Page, n = 2, ms = 250) {
+  await Promise.all([
+    page.evaluate(
+      (n) =>
+        new Promise<void>((done) => {
+          const step = (left: number) => (left ? requestAnimationFrame(() => step(left - 1)) : done());
+          step(n);
+        }),
+      n,
+    ),
+    page.waitForTimeout(ms),
+  ]);
+}
+
+/**
  * The on-screen point of a 3D object, found from its hover label. Every
  * clickable object has a label (hidden until hover) with an arrow pointing
  * straight down at it, so just below the arrow's tip is the object itself.
@@ -17,7 +37,8 @@ export async function objectPoint(page: Page, label: string) {
   const note = page.locator("span", { hasText: new RegExp(`^${label}$`) }).first();
   await expect(note).toBeAttached();
   // The overview camera drifts very slowly (a broadcast-camera feel), so
-  // "settled" means moving less than a few pixels between checks.
+  // "settled" means moving less than a few pixels between checks, with frames
+  // drawn between them.
   let last: { x: number; y: number } | null = null;
   for (let i = 0; i < 40; i++) {
     const box = await note.boundingBox();
@@ -26,7 +47,7 @@ export async function objectPoint(page: Page, label: string) {
       return { x: box.x + box.width / 2, y: box.y + box.height + 2 + 28 + 14 };
     }
     last = box ? { x: box.x, y: box.y } : null;
-    await page.waitForTimeout(250);
+    await afterFrames(page);
   }
   throw new Error(`label "${label}" never settled`);
 }

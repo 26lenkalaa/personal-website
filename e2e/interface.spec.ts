@@ -110,6 +110,8 @@ test.describe("Escape", () => {
     await waitForRoom(page);
     await page.keyboard.press("ArrowLeft");
     await expect(page).toHaveURL(/\/contact\/?$/);
+    // the card first: in WebKit a key pressed mid-navigation could land before the page was listening
+    await expect(page.getByRole("link", { name: "Back to the room" }).last()).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(ROOM);
     await page.keyboard.press("ArrowRight");
