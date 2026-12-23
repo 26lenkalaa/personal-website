@@ -74,6 +74,7 @@ test.describe("the simple view and back", () => {
     page.on("request", (r) => {
       if (/\/(models|lightmaps|textures)\//.test(r.url())) roomFiles.push(r.url());
     });
+    test.slow(); // the room loads on the way back
     await page.goto("simple/");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.waitForTimeout(1500);
@@ -88,6 +89,7 @@ test.describe("the simple view and back", () => {
   });
 
   test("the room waits, paused and out of reach, behind the simple view; coming back is instant", async ({ page }) => {
+    test.slow(); // the whole room loads first (drawn in software on CI)
     const errors = trackErrors(page);
     const draws = await countDraws(page);
     await page.goto("");
