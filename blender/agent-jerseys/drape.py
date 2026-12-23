@@ -25,6 +25,14 @@ and a morph target "B" on both: a second, independently settled drape (it takes 
 cloth lies on the hanger, so every blend stays clear of it), so each shirt in the row can hang a
 little differently from one shared geometry (Shirt.tsx sets the blend per shirt).
 
+How it hangs like a real match shirt: the hanger's arms slope like shoulders, so the shoulder seams lie
+along them (no square "shoulder pads"); the rest shape remembers soft vertical folds and a fold falling
+from inside each hanger tip (memory()), which the hang keeps; the sleeves are turned a little forward
+(sleeve_forward()) and the underarms shrunk in the simulation, so they hang down off the shoulders; and
+after settling, each drape's overall twist and sideways lean are taken out (untwist()), so every shirt
+hangs plumb from its hook. Each drape's ambient occlusion is then baked into the cloth's vertex colour
+(red = A, green = B): Shirt.tsx darkens the folds' hollows with it, so they read under frontal light.
+
 About 12.5k triangles: 9.4k of cloth (drawn from both sides, no inner copy) and 3.1k of ribbing.
 Run with OUT=... to choose the output folder, then copy shirt.glb to public/models/.
 
@@ -32,8 +40,10 @@ Env:
   VIEWS   comma list of preview renders: back, front, 34, side, close, cuff, shoulder, rake, raketop,
           rakefront (default "back,34,front"); "none". SHAPE=B previews the second drape.
   EXPORT  "1" (default) writes shirt.glb
-  FRAMES  simulated frames (default 240)
+  FRAMES  simulated frames (default 300)
   VARIANT "1" (default) also simulates the B drape for the morph target
+  FOLD_A, TIP_FOLD, SLEEVE_FWD, UNDERARM_SHRINK, UNTWIST, AO_RAYS: the folds' depth, the sleeves'
+          turn and droop, the de-twist's strength, the occlusion bake's quality
 """
 import sys, os, math, random
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
