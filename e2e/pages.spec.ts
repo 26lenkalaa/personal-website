@@ -162,6 +162,28 @@ test.describe("an unknown address under a section", () => {
   });
 });
 
+// GitHub Pages serves every page at its index.html too. It's the same page:
+// read as another address, the room under it differed from the page's HTML
+// (React error #418, on the overview, the simple view and a post), and the
+// simple view and a shared post started the room they leave waiting.
+test.describe("a page's index.html address", () => {
+  for (const path of ["index.html", "simple/index.html", "blog/thinking-reed/index.html"]) {
+    test(`${path} is the same page, without errors`, async ({ page }) => {
+      const errors = trackErrors(page);
+      const roomFiles: string[] = [];
+      page.on("request", (r) => {
+        if (/\/(models|lightmaps|textures)\//.test(r.url())) roomFiles.push(r.url());
+      });
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+      await page.waitForTimeout(3000); // hydration, and past the 2.5 s the room waits at most
+      expect(errors.filter((e) => /#418|#423|#425|hydrat/i.test(e))).toEqual([]);
+      // the overview starts its room; the simple view and a post leave it waiting
+      if (path !== "index.html") expect(roomFiles).toEqual([]);
+    });
+  }
+});
+
 test("an unknown address says so, with ways back", async ({ page }) => {
   const res = await page.goto("no-such-page/");
   expect(res?.status()).toBe(404);
