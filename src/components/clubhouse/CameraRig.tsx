@@ -325,7 +325,9 @@ export function CameraRig() {
   const pathname = usePath();
   const station = stationFor(pathname);
   const currentLook = useRef(new Vector3(...homeView.look));
-  // the first frame cuts straight to the overview's framing, rather than zooming in from the Canvas's lens
+  // the first frame cuts straight to its view (the overview's framing, or a
+  // deep link's station), rather than zooming in from the Canvas's lens: the
+  // page's still of that view is what the loader fades off (StillRoom)
   const started = useRef(false);
   // The card's top edge on screen, re-measured a few times a second.
   const card = useRef({ at: -1, top: null as number | null });
@@ -494,12 +496,13 @@ export function CameraRig() {
     }
     goal.copy(pos);
     goalLook.copy(look);
+    if (first) snap = true;
 
     // In and out of the tunnel along its corridor (see TUNNEL_FRONT). Reduced
-    // motion cuts straight to the spot, so there's no path to plan.
+    // motion and the first frame cut straight to the spot, so there's no path to plan.
     const cam = camera.position;
     let lookRate = MOVE_RATE;
-    if (!reduced) {
+    if (!reduced && !snap) {
       const off = Math.abs(cam.x - TUNNEL.x);
       const out = cam.z - ROOM.BACK; // how far into the room (negative: in the corridor)
       const inside = cam.z < INSIDE && off < TUNNEL.width * 0.75;

@@ -275,7 +275,7 @@ function FocusPuller({ effect, station }: { effect: React.RefObject<DepthOfField
  * rendering, swap each MeshPhysicalMaterial for the plain standard material
  * with the same colours and maps: the room keeps its look, minus the varnish
  * glints. Models stream in after the first frame, so the scene is re-checked
- * every second for its first minute; each material is converted once.
+ * every frame for its first minute; each material is converted once.
  */
 const plain = new WeakMap<Material, Material>();
 /**
@@ -339,18 +339,38 @@ function plainMaterials(scene: Object3D) {
 function SoftwareMaterials() {
   const scene = useThree((s) => s.scene);
   const since = useRef(0);
-  const checks = useRef(0);
+  // Every frame (ahead of its drawing), so a model that has just arrived is
+  // swapped before it's first drawn: checked once a second, its physically
+  // based shader was built first (a stall of a few hundred ms), then dropped.
+  // (A walk over the scene is a fraction of a millisecond; a frame here, a tenth of a second.)
   useFrame((_, delta) => {
     since.current += delta;
-    if (since.current < 1 || checks.current > 60) return;
-    since.current = 0;
-    checks.current++;
-    plainMaterials(scene);
+    if (since.current < 60) plainMaterials(scene);
   });
   return null;
 }
 
-export default function Scene({ software = false }: { software?: boolean }) {
+/**
+ * Pausing the room (on the simple view) stops its frame loop, and R3F restarts
+ * its clock from zero when the loop resumes. The camera's drift and the timed
+ * checks that use the clock would then jump or stall (a check last made at
+ * 90 s waits until the new clock passes 90 s), so the clock carries on from
+ * where it stopped. Runs first in each frame (negative priority).
+ */
+function KeepTime() {
+  const last = useRef(0);
+  useFrame((state, delta) => {
+    if (state.clock.elapsedTime < last.current) state.clock.elapsedTime = last.current + delta;
+    last.current = state.clock.elapsedTime;
+  }, -1);
+  return null;
+}
+
+/**
+ * The live room. `paused` holds its frame loop (no frames drawn, nothing
+ * animating) while it's hidden but kept, so it's back at once.
+ */
+export default function Scene({ software = false, paused = false }: { software?: boolean; paused?: boolean }) {
   const router = useRouter();
   const pathname = usePath();
   const station = stationIndex(pathname);
@@ -381,8 +401,8 @@ export default function Scene({ software = false }: { software?: boolean }) {
   return (
     <>
     <Canvas
-      // Hold rendering until shaders have compiled in the background.
-      frameloop={ready ? "always" : "never"}
+      // Hold rendering until shaders have compiled in the background, and while paused.
+      frameloop={ready && !paused ? "always" : "never"}
       // Plain PCF shadow maps: three r187 dropped the soft type (asking for it
       // logged a warning on every load and gave this anyway). The spot's
       // shadow radius keeps the edges soft.
@@ -413,6 +433,7 @@ export default function Scene({ software = false }: { software?: boolean }) {
           onFallback={() => setDpr(1)}
         />
       ) : null}
+      <KeepTime />
       <color attach="background" args={[LOOK.sky]} />
       <fog attach="fog" args={[LOOK.sky, ...LOOK.fog]} />
       {SURFACES.map((surface) => (

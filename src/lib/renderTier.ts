@@ -28,31 +28,62 @@ export function isSoftwareRenderer() {
 
 const FORCE_KEY = "room:3d";
 
+// Where the choice is kept: localStorage, so it holds for other tabs and later
+// visits; sessionStorage too, so this tab keeps it where localStorage is
+// blocked or full. Each in its own try: either can throw (privacy settings,
+// sandboxed frames).
+const stores = [() => localStorage, () => sessionStorage];
+
+// The choice, read once per page load (and updated by remember/forget below).
+let wanted: boolean | null = null;
+
 /**
  * Whether the visitor (or a test) asked for the live 3D room even on a machine
  * without a GPU, where they would otherwise get the pre-rendered still. Set by
  * `?room=3d` in the address, or by "room:3d" in localStorage or sessionStorage.
- * A `?room=3d` is remembered for the tab, since the first navigation drops it.
+ * A `?room=3d` is remembered (see remember3DRoom), since the first navigation drops it.
  */
 export function force3DRoom(): boolean {
+  if (wanted !== null) return wanted;
   // the address comes first and on its own: with storage blocked it must still work
   if (new URLSearchParams(window.location.search).get("room") === "3d") {
     remember3DRoom();
     return true;
   }
-  try {
-    return localStorage.getItem(FORCE_KEY) === "1" || sessionStorage.getItem(FORCE_KEY) === "1";
-  } catch {
-    return false; // storage blocked
+  wanted = stores.some((store) => {
+    try {
+      return store().getItem(FORCE_KEY) === "1";
+    } catch {
+      return false; // storage blocked
+    }
+  });
+  return wanted;
+}
+
+/**
+ * Remembers "load the live 3D room" for later visits and other tabs, so a deep
+ * link opened in a new tab doesn't fall back to the still.
+ */
+export function remember3DRoom() {
+  wanted = true;
+  for (const store of stores) {
+    try {
+      store().setItem(FORCE_KEY, "1");
+    } catch {
+      // storage blocked: this visit still gets it
+    }
   }
 }
 
-/** Remembers "load the 3D room anyway" for this tab, so a reload keeps it. */
-export function remember3DRoom() {
-  try {
-    sessionStorage.setItem(FORCE_KEY, "1");
-  } catch {
-    // storage blocked: this visit still gets it
+/** Forgets it: back to the quick still on this device, from now on. */
+export function forget3DRoom() {
+  wanted = false;
+  for (const store of stores) {
+    try {
+      store().removeItem(FORCE_KEY);
+    } catch {
+      // storage blocked: nothing was kept
+    }
   }
 }
 

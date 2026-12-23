@@ -21,14 +21,24 @@ const SPOT_NAMES: Record<string, string> = {
   "/contact": "Contact: the tunnel",
 };
 
+// The phone-shaped pictures are for screens taller than wide (StillRoom below
+// picks its links' set the same way, from its measured box); as a media query,
+// so the static HTML asks for the right one before any code has run.
+const PHONE_MEDIA = "(max-aspect-ratio: 20/19)";
+const stillUrl = (set: StillSet, key: string) => `${withBase(`/stills/${set.images[key]}`)}?v=${manifest.v}`;
+
 /**
  * A pre-rendered picture of the room, for visitors whose browser would draw the
  * 3D room on the CPU (a few frames a second after a ten-second wait) or can't
  * draw it at all. The overview has a real link on each station, laid over the
  * picture so they track it as it scales; each station's page shows that
  * station's close-up behind its card, as the live room would.
+ *
+ * As a "backdrop" it's only the picture, in the page's HTML from the first
+ * paint: under the loader while the code arrives and the live room builds
+ * (ClubhouseCanvas dims it there), so nobody waits on a blank dark screen.
  */
-export function StillRoom({ onLoad3D }: { onLoad3D?: () => void }) {
+export function StillRoom({ mode = "still", onLoad3D }: { mode?: "still" | "backdrop"; onLoad3D?: () => void }) {
   const pathname = usePath();
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -46,7 +56,7 @@ export function StillRoom({ onLoad3D }: { onLoad3D?: () => void }) {
   const set = size.h > size.w * 0.95 ? sets.phone : sets.desktop;
   const index = stationIndex(pathname);
   const key = index >= 0 ? stations[index].href.slice(1) : "home";
-  const src = `${withBase(`/stills/${set.images[key]}`)}?v=${manifest.v}`;
+  const still = mode === "still";
 
   // object-fit: cover, worked out by hand so the links follow the picture.
   const scale = size.w && size.h ? Math.max(size.w / set.w, size.h / set.h) : 0;
@@ -58,23 +68,39 @@ export function StillRoom({ onLoad3D }: { onLoad3D?: () => void }) {
   // bar's links reach it by touch.
   const inFrame = (p: { left: number; top: number }) => p.left > 50 && p.left < size.w - 50 && p.top > 40 && p.top < size.h - 40;
 
-  // The picture counts as "the room is ready" for everything waiting on it.
+  // The picture counts as "the room is ready" for everything waiting on it
+  // (as the quick view; as a backdrop, the live room says when it's ready).
   const img = useRef<HTMLImageElement>(null);
   useEffect(() => {
     const el = img.current;
-    if (!el) return;
+    if (!el || !still) return;
     if (el.complete && el.naturalWidth) markRoomReady();
     else {
       el.addEventListener("load", markRoomReady, { once: true });
       el.addEventListener("error", markRoomReady, { once: true });
+      return () => {
+        el.removeEventListener("load", markRoomReady);
+        el.removeEventListener("error", markRoomReady);
+      };
     }
-  }, [src]);
+  }, [still, key]);
 
   return (
-    <div ref={box} data-still-room className="absolute inset-0 overflow-hidden bg-night">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img ref={img} key={src} src={src} alt="" decoding="async" className="still-fade absolute inset-0 h-full w-full object-cover" />
-      {index < 0 && scale > 0 && (
+    <div
+      ref={box}
+      data-still-room={still ? "" : undefined}
+      data-backdrop={still ? undefined : ""}
+      aria-hidden={still ? undefined : true}
+      className="absolute inset-0 overflow-hidden"
+    >
+      {/* The same element from the first paint on: kept (not re-keyed) from
+          backdrop to quick view and from station to station, so the browser
+          keeps showing the last picture until the next has loaded. */}
+      <picture>
+        <source media={PHONE_MEDIA} srcSet={stillUrl(sets.phone, key)} />
+        <img ref={img} src={stillUrl(sets.desktop, key)} alt="" className="absolute inset-0 h-full w-full object-cover" />
+      </picture>
+      {still && index < 0 && scale > 0 && (
         <ul className="absolute inset-0 m-0 list-none p-0">
           {stations.map((s) => {
             const spot = set.spots[s.href.slice(1)];
@@ -99,7 +125,7 @@ export function StillRoom({ onLoad3D }: { onLoad3D?: () => void }) {
           })}
         </ul>
       )}
-      {onLoad3D && (
+      {still && onLoad3D && (
         // An invitation, not a fallback notice: this device draws 3D without a
         // graphics card, so the room opens as a picture first (instant, and
         // every spot works); the live room is one tap away for anyone who wants it.
