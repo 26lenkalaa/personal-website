@@ -260,8 +260,10 @@ test.describe("with storage blocked", () => {
   });
 
   test("the team sheet still tucks away and comes back", async ({ page }) => {
-    // the tests' stored "live room" choice can't be read here, so ask for it in the address
-    await page.goto("?room=3d");
+    // the tests' stored choices can't be read here, so ask for them in the address:
+    // the live room, and its lighter GPU-less version (this test is about storage,
+    // and the full room at twice the resolution timed out on CI's WebKit)
+    await page.goto("?room=3d&gl=software");
     await waitForRoom(page);
     await page.getByRole("button", { name: "Hide the team sheet" }).click();
     await expect(page.getByRole("button", { name: "Show the team sheet" })).toBeVisible();

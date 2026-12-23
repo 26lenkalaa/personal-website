@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { posts } from "../src/content/posts";
 import { projects } from "../src/content/projects";
-import { clickObject, trackErrors, waitForRoom } from "./helpers";
+import { afterFrames, clickObject, trackErrors, waitForRoom } from "./helpers";
 
 test.describe("the 3D room", () => {
   // On phones the room is wider than the screen and pans, so objects are tapped
@@ -72,7 +72,7 @@ test.describe("the 3D room", () => {
         const now = box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : null;
         if (now && last && Math.abs(now.x - last.x) < 2 && Math.abs(now.y - last.y) < 2) return now;
         last = now;
-        await page.waitForTimeout(250);
+        await afterFrames(page);
       }
       throw new Error("the ball's label never settled");
     };

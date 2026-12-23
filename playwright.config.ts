@@ -16,6 +16,19 @@ const chromeGL =
 // time there; locally (with a GPU) they keep the normal limit.
 const webkitTimeout = process.env.CI ? 180_000 : undefined;
 
+// Every project gets the live 3D room (see storageState below).
+const origin = new URL(`http://localhost:${PORT}`).origin;
+const room3d = { name: "room:3d", value: "1" };
+// WebKit on CI's Linux machines doesn't say its WebGL is drawn on the CPU (it
+// names no software renderer), so desktop Safari got the full-quality room at
+// twice the resolution there, and its room tests took 2-4 minutes each. Tell
+// the site it's GPU-less, so it gets the lighter room that Chrome's runs on
+// SwiftShader already get. (Locally, with a GPU, it keeps the full room;
+// SOFTWARE_GL=1 tries the lighter one, as it does for Chrome.)
+const webkitState = process.env.CI || process.env.SOFTWARE_GL
+  ? { cookies: [], origins: [{ origin, localStorage: [room3d, { name: "room:gl", value: "software" }] }] }
+  : undefined;
+
 export default defineConfig({
   testDir: "e2e",
   // The 3D room compiles its shaders in software WebGL on CI, which is slow.
@@ -30,7 +43,7 @@ export default defineConfig({
     // Software-GL machines (CI) get a pre-rendered still of the room by default;
     // these tests are about the live 3D room, so ask for it. still.spec.ts
     // clears this to test what a visitor without a GPU really gets.
-    storageState: { cookies: [], origins: [{ origin: new URL(`http://localhost:${PORT}`).origin, localStorage: [{ name: "room:3d", value: "1" }] }] },
+    storageState: { cookies: [], origins: [{ origin, localStorage: [room3d] }] },
     viewport: { width: 1280, height: 800 },
     trace: "retain-on-failure",
   },
@@ -38,7 +51,11 @@ export default defineConfig({
   // (Safari's engine, which every iPhone browser uses).
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 }, launchOptions: chromeGL } },
-    { name: "webkit", timeout: webkitTimeout, use: { ...devices["Desktop Safari"], viewport: { width: 1280, height: 800 } } },
+    {
+      name: "webkit",
+      timeout: webkitTimeout,
+      use: { ...devices["Desktop Safari"], viewport: { width: 1280, height: 800 }, ...(webkitState && { storageState: webkitState }) },
+    },
     { name: "android", use: { ...devices["Pixel 7"], launchOptions: chromeGL } },
     { name: "iphone", timeout: webkitTimeout, use: { ...devices["iPhone 15"] } },
   ],
