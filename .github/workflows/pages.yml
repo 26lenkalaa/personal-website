@@ -12,8 +12,10 @@ permissions:
   pages: write
   id-token: write
 
+# One run per branch: a newer push to main replaces the run before it, and a
+# test run started by hand on another branch leaves main's alone.
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -113,7 +115,9 @@ jobs:
           retention-days: 7
 
   deploy:
-    # publish once the browser tests have passed (desktop Safari reports separately)
+    # publish once the browser tests have passed (desktop Safari reports separately);
+    # only from main: a run started by hand on another branch just tests it
+    if: github.ref == 'refs/heads/main'
     needs: [build, e2e]
     runs-on: ubuntu-latest
     environment:
