@@ -90,3 +90,33 @@ Actions (round 7):
 - Simple view: the sticky nav is opaque at every width. The narrow-screen fade was a mask on the whole bar; it's on the links now.
 - "write-upunder": the hint is now one string. It was three text nodes, which some DOM readers join without the space.
 - Ball: a mouse click kicks it (now covered by a test), and the "Kick me" label no longer flickers at the panel seams.
+
+## Run-through after round 7 (2026-12-23, after PR #56)
+
+Verdict as received: **pass with loading caveats.** A major overhaul since the previous night: most of the remaining nits are fixed, and nothing is broken once the room is warm.
+
+Confirmed fixed:
+
+- Loading: the static room shows under "Loading the room… / Warming up the floodlights", then the live room takes over, with no gate. (The reviewer's earlier "Step into the live 3D room" choice is now remembered, so every visit loads the live room.)
+- Jerseys at home: all five backs are the same size, inside their dividers, on hanger hooks, with subtle shading and wrinkles.
+- Carpet: the wider framing keeps the oval crest whole.
+- Signs: BLOG is mounted on the corkboard frame and RESUME on posts above the tactics board; nothing hovers.
+- Trophies: grounded, the shield plaque is engraved, and the gold cup stands on its base.
+- Boots: the pink pairs read as cleats, one pair per locker cubby.
+- Simple view: the sticky nav is opaque; the project write-ups and diagrams read well.
+- "write-upunder" is fixed. The 404 reads "Page not found · That page isn't in the clubhouse".
+- Stadium screen: lit in the live Contact view.
+
+Still open:
+
+- About close-up: the centre Lenkala shirt is oversized and overlaps the dividers. It looks flat and stiff, and the crest is mushy. The home shot is fixed; this close-up isn't.
+- Cold loading (cloud browser, no GPU):
+  - A deep link starts near-black, and the panel appears after about 20 s.
+  - Coming back from the simple view showed over 35 s of dark loading.
+  - One cold About click hung for minutes on "Loading the room…" until Escape (possibly the cloud GPU).
+  - Warm navigation is instant; real-device times may differ.
+- The pink cleats are still bright and flat up close. The silver bench trophy looks slightly wiry. The 404 panel sits over the loading room.
+
+Passed: header, team sheet hide/show and its persistence, all sections and four project cards, the nav cycle, Escape, arrow keys, Tab focus, Enter kick, blog, simple view, the one-page PDF, and the sound toggle (audible). Links are exact, and click-through is verified (TaBet Live, CVC GitHub, LinkedIn, résumé PDF).
+
+Unverified: mobile, share metadata, the LinkedIn/Instagram profiles, the jumbotron in the static/no-GPU view, kicking the ball with a mouse click, real-device load times.
