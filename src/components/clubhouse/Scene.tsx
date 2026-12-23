@@ -1,6 +1,7 @@
 "use client";
 
 import { markRoomReady, resetRoomReady } from "@/lib/roomReady";
+import { isSoftwareRenderer } from "@/lib/renderTier";
 import { usePath } from "@/lib/usePath";
 import { Environment, Lightformer, PerformanceMonitor } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
@@ -27,6 +28,22 @@ import { Whiteboard } from "./Whiteboard";
 import { arrivals, whenLoaded } from "./loaders";
 import { isSoftMetal, softMetal } from "./softwareLook";
 import { type SurfaceName, useSurface } from "./surfaces";
+
+/**
+ * Without a graphics card the browser draws everything on the CPU, the page
+ * as well as the room, and the two take turns. The loading ball's bounce
+ * asked for sixty page frames a second, and while the room was being set up
+ * and drawn for the first time those took most of the turns: its first frame
+ * took about 5 s instead of half a second (measured with a 4x slower CPU),
+ * and far longer on a slow machine. So until the room has drawn, the page is
+ * marked `data-room-warmup` and the ball rests (see BallLoader). From the
+ * moment this code runs, since building the room's objects already draws.
+ */
+function holdLoader(on: boolean) {
+  if (on) document.documentElement.dataset.roomWarmup = "";
+  else delete document.documentElement.dataset.roomWarmup;
+}
+if (typeof window !== "undefined" && isSoftwareRenderer()) holdLoader(true);
 
 /** A spotlight aimed at a point in the room. */
 function Spot({
@@ -136,6 +153,23 @@ function Warmup({ onReady, software }: { onReady: () => void; software: boolean 
       clearInterval(early);
     };
   }, [gl, scene, camera, onReady, software]);
+  return null;
+}
+
+/**
+ * Tells the page the room is up once its first frame has been drawn (after
+ * the effects chain, which draws at priority 1) and the browser has had a
+ * frame to show it. Counting animation frames from when drawing was allowed
+ * could finish before the room's own first frame, so the loader sometimes
+ * lifted off a canvas that hadn't drawn yet.
+ */
+function Reveal({ onDrawn }: { onDrawn: () => void }) {
+  const done = useRef(false);
+  useFrame(() => {
+    if (done.current) return;
+    done.current = true;
+    requestAnimationFrame(onDrawn);
+  }, 2);
   return null;
 }
 
@@ -386,12 +420,20 @@ export default function Scene({ software = false, paused = false }: { software?:
   const [ready, setReady] = useState(false);
   // whether the room's own light (RoomReflections) has been captured yet
   const [bounce, setBounce] = useState(false);
-  const onReady = useCallback(() => {
-    setReady(true);
-    // Tell the page the room is up once its first frames have actually drawn.
-    requestAnimationFrame(() => requestAnimationFrame(markRoomReady));
+  const onReady = useCallback(() => setReady(true), []);
+  // whether the first frame has been drawn (see Reveal)
+  const [drawn, setDrawn] = useState(false);
+  const onDrawn = useCallback(() => {
+    setDrawn(true);
+    markRoomReady();
   }, []);
   useEffect(() => resetRoomReady, []);
+  // the loading ball rests until the room drawn in software has drawn (see holdLoader)
+  useEffect(() => {
+    if (!software || drawn) return;
+    holdLoader(true);
+    return () => holdLoader(false);
+  }, [software, drawn]);
   // Resolution adapts to the device: start at the screen's density (up to 2x),
   // and if frames run slow (a weak GPU, a big 4K window), step down towards 1x;
   // step back up when there's headroom again.
@@ -455,6 +497,7 @@ export default function Scene({ software = false, paused = false }: { software?:
         <Props />
         <Personal />
         <Warmup onReady={onReady} software={software} />
+        {ready && !drawn ? <Reveal onDrawn={onDrawn} /> : null}
         <ShadowManager />
         {/* not in software rendering, where every capture is drawn on the CPU */}
         <RoomReflections active={ready && !software} onCaptured={setBounce} />

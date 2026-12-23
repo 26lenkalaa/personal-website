@@ -82,8 +82,10 @@ export function surfaceMaterial(s: Surface, { color, roughness, varnish }: { col
   };
   if (!varnish) return new MeshStandardMaterial(params);
   const m = new MeshPhysicalMaterial({ ...params, clearcoat: varnish, clearcoatRoughness: 0.22 });
-  // drawn with baked light, the clear coat would be lost: see varnished
-  m.onBeforeCompile = varnished(varnish);
+  // drawn with baked light, the clear coat would be lost: see varnished. (Not
+  // without a GPU, where the patch does nothing but would still count as a
+  // shader of its own, built and drawn separately from the same unvarnished one.)
+  if (!isSoftwareRenderer()) m.onBeforeCompile = varnished(varnish);
   return m;
 }
 

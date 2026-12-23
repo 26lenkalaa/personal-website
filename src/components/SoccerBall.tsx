@@ -52,18 +52,29 @@ export function SoccerBall({ className = "h-12 w-12" }: { className?: string }) 
   );
 }
 
+// Without a graphics card the page's own frames are drawn on the CPU too, taking
+// turns with the 3D room's. While the room drawn in software is being set up
+// and first drawn, the page marks itself `data-room-warmup` (see Scene.tsx) and
+// the ball rests on the ground instead of bouncing: its sixty frames a second
+// were taking most of those turns, and the room's first frame took about ten
+// times as long.
+const RESTING = "[html[data-room-warmup]_&]:animate-none!";
+
 /** The loading animation: a soccer ball bouncing, spinning, with a shadow that squashes. */
 export function BallLoader({ label = "Loading the room…", children }: { label?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <div className="flex h-full flex-col items-center justify-center">
       <div className="relative h-28 w-16">
-        <div className="absolute left-1/2 top-0 will-change-transform" style={{ animation: "bounce-ball 0.9s infinite" }}>
-          <div className="will-change-transform" style={{ animation: "spin-ball 2.4s linear infinite" }}>
+        <div
+          className={`absolute left-1/2 top-0 will-change-transform ${RESTING} [html[data-room-warmup]_&]:[transform:translate3d(-50%,56px,0)]!`}
+          style={{ animation: "bounce-ball 0.9s infinite" }}
+        >
+          <div className={`will-change-transform ${RESTING}`} style={{ animation: "spin-ball 2.4s linear infinite" }}>
             <SoccerBall className="h-14 w-14" />
           </div>
         </div>
         <div
-          className="absolute bottom-0 left-1/2 h-2 w-12 rounded-[50%] bg-black/50 will-change-transform"
+          className={`absolute bottom-0 left-1/2 h-2 w-12 rounded-[50%] bg-black/50 will-change-transform ${RESTING} [html[data-room-warmup]_&]:[transform:translate3d(-50%,0,0)]!`}
           style={{ animation: "ball-shadow 0.9s infinite" }}
         />
       </div>
