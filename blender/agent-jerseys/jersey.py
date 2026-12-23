@@ -1,5 +1,8 @@
 """Hanging football shirt (shirt.glb) and its hanger (hanger.glb), for Lockers.tsx / Shirt.tsx.
 
+Superseded: drape.py now makes shirt.glb (cloth-simulated) and hanger.py makes hanger.glb (the slim
+club hanger the shirt is simulated on). Kept for reference; don't copy its output to public/models.
+
 Blender Z-up, metres; the glTF export makes three.js (x, y, z) = Blender (x, z, -y).
 Origin = the centre of the old 0.66 x 0.7734 shirt plane (the <Shirt> group origin).
 The back faces Blender -Y (three.js +Z, the room).
