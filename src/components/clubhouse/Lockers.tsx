@@ -1,12 +1,12 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
-import { AdditiveBlending, CanvasTexture, Color, DoubleSide, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, SRGBColorSpace, Vector2, type Group, type Texture } from "three";
+import { useMemo, useRef, type Ref } from "react";
+import { AdditiveBlending, CanvasTexture, Color, DoubleSide, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, SRGBColorSpace, Vector2, type Group, type PointLight, type Texture } from "three";
 import { LOOK } from "./looks";
 import { site } from "@/content/site";
 import { isSoftwareRenderer } from "@/lib/renderTier";
-import { springOut, rng, useCanvasTexture, useEased, useGlowTexture, useIsAt } from "./helpers";
+import { prefersReducedMotion, rng, useCanvasTexture, useEased, useGlowTexture, useIsAt } from "./helpers";
 import { grained, lacquer, surfaceMaterial, useMetalEnvironment, useSurface, type Surface } from "./surfaces";
 
 // The lockers' and bench's oak, as it looked before the photographic texture.
@@ -199,8 +199,12 @@ function Boots({ style, mirror = false }: { style: BootStyle; mirror?: boolean }
 // How far each hanger has swivelled on its hook (radians), so the row isn't five
 // copies. Only a turn: a shirt on a hook hangs plumb, so none of them leans.
 const HANG_TURN = [0.05, -0.07, 0, 0.08, -0.04];
+// Where each hanger's hook rests on the rail (y 1.80, in line with the shirts),
+// and how far below it the hanger's shoulders (the shirt's hanging point) are.
+const HOOK: [number, number, number] = [0, 1.8, -LD / 2 + 0.14];
+const HANGER_DROP = 0.42;
 
-function Hanger({ position = [0, 1.38, -LD / 2 + 0.14] }: { position?: [number, number, number] }) {
+function Hanger() {
   const metal = useMetalEnvironment();
   // the hook's chrome reflects a lit room (see useMetalEnvironment), not the room's black open front
   const object = useModel(
@@ -210,7 +214,7 @@ function Hanger({ position = [0, 1.38, -LD / 2 + 0.14] }: { position?: [number, 
     },
     { merge: true },
   );
-  return <primitive object={object} position={position} />;
+  return <primitive object={object} />;
 }
 preloadModel("hanger.glb");
 
@@ -228,27 +232,95 @@ function ShelfItem({ index }: { index: number }) {
   }
 }
 
-/** My shirt: hangs in the locker, then lifts out towards you on the About page, back facing out. */
+/**
+ * A shirt on its hanger, hung by hand from the rail and swivelled a touch on
+ * its hook, back out, with its shadow on the slats. `shirt` and `shadow` are
+ * the groups pivoting on the hook, for a shirt that moves (mine, on About).
+ */
+function HungShirt({ index, shirt, shadow }: { index: number; shirt?: Ref<Group>; shadow?: Ref<Group> }) {
+  const { number, name } = PLAYERS[index];
+  return (
+    <>
+      <group ref={shirt} position={HOOK} rotation={[0, HANG_TURN[index], 0]}>
+        <group position={[0, -HANGER_DROP, 0]}>
+          <Optional>
+            <Hanger />
+          </Optional>
+          {/* mine is drawn finer (2x, the default for a named shirt): it's the one in the About close-up */}
+          <Shirt number={number} name={name} sharpness={index === MINE ? undefined : 1.5} />
+        </group>
+      </group>
+      {/* its shadow on the slats (outside the turn: it lies flat on the panel) */}
+      <group ref={shadow} position={HOOK}>
+        <group position={[0, -HANGER_DROP, 0]}>
+          <ShirtShadow number={number} turn={HANG_TURN[index]} x={lockerX(index)} />
+        </group>
+      </group>
+    </>
+  );
+}
+
+// The swing when About opens: it starts as the camera arrives (most of the way
+// there after this long, s), the shirt swaying side to side from its hook at a
+// 60-70 cm pendulum's pace and the hanger swivelling a little (amplitudes in
+// radians: the hem moves 4 cm at most, well clear of the dividers; periods
+// in s), and dies away over a few seconds.
+const NUDGE_AT = 0.8;
+const NUDGE = { sway: 0.045, swayPeriod: 1.55, turn: 0.08, turnPeriod: 2.3, fade: 2.2, length: 10 };
+// my bay's own warm key light, which comes up by about a third on About
+const BAY_KEY = 0.75;
+
+/**
+ * My shirt hangs like the others: same size, same hanger and rail, back out.
+ * About acknowledges it rather than lifting it out (a close-up of it turned
+ * round and enlarged looked oversized and stiff, over the dividers): its bay's
+ * warm light comes up a touch and, as the camera arrives, it swings gently on
+ * its hook, as if just brushed, and settles. Its shadow on the slats swings
+ * with it. No swing with reduced motion, or without a GPU, where a frame can
+ * take a second and a swing would only read as a jitter.
+ */
 function MyShirt() {
   const at = useIsAt("/about");
-  const t = useEased(at, 2.6);
-  const ref = useRef<Group>(null);
+  const warm = useEased(at, 2.6);
+  const shirt = useRef<Group>(null);
+  const shadow = useRef<Group>(null);
+  const light = useRef<PointLight>(null);
+  const was = useRef(false);
+  // seconds since the swing began (negative: waiting for the camera), null when at rest
+  const since = useRef<number | null>(null);
 
-  useFrame((state) => {
-    const g = ref.current;
-    if (!g) return;
-    const k = springOut(t.current);
-    // hanging spot -> floating just in front of the locker, with a gentle bob,
-    // turning round on the way to show the front: the club crest and the sponsor
-    g.position.set(0, 1.38 + k * 0.12 + Math.sin(state.clock.elapsedTime * 1.6) * 0.012 * k, -LD / 2 + 0.14 + k * 1.05);
-    g.rotation.y = k * Math.PI;
-    g.scale.setScalar(1 + k * 0.28);
+  useFrame((_, dt) => {
+    // a new swing on arriving, unless the last one is still going
+    if (at && !was.current && since.current === null && !prefersReducedMotion() && !isSoftwareRenderer()) since.current = -NUDGE_AT;
+    was.current = at;
+    let sway = 0;
+    let turn = 0;
+    if (since.current !== null) {
+      const s = (since.current += Math.min(dt, 0.1));
+      if (s > NUDGE.length || prefersReducedMotion()) since.current = null;
+      else if (s > 0) {
+        // from rest, with a push: each starts at its fastest and dies away
+        const fade = Math.exp(-s / NUDGE.fade);
+        sway = NUDGE.sway * fade * Math.sin((s * 2 * Math.PI) / NUDGE.swayPeriod);
+        turn = NUDGE.turn * fade * Math.sin((s * 2 * Math.PI) / NUDGE.turnPeriod);
+      }
+    }
+    shirt.current?.rotation.set(0, HANG_TURN[MINE] + turn, sway);
+    // The shadow on the slats sways with it from the hook, and narrows as it turns.
+    if (shadow.current) {
+      shadow.current.rotation.z = sway;
+      shadow.current.scale.x = Math.cos(turn);
+    }
+    if (light.current) light.current.intensity = BAY_KEY * (1 + 0.35 * warm.current);
   });
 
   return (
-    <group ref={ref}>
-      <Shirt number={site.number} name={MY_NAME} front />
-    </group>
+    <>
+      <HungShirt index={MINE} shirt={shirt} shadow={shadow} />
+      {/* low and in front, so it lights the shirt without blowing out the nameplate; */}
+      {/* his bay alone gets a warm key, like a player's spot in a club's matchday dressing */}
+      <pointLight ref={light} position={[0, 1.55, 0.5]} intensity={BAY_KEY} distance={2.2} decay={1.6} color="#ffd9a6" />
+    </>
   );
 }
 
@@ -281,7 +353,7 @@ function getWashTexture() {
 }
 
 /** A warm LED strip under the shelf, lighting the shirt and the slats from above. */
-function Backlight({ strength = 1, shirt = true }: { strength?: number; shirt?: boolean }) {
+function Backlight({ strength = 1 }: { strength?: number }) {
   return (
     <>
       <mesh position={[0, 1.843, 0.19]}>
@@ -292,11 +364,11 @@ function Backlight({ strength = 1, shirt = true }: { strength?: number; shirt?: 
         <planeGeometry args={[LW - 0.06, 1.1]} />
         <meshBasicMaterial map={getWashTexture()} color="#ffc98a" transparent opacity={0.3 * strength} blending={AdditiveBlending} depthWrite={false} />
       </mesh>
-      {/* the strip's light on the shirt itself (not on mine, which lifts out) */}
-      {shirt && <mesh position={[0, 1.84 - 0.42, -0.105]}>
+      {/* the strip's light on the shirt itself */}
+      <mesh position={[0, 1.84 - 0.42, -0.105]}>
         <planeGeometry args={[0.62, 0.84]} />
         <meshBasicMaterial map={getWashTexture()} color="#ffd6a0" transparent opacity={0.1 * strength} blending={AdditiveBlending} depthWrite={false} />
-      </mesh>}
+      </mesh>
     </>
   );
 }
@@ -492,41 +564,14 @@ function Locker({ index, oak, timber, vinyl, back }: { index: number; oak: Surfa
         <LockerModel index={index} oak={oak} timber={timber} vinyl={vinyl} back={back} mine={mine} />
       </Optional>
       <ShelfItem index={index} />
-      {/* the hanger stays on the rail when my shirt lifts out */}
-      {mine && (
-        <Optional>
-          <Hanger />
-        </Optional>
-      )}
-      {LOOK.backlight ? <Backlight strength={mine ? 1.3 : 1} shirt={!mine} /> : <LightCone strength={mine ? 1.8 : 1} />}
+      {LOOK.backlight ? <Backlight strength={mine ? 1.3 : 1} /> : <LightCone strength={mine ? 1.8 : 1} />}
       <Nameplate number={PLAYERS[index].number} name={PLAYERS[index].name} mine={mine} />
-      {/* the club crest on a small plate hung under the nameplate */}
 
       {mine ? (
-        <>
-          <MyShirt />
-          <group position={[0, 1.38, -LD / 2 + 0.14]}>
-            <ShirtShadow number={site.number} x={lockerX(index)} away="/about" />
-          </group>
-          {/* low and in front, so it lights the shirt without blowing out the nameplate */}
-          {/* his bay alone gets a warm key, like a player's spot in a club's matchday dressing */}
-          <pointLight position={[0, 1.55, 0.5]} intensity={0.75} distance={2.2} decay={1.6} color="#ffd9a6" />
-        </>
+        <MyShirt />
       ) : (
         <>
-          {/* hung by hand from the rail (y 1.80), each swivelled a touch on its hook */}
-          <group position={[0, 1.8, -LD / 2 + 0.14]} rotation={[0, HANG_TURN[index], 0]}>
-            <group position={[0, -0.42, 0]}>
-              <Optional>
-                <Hanger position={[0, 0, 0]} />
-              </Optional>
-              <Shirt number={PLAYERS[index].number} name={PLAYERS[index].name} sharpness={1.5} />
-            </group>
-          </group>
-          {/* its shadow on the slats (outside the turn: it lies flat on the panel) */}
-          <group position={[0, 1.38, -LD / 2 + 0.14]}>
-            <ShirtShadow number={PLAYERS[index].number} turn={HANG_TURN[index]} x={lockerX(index)} />
-          </group>
+          <HungShirt index={index} />
           {/* each legend's best-known honour on their seat */}
           <Honour player={PLAYERS[index].name} />
         </>
