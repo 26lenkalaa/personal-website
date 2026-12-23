@@ -10,6 +10,7 @@ import { playCue } from "@/lib/sound";
 import { useRoomReady } from "@/lib/roomReady";
 import { stationFor } from "@/content/stations";
 import { ROOM, TUNNEL } from "./Room";
+import { ignoreClick, noteClickMove } from "./CameraRig";
 
 const target = new Vector3();
 
@@ -145,9 +146,12 @@ export function Hotspot({
             ? (e: ThreeEvent<MouseEvent>) => {
                 e.stopPropagation();
                 if (throughWall(e)) return;
+                // a second click while the camera is still on its way here
+                if (ignoreClick(href, e.nativeEvent)) return;
                 leave();
                 if (!active) {
                   playCue("open");
+                  noteClickMove(href, e.nativeEvent);
                   router.push(href);
                 }
               }
