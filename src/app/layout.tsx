@@ -63,7 +63,14 @@ export const viewport: Viewport = { themeColor: "#0c1636", viewportFit: "cover" 
 // once the camera arrives), so without JavaScript they stayed hidden: this
 // shows them as they are (marked data-enter). The cover hides the room's
 // loading screen, which would otherwise wait forever.
-const noScriptStyle = "[data-enter]{opacity:1!important;transform:none!important}";
+// React also holds a large page back (its HTML past ~12.8 KB, all told) in a
+// hidden <div id="S:0"> at the end, for a script to move into place: without
+// JavaScript that stays hidden, so it's shown where it is (every card and
+// page is a fixed overlay, so where it sits in the HTML doesn't matter). In
+// Tailwind's theme layer: its base layer hides [hidden] with !important, and
+// between !important rules the earlier layer wins.
+const noScriptStyle =
+  '[data-enter]{opacity:1!important;transform:none!important}@layer theme{div[hidden][id^="S:"]{display:block!important}}';
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

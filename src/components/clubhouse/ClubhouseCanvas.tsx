@@ -17,9 +17,9 @@ const loadScene = () => import("./Scene").catch(() => new Promise((resolve) => s
 const Scene = dynamic(loadScene, { ssr: false, loading: () => null });
 
 /**
- * The room's textures letter in Archivo and Inter (and its labels use the
- * marker face). Only the fonts the first screen needs are preloaded, so load
- * these explicitly before drawing; a font that fails to load just falls back.
+ * The room's textures letter in the page's faces, at weights the first screen
+ * may not use (see TYPE in looks.ts), so load them explicitly before drawing;
+ * a font that fails to load just falls back. (The still needs none of this.)
  */
 function loadRoomFonts() {
   const root = getComputedStyle(document.documentElement);
@@ -252,10 +252,13 @@ export function ClubhouseCanvas() {
             )
           }
         >
-          {/* navigation never waits on the 3D room */}
-          <nav className="mt-4 flex max-w-xs flex-wrap justify-center gap-x-4 gap-y-2 px-4 text-sm">
+          {/* Navigation never waits on the 3D room. (The links' look is set
+              once, here: this is in every page's HTML, and a page whose HTML
+              outside its card passes ~12.8 KB has its card held back until
+              the code runs, so without JavaScript it never showed.) */}
+          <nav className="mt-4 flex max-w-xs flex-wrap justify-center gap-x-4 gap-y-2 px-4 text-sm [&>a]:text-lily/70 [&>a]:underline [&>a]:decoration-lily/25 [&>a]:underline-offset-4 [&>a]:transition [&>a:hover]:text-lily">
             {quickLinks.map((l) => (
-              <Link key={l.href} href={l.href} className="text-lily/70 underline decoration-lily/25 underline-offset-4 transition hover:text-lily">
+              <Link key={l.href} href={l.href}>
                 {l.label}
               </Link>
             ))}
