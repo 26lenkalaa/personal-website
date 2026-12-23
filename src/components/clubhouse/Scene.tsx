@@ -3,7 +3,8 @@
 import { markRoomReady, resetRoomReady } from "@/lib/roomReady";
 import { isSoftwareRenderer } from "@/lib/renderTier";
 import { usePath } from "@/lib/usePath";
-import { Environment, Lightformer, PerformanceMonitor } from "@react-three/drei";
+import { Lightformer, PerformanceMonitor } from "@react-three/drei";
+import { RoomEnvironment } from "./RoomEnvironment";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { BrightnessContrast, DepthOfField, EffectComposer, HueSaturation, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode, type DepthOfFieldEffect } from "postprocessing";
@@ -505,12 +506,12 @@ export default function Scene({ software = false, paused = false }: { software?:
         {software ? <SoftwareMaterials /> : null}
         {/* Soft reflections for the metal and gold, generated locally (not without a GPU:
             the plain materials there don't reflect, and building it costs seconds) */}
-        {software ? null : <Environment resolution={128} frames={1} environmentIntensity={0.45}>
+        {software ? null : <RoomEnvironment resolution={128} intensity={0.45}>
           <Lightformer intensity={3} position={[0, 4, 0]} rotation-x={Math.PI / 2} scale={[8, 4, 1]} />
           <Lightformer intensity={2} position={[-5, 2, 2]} rotation-y={Math.PI / 2} scale={[4, 2, 1]} />
           <Lightformer intensity={2} position={[5, 2, 2]} rotation-y={-Math.PI / 2} scale={[4, 2, 1]} />
           <Lightformer intensity={2.5} color="#ffe6c4" position={[0, 2, 9]} scale={[10, 3, 1]} />
-        </Environment>}
+        </RoomEnvironment>}
       </Suspense>
       <CameraRig />
       {!lite && !software ? <FocusPuller effect={dof} station={station} /> : null}
