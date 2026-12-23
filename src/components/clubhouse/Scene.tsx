@@ -275,7 +275,7 @@ function FocusPuller({ effect, station }: { effect: React.RefObject<DepthOfField
  * rendering, swap each MeshPhysicalMaterial for the plain standard material
  * with the same colours and maps: the room keeps its look, minus the varnish
  * glints. Models stream in after the first frame, so the scene is re-checked
- * every second for its first minute; each material is converted once.
+ * every frame for its first minute; each material is converted once.
  */
 const plain = new WeakMap<Material, Material>();
 /**
@@ -339,13 +339,13 @@ function plainMaterials(scene: Object3D) {
 function SoftwareMaterials() {
   const scene = useThree((s) => s.scene);
   const since = useRef(0);
-  const checks = useRef(0);
+  // Every frame (ahead of its drawing), so a model that has just arrived is
+  // swapped before it's first drawn: checked once a second, its physically
+  // based shader was built first (a stall of a few hundred ms), then dropped.
+  // (A walk over the scene is a fraction of a millisecond; a frame here, a tenth of a second.)
   useFrame((_, delta) => {
     since.current += delta;
-    if (since.current < 1 || checks.current > 60) return;
-    since.current = 0;
-    checks.current++;
-    plainMaterials(scene);
+    if (since.current < 60) plainMaterials(scene);
   });
   return null;
 }
