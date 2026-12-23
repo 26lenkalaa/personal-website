@@ -1,6 +1,8 @@
 "use client";
 
-import { Component, type ReactNode, Suspense } from "react";
+import { useThree } from "@react-three/fiber";
+import { Component, type ReactNode, Suspense, useEffect } from "react";
+import { useRoomReady } from "@/lib/roomReady";
 import { HoldReveal } from "./loaders";
 
 class SkipOnError extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
@@ -37,4 +39,32 @@ export function Optional({ children, fallback = null }: { children: ReactNode; f
       </Suspense>
     </SkipOnError>
   );
+}
+
+/**
+ * Mounts its children (and so starts their downloads) only once the room has
+ * been revealed: for small details that needn't hold the first view up, which
+ * then appear a moment after it. Inside an Optional, which leaves them out if
+ * they can't load.
+ */
+export function Later({ children }: { children: ReactNode }) {
+  return useRoomReady() ? (
+    <>
+      {children}
+      <CastShadows />
+    </>
+  ) : null;
+}
+
+/**
+ * Shadows are drawn only for a few seconds after each page change (see
+ * ShadowManager in Scene.tsx); this draws them once more when a late object
+ * arrives (it mounts with the object, once its model has loaded).
+ */
+function CastShadows() {
+  const gl = useThree((s) => s.gl);
+  useEffect(() => {
+    gl.shadowMap.needsUpdate = true;
+  }, [gl]);
+  return null;
 }

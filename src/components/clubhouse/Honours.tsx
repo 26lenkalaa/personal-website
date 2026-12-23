@@ -7,7 +7,7 @@ import { useGLB } from "./loaders";
 import { C, display, text, useCanvasTexture } from "./helpers";
 import { crispOnCompile, mergeByMaterial } from "./useModel";
 import { useMetalEnvironment } from "./surfaces";
-import { Optional } from "./Optional";
+import { Later, Optional } from "./Optional";
 
 /**
  * A nod to each legend in their locker: the honour they're best known for,
@@ -115,10 +115,12 @@ export function Honour({ player }: { player: string }) {
   if (!h) return null;
   return (
     <group position={[0, 0.53, -0.08]}>
-      <Optional>{h.trophy}</Optional>
+      {/* the honours arrive just after the room is revealed (170 KB the first view needn't wait for) */}
+      <Optional>
+        <Later>{h.trophy}</Later>
+      </Optional>
       <Plaque title={h.title} detail={h.detail} />
     </group>
   );
 }
 
-for (const f of ["ballon-dor.glb", "golden-boot.glb", "champions-league.glb", "league-cup.glb"]) useGLB.preload(assetUrl(`/models/${f}`));
