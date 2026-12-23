@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { stationIndex, stations } from "@/content/stations";
 import { markRoomReady } from "@/lib/roomReady";
-import { usePath } from "@/lib/usePath";
 import { withBase } from "@/lib/withBase";
 import manifest from "../../../public/stills/manifest.json";
 
@@ -26,20 +25,63 @@ const SPOT_NAMES: Record<string, string> = {
 // so the static HTML asks for the right one before any code has run.
 const PHONE_MEDIA = "(max-aspect-ratio: 20/19)";
 const stillUrl = (set: StillSet, key: string) => `${withBase(`/stills/${set.images[key]}`)}?v=${manifest.v}`;
+/** Which picture a page shows: its station's close-up, or the overview. */
+const stillKey = (path: string) => {
+  const index = stationIndex(path);
+  return index >= 0 ? stations[index].href.slice(1) : "home";
+};
+
+// A tiny copy of each picture (WebP, base64, by "<set>/<key>"), made from the
+// stills at build time (next.config.ts). A page's HTML carries its own two
+// (wide and tall) in a <style> in its head: blurred and stretched over the
+// screen, they're a soft view of the room from the first paint, before the
+// picture itself has downloaded (on a slow connection that took seconds, over
+// a near-black screen). About 1 KB a page.
+const placeholders: Record<string, string> = JSON.parse(process.env.NEXT_PUBLIC_STILL_PLACEHOLDERS || "{}");
+function placeholderCss(key: string) {
+  const wide = placeholders[`desktop/${key}`];
+  const tall = placeholders[`phone/${key}`];
+  if (!wide || !tall) return null;
+  // (per picture: React keeps every page's <style> once it's added, so each says which it's for)
+  const at = `[data-still-ph="${key}"]`;
+  return `${at}{background-image:url(data:image/webp;base64,${wide})}@media ${PHONE_MEDIA}{${at}{background-image:url(data:image/webp;base64,${tall})}}`;
+}
+
+/**
+ * Fetches a page's picture ahead of time, at low priority, so it's there at
+ * once when that page comes up (the simple view's way back to the room).
+ */
+export function warmStill(path: string) {
+  const img = new Image();
+  img.fetchPriority = "low";
+  img.src = stillUrl(window.matchMedia(PHONE_MEDIA).matches ? sets.phone : sets.desktop, stillKey(path));
+}
+
+type Props = {
+  /** The page whose picture shows. */
+  path: string;
+  mode?: "still" | "backdrop";
+  /** Offered where the live room is drawn on the CPU: starts it. */
+  onLoad3D?: () => void;
+  /** The live room didn't come up: why, and a way to try it again. */
+  fallback?: { message: string; onRetry: () => void };
+  /** The page has a card over the room (every page but the overview). */
+  withCard?: boolean;
+};
 
 /**
  * A pre-rendered picture of the room, for visitors whose browser would draw the
  * 3D room on the CPU (a few frames a second after a ten-second wait) or can't
- * draw it at all. The overview has a real link on each station, laid over the
- * picture so they track it as it scales; each station's page shows that
- * station's close-up behind its card, as the live room would.
+ * draw it at all, and wherever the live room didn't come up. The overview has
+ * a real link on each station, laid over the picture so they track it as it
+ * scales; each station's page shows that station's close-up behind its card,
+ * as the live room would.
  *
  * As a "backdrop" it's only the picture, in the page's HTML from the first
- * paint: under the loader while the code arrives and the live room builds
- * (ClubhouseCanvas dims it there), so nobody waits on a blank dark screen.
+ * paint: under the loader while the code arrives and the live room builds,
+ * and behind a not-found page's card.
  */
-export function StillRoom({ mode = "still", onLoad3D }: { mode?: "still" | "backdrop"; onLoad3D?: () => void }) {
-  const pathname = usePath();
+export function StillRoom({ path, mode = "still", onLoad3D, fallback, withCard = false }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   useEffect(() => {
@@ -54,9 +96,10 @@ export function StillRoom({ mode = "still", onLoad3D }: { mode?: "still" | "back
 
   // Tall screens get the phone-shaped pictures, wide ones the desktop pair.
   const set = size.h > size.w * 0.95 ? sets.phone : sets.desktop;
-  const index = stationIndex(pathname);
-  const key = index >= 0 ? stations[index].href.slice(1) : "home";
+  const key = stillKey(path);
+  const overview = key === "home";
   const still = mode === "still";
+  const css = placeholderCss(key);
 
   // object-fit: cover, worked out by hand so the links follow the picture.
   const scale = size.w && size.h ? Math.max(size.w / set.w, size.h / set.h) : 0;
@@ -93,14 +136,23 @@ export function StillRoom({ mode = "still", onLoad3D }: { mode?: "still" | "back
       aria-hidden={still ? undefined : true}
       className="absolute inset-0 overflow-hidden"
     >
+      {/* Hoisted into the head by React, where it doesn't count towards the
+          size at which React holds the page's card back (see layout.tsx). */}
+      {css && (
+        <style href={`still-ph-${key}`} precedence="still">
+          {css}
+        </style>
+      )}
+      <div data-still-ph={key} aria-hidden className="still-ph" />
       {/* The same element from the first paint on: kept (not re-keyed) from
           backdrop to quick view and from station to station, so the browser
-          keeps showing the last picture until the next has loaded. */}
+          keeps showing the last picture until the next has loaded. Asked for
+          ahead of everything but the page's styles: it's the first screen. */}
       <picture>
         <source media={PHONE_MEDIA} srcSet={stillUrl(sets.phone, key)} />
-        <img ref={img} src={stillUrl(sets.desktop, key)} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <img ref={img} src={stillUrl(sets.desktop, key)} alt="" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />
       </picture>
-      {still && index < 0 && scale > 0 && (
+      {still && overview && scale > 0 && (
         <ul className="absolute inset-0 m-0 list-none p-0">
           {stations.map((s) => {
             const spot = set.spots[s.href.slice(1)];
@@ -125,23 +177,36 @@ export function StillRoom({ mode = "still", onLoad3D }: { mode?: "still" | "back
           })}
         </ul>
       )}
-      {still && onLoad3D && (
-        // An invitation, not a fallback notice: this device draws 3D without a
-        // graphics card, so the room opens as a picture first (instant, and
-        // every spot works); the live room is one tap away for anyone who wants it.
-        <div className="absolute bottom-[112px] left-1/2 z-10 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-col items-center gap-1.5 md:bottom-auto md:left-auto md:right-4 md:top-4 md:translate-x-0 md:items-end">
-          <button
-            type="button"
-            onClick={onLoad3D}
-            className="inline-flex items-center gap-2 rounded-[3px] border border-gold/70 bg-navy-deep/85 px-4 py-2.5 font-label text-base font-semibold tracking-wide text-lily shadow-[0_8px_24px_-12px_rgba(0,0,0,0.8)] backdrop-blur-sm transition hover:border-gold hover:bg-navy hover:text-gold"
-          >
-            Step into the live 3D room <span aria-hidden>→</span>
-          </button>
-          <p className="rounded-[3px] bg-navy-deep/70 px-2.5 py-1 font-label text-[13px] tracking-wide text-lily/85 backdrop-blur-sm">
-            Quick view: a picture of the room, for devices without a graphics card
-          </p>
+      {still && (fallback || onLoad3D) && (
+        // (where it sits on each kind of screen, clear of the card and the corners: .room-note in globals.css)
+        <div className="room-note" data-card={withCard ? "" : undefined} data-room-fallback={fallback ? "" : undefined}>
+          {fallback ? (
+            // The live room was asked for but didn't come up: said plainly, and
+            // the choice is kept, so the next visit tries it again.
+            <>
+              <p className="rounded-[3px] bg-navy-deep/90 px-3 py-1.5 font-label text-[15px] tracking-wide text-lily/90">{fallback.message}</p>
+              <button type="button" onClick={fallback.onRetry} className={NOTE_BUTTON}>
+                Try the live room again <span aria-hidden>→</span>
+              </button>
+            </>
+          ) : (
+            // An invitation, not a fallback notice: this device draws 3D without a
+            // graphics card, so the room opens as a picture first (instant, and
+            // every spot works); the live room is one tap away for anyone who wants it.
+            <>
+              <button type="button" onClick={onLoad3D} className={NOTE_BUTTON}>
+                Step into the live 3D room <span aria-hidden>→</span>
+              </button>
+              <p className="rounded-[3px] bg-navy-deep/70 px-2.5 py-1 font-label text-[13px] tracking-wide text-lily/85 backdrop-blur-sm">
+                Quick view: a picture of the room, for devices without a graphics card
+              </p>
+            </>
+          )}
         </div>
       )}
     </div>
   );
 }
+
+const NOTE_BUTTON =
+  "inline-flex items-center gap-2 rounded-[3px] border border-gold/70 bg-navy-deep/85 px-4 py-2.5 font-label text-base font-semibold tracking-wide text-lily shadow-[0_8px_24px_-12px_rgba(0,0,0,0.8)] backdrop-blur-sm transition hover:border-gold hover:bg-navy hover:text-gold pointer-coarse:min-h-11";

@@ -26,6 +26,31 @@ function assetVersions() {
   return versions;
 }
 
+// A tiny copy of each still of the room (public/stills), a few dozen pixels
+// wide, for the page's HTML to show, blurred, from the very first paint while
+// the real picture downloads (see StillRoom). Made from the stills at every
+// build, so it follows them when they're re-captured. Uses sharp, which
+// Next.js installs; without it the pages just go without.
+async function stillPlaceholders() {
+  const placeholders: Record<string, string> = {};
+  try {
+    const { default: sharp } = await import("sharp");
+    const manifest = JSON.parse(readFileSync(join("public", "stills", "manifest.json"), "utf8")) as {
+      sets: Record<string, { images: Record<string, string> }>;
+    };
+    for (const [set, { images }] of Object.entries(manifest.sets)) {
+      for (const [key, file] of Object.entries(images)) {
+        // about 600 pixels either way: 32x20 for the wide pictures, 18x39 for the tall
+        const image = sharp(join("public", "stills", file)).resize({ width: set === "phone" ? 18 : 32 });
+        placeholders[`${set}/${key}`] = (await image.webp({ quality: 70, smartSubsample: true }).toBuffer()).toString("base64");
+      }
+    }
+  } catch (error) {
+    console.warn("No placeholders for the stills:", error);
+  }
+  return placeholders;
+}
+
 const nextConfig: NextConfig = {
   // Build plain static files (into /out) that GitHub Pages can serve.
   output: "export",
@@ -34,6 +59,7 @@ const nextConfig: NextConfig = {
   trailingSlash: true,
   images: { unoptimized: true },
   // Lets plain links to files in /public (like the resume PDF) add the base path.
+  // (The stills' placeholders join these below.)
   env: { NEXT_PUBLIC_BASE_PATH: basePath, NEXT_PUBLIC_ASSET_VERSIONS: JSON.stringify(assetVersions()) },
   turbopack: {
     rules: {
@@ -45,4 +71,6 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default async function config(): Promise<NextConfig> {
+  return { ...nextConfig, env: { ...nextConfig.env, NEXT_PUBLIC_STILL_PLACEHOLDERS: JSON.stringify(await stillPlaceholders()) } };
+}

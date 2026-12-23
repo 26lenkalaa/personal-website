@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { posts } from "../src/content/posts";
 import { projects } from "../src/content/projects";
-import { afterFrames, clickObject, trackErrors, waitForRoom } from "./helpers";
+import { afterFrames, clickObject, objectPoint, trackErrors, waitForRoom } from "./helpers";
 
 test.describe("the 3D room", () => {
   // On phones the room is wider than the screen and pans, so objects are tapped
@@ -118,6 +118,37 @@ test.describe("the 3D room", () => {
       await expect(page).toHaveURL(new RegExp(`/${o.path}/?$`));
     });
   }
+
+  // About doesn't lift my shirt out (turned round and enlarged, it looked
+  // oversized and stiff, over the dividers): it stays on its hanger in the
+  // locker, back out, like the others. It may swing on its hook as the camera
+  // arrives, but never with reduced motion, and it never bobs.
+  test.describe("with reduced motion", () => {
+    test.use({ reducedMotion: "reduce" });
+    test("my shirt hangs still in its locker on About", async ({ page }) => {
+      await page.goto("about/");
+      await waitForRoom(page);
+      // my locker's label floats over its sign; the sign, nameplate and shirt are below it
+      const { x, y } = await objectPoint(page, "my locker");
+      const size = page.viewportSize()!;
+      const clip = { x: Math.max(0, x - 80), y, width: 160, height: Math.min(size.height * 0.45, size.height - y) };
+      const shot = () => page.screenshot({ clip });
+      // once the lens has pulled focus (two looks half a second apart agree)...
+      await expect
+        .poll(async () => {
+          const before = await shot();
+          await afterFrames(page, 3, 500);
+          return (await shot()).equals(before);
+        })
+        .toBe(true);
+      // ...nothing there moves for the next two seconds (a bob of a few pixels would show)
+      const still = await shot();
+      for (let i = 0; i < 3; i++) {
+        await afterFrames(page, 3, 700);
+        expect((await shot()).equals(still), "the shirt hasn't moved").toBe(true);
+      }
+    });
+  });
 
   test("Escape and the back button return to the room", async ({ page }) => {
     await page.goto("about/");

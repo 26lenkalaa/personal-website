@@ -98,6 +98,10 @@ export function HUD({ paths }: Props) {
       if (e.target instanceof HTMLElement && e.target.closest("input, textarea")) return;
       if (pathname === "/simple") return;
       if (document.querySelector("dialog[open]")) return; // an enlarged view is open
+      // Alt+arrow (Cmd+arrow on a Mac) is the browser's own back and forward,
+      // and Ctrl or Shift with an arrow is the system's: answering those too
+      // sent the room to a second spot while the browser went somewhere else.
+      if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
       // From the room, right goes to the first spot and left to the last, as
       // a controller's bumpers do.
       if (e.key === "ArrowLeft") router.push(focused ? prev.href : stations[n - 1].href);

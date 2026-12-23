@@ -1,12 +1,11 @@
 "use client";
 
-import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
-import { CanvasTexture, Color, DoubleSide, type Mesh, type MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, NoColorSpace, type Object3D, RepeatWrapping, ShaderChunk, SRGBColorSpace, Vector2, Vector3, type Texture } from "three";
+import { useMemo } from "react";
+import { CanvasTexture, Color, DoubleSide, type Mesh, MeshPhysicalMaterial, MeshStandardMaterial, NoColorSpace, type Object3D, RepeatWrapping, ShaderChunk, SRGBColorSpace, Vector2, Vector3, type Texture } from "three";
 import { assetUrl } from "@/lib/assets";
 import { drawCrestBadge } from "@/lib/crest";
 import { isSoftwareRenderer } from "@/lib/renderTier";
-import { C, face, rng, useCanvasTexture, useEased, useIsAt } from "./helpers";
+import { C, face, rng, useCanvasTexture } from "./helpers";
 import { useGLB } from "./loaders";
 import { crispOnCompile, preloadModel, useModel } from "./useModel";
 import { Optional } from "./Optional";
@@ -858,26 +857,21 @@ function drawSponsor(ctx: CanvasRenderingContext2D, w: number, fill: string) {
 /**
  * How each shirt hangs: a blend between the two drapes settled in Blender
  * (see blender/agent-jerseys/drape.py), so the row isn't five copies of one
- * fold. Mine (19) hangs halfway between them: the blend that keeps the
- * sponsor and the crest clear of the folds (on a phone, a fold across the
- * sponsor swallowed a letter) when it turns round on About.
+ * fold. Mine (19) hangs halfway between them.
  */
 const DRAPE: Record<number, number> = { 10: 0.7, 7: 0.3, 19: 0.5, 11: 0.95, 26: 0.1 };
 const drapeOf = (number: number) => DRAPE[number] ?? ((number * 0.37) % 1);
 
 /**
- * A white home shirt on its hanger, back facing +z. Most shirts hang with
- * their backs out, so only shirts that turn around (mine) get a front; the
- * rest stay light.
+ * A white home shirt on its hanger, back facing +z. Every shirt hangs back
+ * out, mine too, so only the back is printed: the front (whose crest and
+ * sponsor drawShirt can still draw) is plain cloth.
  */
 export function Shirt({
   number,
   name,
   sharpness,
-  front = false,
 }: {
-  /** paint the front too (crest and sponsor): only my shirt, which turns round */
-  front?: boolean;
   number: number;
   name?: string;
   /** Texture scale; named shirts default to 2x so the lettering stays crisp. */
@@ -886,17 +880,9 @@ export function Shirt({
   const back = useCanvasTexture(512, 600, (ctx, w) => drawShirt(ctx, w, "back", number, name), undefined, sharpness ?? (name ? 2 : 1));
   return (
     <Optional>
-      {front ? <FrontedShirt back={back} number={number} /> : <ShirtModel back={back} drape={drapeOf(number)} />}
+      <ShirtModel back={back} drape={drapeOf(number)} />
     </Optional>
   );
-}
-
-/** My shirt: the back as usual, plus a printed front (crest and sponsor) for when it turns round. */
-function FrontedShirt({ back, number }: { back: Texture; number: number }) {
-  // Drawn finer than the backs (2048 px tall; phones get their smaller cap): the
-  // crest and sponsor are seen close up on About, where the shirt turns to face you.
-  const front = useCanvasTexture(512, 600, (ctx, w) => drawShirt(ctx, w, "front", number), undefined, 2048 / 600);
-  return <ShirtModel back={back} front={front} drape={drapeOf(number)} />;
 }
 
 /** The printed name and number's alpha in the back's texture, and how glossy the print is. */
@@ -978,8 +964,7 @@ function fabricOnCompile(shader: { fragmentShader: string; uniforms: Record<stri
     )
     // and the vinyl covers the knit, so none of its relief shows through it (its rows of loops,
     // caught in the print's sheen, banded the numbers with fine horizontal stripes). The chunk is
-    // inlined here (includes aren't expanded yet when onBeforeCompile runs), which also lets
-    // frontOnCompile add its knit to the line below.
+    // inlined here (includes aren't expanded yet when onBeforeCompile runs).
     .replace(
       "#include <normal_fragment_maps>",
       "vec3 clothNormal = normal;\n" + ShaderChunk.normal_fragment_maps.replace(
@@ -1066,124 +1051,6 @@ function kitFabric(source: Texture, drape: number) {
   return mat;
 }
 
-// The chest of my shirt's front, where the crest and sponsor are (canvas units):
-// its relief and gloss maps cover just this, finely, and clamp to plain cloth
-// outside it, rather than spending a full-size map on blank fabric.
-const CHEST = { x: 100, y: 100, w: 312, h: 250 };
-
-let frontSurface: { normalMap: CanvasTexture; roughnessMap: CanvasTexture } | null = null;
-/**
- * What makes the front read as a real kit up close, under the About
- * spotlight: the crest is an embroidered patch standing proud of the cloth
- * (its merrowed border, then the field's stitches, then the gold thread
- * highest), with satin thread's soft shine; the sponsor is a thin heat-pressed
- * print, crisp-edged and a touch glossy against the matte knit.
- */
-function getFrontSurface() {
-  if (frontSurface) return frontSurface;
-  const scale = isSoftwareRenderer() ? 1.5 : 3;
-  const W = Math.round(CHEST.w * scale);
-  const H = Math.round(CHEST.h * scale);
-  const layer = (base: string, paint: (ctx: CanvasRenderingContext2D) => void, at = scale) => {
-    const c = document.createElement("canvas");
-    c.width = Math.round(CHEST.w * at);
-    c.height = Math.round(CHEST.h * at);
-    const ctx = c.getContext("2d")!;
-    ctx.fillStyle = base;
-    ctx.fillRect(0, 0, c.width, c.height);
-    ctx.scale(at, at);
-    ctx.translate(-CHEST.x, -CHEST.y);
-    paint(ctx);
-    return c;
-  };
-  const flat = (v: string) => ({ shield: v, field: v, edge: v, reed: v, letters: v, light: v, deep: v });
-  const threads = (field: string, gold: string) => ({ ...flat(gold), shield: field, field });
-  // heights, as grey: the patch's border, the field, the gold thread, the thin print
-  const height = layer("#000", (ctx) => {
-    drawFrontCrest(ctx, flat("#5a5a5a"), false, 1.07);
-    drawFrontCrest(ctx, threads("#767676", "#d2d2d2"), false);
-    drawSponsor(ctx, 512, "#383838");
-  });
-  // gloss, as roughness in the green channel: matte knit, satin thread, a
-  // vinyl's soft sheen (no sharper: no glare); it needs less detail than the relief
-  const rough = layer(
-    "rgb(189,189,189)",
-    (ctx) => {
-      drawFrontCrest(ctx, flat("#a2a2a2"), false, 1.07);
-      drawFrontCrest(ctx, threads("#979797", "#7c7c7c"), false);
-      drawSponsor(ctx, 512, "#808080");
-    },
-    scale / 2,
-  );
-  // soften the relief's edges a little: thread and vinyl have rounded edges, not cliffs
-  const soft = document.createElement("canvas");
-  soft.width = W;
-  soft.height = H;
-  const sctx = soft.getContext("2d")!;
-  sctx.filter = `blur(${(0.5 * scale).toFixed(2)}px)`;
-  sctx.drawImage(height, 0, 0);
-  const h = sctx.getImageData(0, 0, W, H).data;
-  const nctx = height.getContext("2d")!;
-  const out = nctx.createImageData(W, H);
-  // 255 grey is about 1.2 mm of relief; a pixel here is 1.29 / scale mm
-  const k = (1.2 / 255) / (1.29 / scale) / 2;
-  const at = (x: number, y: number) => h[(Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))) * 4];
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      const dx = (at(x + 1, y) - at(x - 1, y)) * k;
-      const dy = (at(x, y + 1) - at(x, y - 1)) * k;
-      const len = Math.hypot(dx, dy, 1);
-      const i = (y * W + x) * 4;
-      // +u is the canvas's right and +v its down (glTF UVs): tilt away from the rise
-      out.data[i] = ((-dx / len) * 0.5 + 0.5) * 255;
-      out.data[i + 1] = ((-dy / len) * 0.5 + 0.5) * 255;
-      out.data[i + 2] = ((1 / len) * 0.5 + 0.5) * 255;
-      out.data[i + 3] = 255;
-    }
-  nctx.setTransform(1, 0, 0, 1, 0, 0);
-  nctx.putImageData(out, 0, 0);
-  const tex = (c: HTMLCanvasElement) => {
-    const t = new CanvasTexture(c);
-    t.colorSpace = NoColorSpace;
-    t.flipY = false; // glTF UVs
-    // map the chest rectangle onto the panel's UVs; outside it the edge (plain cloth) repeats
-    t.repeat.set(512 / CHEST.w, 600 / CHEST.h);
-    t.offset.set(-CHEST.x / CHEST.w, -CHEST.y / CHEST.h);
-    t.anisotropy = 8;
-    return t;
-  };
-  frontSurface = { normalMap: tex(height), roughnessMap: tex(rough) };
-  return frontSurface;
-}
-
-/**
- * The front's shader: the fabric's, plus the knit laid over the chest's
- * relief map (a material has one normal map, so the knit is added here).
- */
-function frontOnCompile(shader: { fragmentShader: string; uniforms: Record<string, { value: unknown }> }, drape: number) {
-  fabricOnCompile(shader, drape);
-  shader.uniforms.knitMap = { value: getKnit() };
-  shader.uniforms.knitRepeat = { value: getKnit().repeat };
-  shader.fragmentShader = shader.fragmentShader
-    .replace("#include <common>", "#include <common>\nuniform sampler2D knitMap;\nuniform vec2 knitRepeat;")
-    .replace(
-      "mapN.xy *= normalScale;",
-      `mapN.xy *= normalScale;\n\tmapN.xy += ( texture2D( knitMap, vMapUv * knitRepeat ).xy * 2.0 - 1.0 ) * ${KNIT_SCALE.toFixed(2)};`,
-    );
-}
-
-/** My shirt's printed front: the kit fabric with the chest's relief and gloss. */
-function frontFabric(source: Texture, drape: number) {
-  const mat = kitFabric(source, drape);
-  const { normalMap, roughnessMap } = getFrontSurface();
-  mat.normalMap = normalMap;
-  mat.normalScale.set(1, 1);
-  mat.roughnessMap = roughnessMap;
-  mat.roughness = 1;
-  mat.onBeforeCompile = (shader) => frontOnCompile(shader, drape);
-  return mat;
-}
-
 const plain = new Map<number, MeshStandardMaterial>();
 /** The unprinted front of the shirts that hang back-out: no map, one material per drape. */
 function plainFabric(drape: number) {
@@ -1262,11 +1129,11 @@ function ribbed() {
  * the print follows real folds, the sleeves hang and the chest falls in under
  * the collar. One shared geometry; `drape` blends its two settled drapes.
  */
-function ShirtModel({ back, front, drape }: { back: Texture; front?: Texture; drape: number }) {
+function ShirtModel({ back, drape }: { back: Texture; drape: number }) {
   const object = useModel("shirt.glb", (mesh, mat) => {
     if (mesh.morphTargetInfluences) mesh.morphTargetInfluences[0] = drape;
     if (mat.name === "ShirtBack") return kitFabric(back, drape);
-    if (mat.name === "ShirtFront") return front ? frontFabric(front, drape) : plainFabric(drape);
+    if (mat.name === "ShirtFront") return plainFabric(drape);
     if (mat.name === "Trim") return ribbed();
   });
   return <primitive object={object} />;
@@ -1392,21 +1259,15 @@ function shadowTexture(roots: Object3D[], drape: number, turn: number, lean: num
   return { map, size: [x1 - x0, y1 - y0] as [number, number], centre: [(x0 + x1) / 2, (y0 + y1) / 2] as [number, number] };
 }
 
-function ShadowDecal({ number, turn, lean, opacity, away }: { number: number; turn: number; lean: number; opacity: number; away?: string }) {
+function ShadowDecal({ number, turn, lean, opacity }: { number: number; turn: number; lean: number; opacity: number }) {
   const shirt = useGLB(assetUrl("/models/shirt.glb")).scene;
   const hanger = useGLB(assetUrl("/models/hanger.glb")).scene;
   // the lockers' spot is about 3.6 m out and 1.9 m up from the shirts
   const { map, size, centre } = useMemo(() => shadowTexture([shirt, hanger], drapeOf(number), turn, lean, SHADOW_DROP), [shirt, hanger, number, turn, lean]);
-  const material = useRef<MeshBasicMaterial>(null);
-  // my shirt's shadow goes with it when it lifts out on About
-  const out = useEased(useIsAt(away ?? "\0"), 2.6);
-  useFrame(() => {
-    if (away && material.current) material.current.opacity = opacity * Math.max(0, 1 - out.current * 2.5);
-  });
   return (
     <mesh position={[centre[0], centre[1], -PANEL_GAP]} renderOrder={1} raycast={() => null}>
       <planeGeometry args={size} />
-      <meshBasicMaterial ref={material} map={map} color="#000" transparent opacity={opacity} depthWrite={false} polygonOffset polygonOffsetFactor={-2} />
+      <meshBasicMaterial map={map} color="#000" transparent opacity={opacity} depthWrite={false} polygonOffset polygonOffsetFactor={-2} />
     </mesh>
   );
 }
@@ -1415,13 +1276,13 @@ function ShadowDecal({ number, turn, lean, opacity, away }: { number: number; tu
  * A hanging shirt's shadow on the locker's back, placed at the shirt's hanging
  * point (the hanger's origin). `turn` is how far the hanger has swivelled on
  * its hook, `x` the locker's position across the room (the spot is in the
- * middle, so the outer shirts' shadows fall a little outwards); with `away`,
- * the shadow fades while that page is open (my shirt lifts out on About).
+ * middle, so the outer shirts' shadows fall a little outwards). A shirt that
+ * swings on its hook (mine, on About) swings its shadow's group with it.
  */
-export function ShirtShadow({ number, turn = 0, x = 0, opacity = 0.7, away }: { number: number; turn?: number; x?: number; opacity?: number; away?: string }) {
+export function ShirtShadow({ number, turn = 0, x = 0, opacity = 0.7 }: { number: number; turn?: number; x?: number; opacity?: number }) {
   return (
     <Optional>
-      <ShadowDecal number={number} turn={turn} lean={x / 3.6} opacity={opacity} away={away} />
+      <ShadowDecal number={number} turn={turn} lean={x / 3.6} opacity={opacity} />
     </Optional>
   );
 }

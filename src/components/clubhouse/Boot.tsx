@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
-import { CanvasTexture, Color, Group, SRGBColorSpace, type Material, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
+import { CanvasTexture, Color, Group, MeshPhysicalMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, Vector2, type Material, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
 import { assetUrl } from "@/lib/assets";
+import { isSoftwareRenderer } from "@/lib/renderTier";
 import { useGLB } from "./loaders";
 import { mergeByMaterial } from "./useModel";
 import { Optional } from "./Optional";
@@ -34,6 +35,8 @@ export type BootStyle = {
   studs?: string;
   /** a metallic, chrome-like upper */
   metallic?: boolean;
+  /** a knitted upper: ribbed yarn with a heathered tone and a soft cloth sheen, not smooth plastic */
+  knit?: boolean;
 };
 
 const MUD = new Color("#4a3b2b");
@@ -47,10 +50,13 @@ export const COLOURWAYS = {
   // navy fading to gold: mine
   clubhouse: { pattern: "fade", upper: "#132257", upper2: "#c9a55a", collar: "#0c1636", accent: "#c9a55a", sole: "#c9a55a", studs: "#f2f3f5", laces: "#f2f3f5" },
   voltSurge: { pattern: "fade3", upper: "#d7ff2e", upper2: "#46f0a2", upper3: "#0b1022", collar: "#0b1022", accent: "#0b1022", sole: "#d7ff2e", studs: "#0b1022", laces: "#0b1022" },
-  // Berry pink fading to plum at the heel, on a white soleplate with pink studs
-  // and a navy knit collar. It was candy pink all over (collar, sole and studs
-  // too), which from the room read as a pair of slippers.
-  pinkShock: { pattern: "fade", upper: "#cc4489", upper2: "#6e1d58", collar: "#151b30", accent: "#f2efe9", sole: "#f2efe9", studs: "#c23d80", laces: "#f2efe9" },
+  // Raspberry fading to plum at the heel, a knitted upper on an off-white
+  // soleplate, with raspberry studs and a navy knit collar. It was candy pink
+  // all over (collar, sole and studs too), which from the room read as a pair
+  // of slippers; then berry pink in smooth plastic, which up close was still
+  // bright and flat. Now a dustier raspberry, so it sits in the warm, low-key
+  // room, in knit with a heathered tone and a sheen.
+  pinkShock: { knit: true, pattern: "fade", upper: "#8a3b6b", upper2: "#4a1c3c", collar: "#151b30", accent: "#e8e2d8", sole: "#e8e2d8", studs: "#7a3358", laces: "#ebe5db" },
   chromeStrike: { metallic: true, pattern: "zigzag", upper: "#c7ccd3", upper2: "#0d0f14", upper3: "#c9a55a", collar: "#0d0f14", accent: "#c9a55a", sole: "#0d0f14", studs: "#c9a55a", laces: "#c9a55a" },
   midnightShard: { pattern: "geo", upper: "#0c1636", upper2: "#3b5bdb", upper3: "#c9a55a", collar: "#0c1636", accent: "#c9a55a", sole: "#0c1636", studs: "#c9a55a", laces: "#f2f3f5" },
   tealStorm: { pattern: "stripes", upper: "#0f8f8a", upper2: "#0a3c4a", upper3: "#e6fffb", collar: "#0a3c4a", accent: "#e6fffb", sole: "#e6fffb", laces: "#e6fffb" },
@@ -89,7 +95,7 @@ export function Boot({ style }: { style: BootStyle }) {
 const painted = new Map<string, CanvasTexture>();
 /** The upper's colourway, painted across its unwrap (u from heel to toe). Shared between boots that match. */
 function upperTexture(style: BootStyle) {
-  const key = [style.pattern, style.upper, style.upper2, style.upper3, style.metallic, style.mud].join("|");
+  const key = [style.pattern, style.upper, style.upper2, style.upper3, style.metallic, style.mud, style.knit].join("|");
   let tex = painted.get(key);
   if (!tex) {
     const c = document.createElement("canvas");
@@ -220,6 +226,7 @@ function upperTexture(style: BootStyle) {
     // a faint woven texture, so the upper isn't a flat fill
     ctx.fillStyle = "rgba(0,0,0,0.05)";
     for (let y = 0; y < 256; y += 4) ctx.fillRect(0, y, 512, 1);
+    if (style.knit) paintKnit(ctx);
     if (style.mud) {
       // mud splashed up from the sole: heavy along the bottom of the upper (the
       // unwrap's v = 0, the canvas's top rows), thinning out higher up
@@ -254,6 +261,127 @@ function upperTexture(style: BootStyle) {
     painted.set(key, tex);
   }
   return tex;
+}
+
+/**
+ * What a knitted upper looks like from a few metres: not the stitches (a few
+ * millimetres, less than a pixel from the room) but what they add up to.
+ * Painted over the colourway (u heel to toe, v up from the sole, which is the
+ * canvas's top edge): the yarn's heathered flecks, ribs raking back from the
+ * toe, a denser strike zone over the forefoot, a deeper tone where the upper
+ * meets the soleplate and a lighter one along the top line, where light falls.
+ */
+function paintKnit(ctx: CanvasRenderingContext2D) {
+  const r = rng(91);
+  // heathered yarn: fine light and dark flecks
+  for (let i = 0; i < 6000; i++) {
+    const light = r() < 0.45;
+    ctx.fillStyle = light ? `rgba(255,232,244,${0.06 + r() * 0.08})` : `rgba(30,6,22,${0.08 + r() * 0.1})`;
+    ctx.fillRect(r() * 512, r() * 256, 1 + r() * 2.5, 1 + r());
+  }
+  // ribs raking back from the toe, about 8 mm apart
+  for (let x = -270; x < 560; x += 15) {
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = "rgba(24,4,18,0.13)";
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + 150, 256);
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(255,228,242,0.08)";
+    ctx.beginPath();
+    ctx.moveTo(x + 7, 0);
+    ctx.lineTo(x + 157, 256);
+    ctx.stroke();
+  }
+  // the strike zone over the forefoot: a tighter, darker knit in a soft-edged panel
+  const zone = ctx.createRadialGradient(370, 120, 10, 370, 120, 120);
+  zone.addColorStop(0, "rgba(40,6,28,0.2)");
+  zone.addColorStop(1, "rgba(40,6,28,0)");
+  ctx.fillStyle = zone;
+  ctx.fillRect(220, 0, 292, 256);
+  // deeper where the upper meets the sole, lighter along the top line
+  const tone = ctx.createLinearGradient(0, 0, 0, 256);
+  tone.addColorStop(0, "rgba(24,4,18,0.45)");
+  tone.addColorStop(0.25, "rgba(24,4,18,0)");
+  tone.addColorStop(0.65, "rgba(255,240,248,0)");
+  tone.addColorStop(1, "rgba(255,240,248,0.12)");
+  ctx.fillStyle = tone;
+  ctx.fillRect(0, 0, 512, 256);
+}
+
+let knitRelief: CanvasTexture | null = null;
+/**
+ * The knit's relief up close, as a small tiling normal map: columns of
+ * V-shaped stitches about 3 mm across. Only with a GPU (see knitUpper).
+ */
+function getKnitRelief() {
+  if (knitRelief) return knitRelief;
+  const N = 64;
+  const cells = 4; // stitches across (and down) the tile
+  const leg = (fx: number, fy: number, x0: number) => {
+    // distance from the stitch's leg, a line from (x0, 1) at the top to (0.5, 0) at the bottom
+    const dx = 0.5 - x0;
+    const t = Math.min(1, Math.max(0, 1 - fy));
+    const px = x0 + dx * t;
+    const d = Math.hypot(fx - px, (fy - (1 - t)) * 0.6);
+    return Math.max(0, 1 - (d * d) / 0.045);
+  };
+  const height = (x: number, y: number) => {
+    const fx = ((x / N) * cells) % 1;
+    const fy = ((y / N) * cells) % 1;
+    return Math.max(leg(fx, fy, 0.08), leg(fx, fy, 0.92));
+  };
+  const c = document.createElement("canvas");
+  c.width = c.height = N;
+  const ctx = c.getContext("2d")!;
+  const img = ctx.createImageData(N, N);
+  const wrap = (v: number) => (v + N) % N;
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const dx = height(wrap(x + 1), y) - height(wrap(x - 1), y);
+      const dy = height(x, wrap(y + 1)) - height(x, wrap(y - 1));
+      const len = Math.hypot(dx, dy, 1);
+      const i = (y * N + x) * 4;
+      img.data[i] = ((-dx / len) * 0.5 + 0.5) * 255;
+      img.data[i + 1] = ((dy / len) * 0.5 + 0.5) * 255;
+      img.data[i + 2] = ((1 / len) * 0.5 + 0.5) * 255;
+      img.data[i + 3] = 255;
+    }
+  ctx.putImageData(img, 0, 0);
+  knitRelief = new CanvasTexture(c);
+  knitRelief.colorSpace = NoColorSpace;
+  knitRelief.wrapS = knitRelief.wrapT = RepeatWrapping;
+  knitRelief.flipY = false;
+  // the upper's unwrap spans about 0.28 x 0.1 m: stitches about 3 mm apart
+  knitRelief.repeat.set(0.28 / (0.003 * cells), 0.1 / (0.003 * cells));
+  knitRelief.anisotropy = 8;
+  return knitRelief;
+}
+
+/**
+ * A knitted upper's material: matte yarn (rougher than the moulded boots) with
+ * a soft sheen where it turns from the light, and its stitches' relief. The
+ * sheen and relief only with a GPU: in software it's plain, as every surface
+ * there is (Scene.tsx), and the painted knit carries the texture. (The relief
+ * needs the part's unwrap: the collar has none, so it gets the sheen alone.)
+ */
+function knitUpper(src: MeshStandardMaterial, relief: boolean) {
+  const base = { name: src.name, color: src.color.clone(), map: src.map, side: src.side, roughness: 0.72, metalness: 0 };
+  if (isSoftwareRenderer()) {
+    const plain = src.clone();
+    plain.roughness = base.roughness;
+    return plain;
+  }
+  return new MeshPhysicalMaterial({
+    ...base,
+    ...(relief ? { normalMap: getKnitRelief(), normalScale: new Vector2(0.35, 0.35) } : {}),
+    // the yarn's own colour, lifted: raspberry on the upper (whose colour is in
+    // its map), navy on the collar
+    sheen: 0.45,
+    sheenRoughness: 0.5,
+    sheenColor: src.map ? new Color(0.5, 0.28, 0.44) : src.color.clone().multiplyScalar(2.2),
+  });
 }
 
 /** A boot from its model, recoloured: a clone of `scene` with this style's materials (parts not yet merged). */
@@ -292,6 +420,8 @@ function buildBoot(scene: Object3D, style: BootStyle) {
           mat.roughness = 0.3;
         }
       }
+      // the knit collar's yarn too, so the sock and the upper read as one knitted piece
+      if (style.knit && (mat.name === "Upper" || mat.name === "Collar")) mat = knitUpper(mat, !!mesh.geometry.attributes.uv);
       if (style.mud) {
         if (mat.name === "Sole" || mat.name === "Soleplate" || mat.name === "Studs") mat.color.lerp(MUD, 0.9);
         if (mat.name === "Heel" || mat.name === "Collar") mat.color.lerp(MUD, 0.25);

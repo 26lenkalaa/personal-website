@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onCue, type Cue } from "@/lib/sound";
+import { posts } from "@/content/posts";
 import { usePath } from "@/lib/usePath";
 
 const KEY = "clubhouse-sound";
@@ -212,7 +213,12 @@ export function Sound() {
     return () => document.removeEventListener("visibilitychange", vis);
   }, [on]);
 
-  if (pathname.startsWith("/simple")) return null;
+  // Not on the simple view, nor under an open post: the post's page covers
+  // the corner, so the button sat there dimmed, still reached by Tab with its
+  // focus out of sight, and a click on it landed on the dimmed room around
+  // the post, which closes the post. Sound carries on; the button is back
+  // when the post closes.
+  if (pathname.startsWith("/simple") || posts.some((p) => pathname === `/blog/${p.slug}`)) return null;
   return (
     <button
       type="button"

@@ -463,7 +463,13 @@ function Trophy({ index, slug }: { index: number; slug: string }) {
       (out[2] - home[2]) * k,
     );
     spin.current = selected && !still ? spin.current + dt * 0.8 : spin.current * (1 - Math.min(dt * 3, 1));
-    g.rotation.y = spin.current + variety.turn * (1 - k);
+    // The cups are round and read from any side, so they turn all the way.
+    // The shield is a flat plate with a bare back and a strut: turned round,
+    // half the time its open project showed a blank brown slab, so it sways
+    // to either side instead, its engraved face always to the room.
+    // (Eased in and out with the lift, so it settles straight on the shelf.)
+    const turn = slug === SHIELD_SLUG ? (still ? 0 : Math.sin(state.clock.elapsedTime * 0.8) * 0.5 * k) : spin.current;
+    g.rotation.y = turn + variety.turn * (1 - k);
     g.scale.setScalar(SIZE * (variety.size + (1 - variety.size) * k) + k * 0.5);
     // its shadow on the deck goes as it lifts off
     if (shadow.current) shadow.current.opacity = FOOT_SHADOW * Math.max(0, 1 - t.current * 3);
