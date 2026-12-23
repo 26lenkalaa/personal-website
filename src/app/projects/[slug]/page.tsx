@@ -101,10 +101,10 @@ async function Project({
       {/* what Read more opens; gone once it's open */}
       {hasDiagram(project.slug) && (
         <p className="mt-2 text-sm text-navy/70 group-data-[expanded]/card:hidden">
+          {/* one string, so the text has its spaces however it's read */}
           {project.images?.length
-            ? `Diagram, ${project.images.length > 1 ? "screenshots" : "an example"} and the full write-up`
-            : "Diagram and the full write-up"}{" "}
-          under Read more.
+            ? `Diagram, ${project.images.length > 1 ? "screenshots" : "an example"} and the full write-up under Read more.`
+            : "Diagram and the full write-up under Read more."}
         </p>
       )}
       <ul className="mt-4 flex flex-wrap gap-1.5">

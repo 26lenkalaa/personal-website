@@ -90,6 +90,14 @@ test.describe("project pages", () => {
       "How this site was built · Abhi's Clubhouse",
     );
   });
+
+  test("the Read more hint reads as one sentence in the page's text", async ({ page }) => {
+    await page.goto("projects/watertracker/");
+    // one text node, so every way of reading the DOM keeps the space
+    const hint = page.getByText("full write-up under Read more.");
+    await expect(hint).toBeVisible();
+    expect(await hint.evaluate((el) => el.childNodes.length)).toBe(1);
+  });
 });
 
 test.describe("simple view", () => {
@@ -109,6 +117,13 @@ test.describe("simple view", () => {
     await expect(page).toHaveURL(/#skills$/);
     await expect(page.locator("#skills")).toBeInViewport();
     await expect(nav).toBeInViewport();
+    // Opaque at every width while text scrolls under it: a mask on the bar
+    // itself (for the narrow-screen fade) would make its background see-through.
+    const look = await nav.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { mask: s.maskImage || s.webkitMaskImage || "none", bg: s.backgroundColor };
+    });
+    expect(look).toEqual({ mask: "none", bg: "rgb(243, 240, 232)" });
   });
 
   test("the resume PDF downloads", async ({ page, request }) => {

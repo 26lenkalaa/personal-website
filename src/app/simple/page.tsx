@@ -97,13 +97,17 @@ export default function Simple() {
             Opaque, so the text scrolling under it doesn't show through. */}
         <nav
           aria-label="Sections"
-          className="sticky top-0 z-10 -mx-5 mt-10 flex gap-5 overflow-x-auto border-b border-navy/10 bg-paper px-5 py-3 font-label text-[16px] font-semibold tracking-[0.03em] shadow-[0_6px_12px_-10px_rgba(19,34,87,0.35)] [mask-image:linear-gradient(to_right,black_85%,transparent)] md:-mx-8 md:px-8 md:[mask-image:none]"
+          className="sticky top-0 z-10 -mx-5 mt-10 border-b border-navy/10 bg-paper font-label text-[16px] font-semibold tracking-[0.03em] shadow-[0_6px_12px_-10px_rgba(19,34,87,0.35)] md:-mx-8"
         >
-          {["Projects", ...(posts.length ? ["Writing"] : []), "Experience", "Education", "Skills", "Contact"].map((s) => (
-            <a key={s} href={`#${slugify(s)}`} className="whitespace-nowrap text-navy/75 transition hover:text-navy">
-              {s}
-            </a>
-          ))}
+          {/* The fade that hints at more links on narrow screens is on the inner
+              row: a mask on the nav itself would make its background see-through. */}
+          <div className="flex gap-5 overflow-x-auto px-5 py-3 [mask-image:linear-gradient(to_right,black_85%,transparent)] md:px-8 md:[mask-image:none]">
+            {["Projects", ...(posts.length ? ["Writing"] : []), "Experience", "Education", "Skills", "Contact"].map((s) => (
+              <a key={s} href={`#${slugify(s)}`} className="whitespace-nowrap text-navy/75 transition hover:text-navy">
+                {s}
+              </a>
+            ))}
+          </div>
         </nav>
 
         <div className="mt-2">
