@@ -4,7 +4,7 @@ import { usePath } from "@/lib/usePath";
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import { MathUtils, Vector3, type PerspectiveCamera } from "three";
-import { homeView, stationFor } from "@/content/stations";
+import { homeView, stationFor, type View } from "@/content/stations";
 import { prefersReducedMotion } from "./helpers";
 import { ROOM, TUNNEL } from "./Room";
 
@@ -13,7 +13,13 @@ const look = new Vector3();
 const dir = new Vector3();
 const right = new Vector3();
 const up = new Vector3(0, 1, 0);
+const door = new Vector3();
+// where the camera is headed (the station's own spot, before the tunnel's waypoints and the drift)
+const goal = new Vector3();
+const goalLook = new Vector3();
 
+// How quickly moves ease in (per second): a little more patience than linear, like a dolly.
+const MOVE_RATE = 1.9;
 // How far the mouse sways the camera sideways in the overview.
 const SWAY = 0.1;
 // The overview is framed like a camera operator's shot rather than a
@@ -44,10 +50,12 @@ const LOOK_DISTANCE = 11;
 // FocusCard: 380px wide + 32px margin, beside the object on landscape screens 768px and up.
 const CARD_PX = 380 + 32;
 // Phones and portrait tablets have the card along the bottom instead (see
-// FocusCard): the object is lifted into the middle of the space between the
-// Back button and the card's top edge, measured from the page, since cards
-// differ in height (Contact's is short, Resume's long) and grow when opened.
+// FocusCard): the object is framed in the space between the Back button and
+// the card's top edge, measured from the page, since cards differ in height
+// (Contact's is short, Resume's long) and grow when opened.
 const BACK_BUTTON_PX = { phone: 60, tall: 72 };
+// how much of that space a station's subject may fill (the rest is a margin)
+const FILL = 0.9;
 // The tunnel: a corridor 1.2 m wide going back from the opening in the back wall.
 // Moving straight to or from its view cut through its walls and the lockers
 // beside it, and partway along looked square at a side wall. Instead the camera
@@ -63,6 +71,57 @@ const INSIDE = ROOM.BACK + 0.3; // camera z past this, near the axis: in the cor
 const MOUTH = ROOM.BACK - 0.55;
 const WALK_LEAD = INSIDE - MOUTH;
 const BACK_LEAD = 1.6;
+// Heading in, the camera only starts down the corridor once it's in front of
+// the opening: within this angle (radians, seen from the opening) of its axis.
+// Started any wider, it came in at a slant, its last second a close-up of the
+// plain wall beside the door.
+const LINED_UP = [0.1, 0.35];
+// how quickly it turns to face the doorway on its way there (per second; moves ease at MOVE_RATE)
+const TURN_TO_DOOR = 3;
+// Heading out, it backs along the corridor until this far into the room before
+// turning to where it's going (the boot room's corner is 2 m out, beside the
+// corridor's line, so it turns before then).
+const BACK_OUT = [0.6, 1.7];
+
+/**
+ * The camera's move to a station, so a click made while it's still gliding
+ * isn't taken for a new choice. Mid-move the room slides under a resting
+ * pointer: an impatient second click on a trophy found empty room there (which
+ * reads as "back to the room"), and one on the boot room found a clipping that
+ * had slid under the pointer, and opened the post.
+ */
+const travel = { moving: false, href: null as string | null, x: 0, y: 0, at: -Infinity };
+// Right after a click the page may not have changed yet, so the camera hasn't
+// set off: a second click this soon is a repeat of the first.
+const REPEAT_MS = 700;
+// how near the first click a second one is at the same spot (CSS pixels)
+const SAME_SPOT_PX = 40;
+
+type Click = { clientX: number; clientY: number };
+
+/** A hotspot calls this when its click sends the camera off to its page. */
+export function noteClickMove(href: string, e: Click) {
+  travel.href = href;
+  travel.x = e.clientX;
+  travel.y = e.clientY;
+  travel.at = performance.now();
+}
+
+/**
+ * Whether to ignore a click, on the object for `href` (null: on nothing),
+ * because the camera is still on its way to a station. Ignored then: clicks on
+ * nothing, and repeats of the click that set it off, on the same object (or
+ * one of its own, like a clipping on the boot room) or at the same spot.
+ * Anything else clicked on purpose mid-move still counts.
+ */
+export function ignoreClick(href: string | null, e: Click) {
+  if (!travel.moving && performance.now() - travel.at > REPEAT_MS) return false;
+  if (href === null) return true;
+  // (a move started from the keyboard or the page's links has no first click)
+  if (travel.href === null) return false;
+  const same = href === travel.href || href.startsWith(travel.href + "/");
+  return same || Math.hypot(e.clientX - travel.x, e.clientY - travel.y) < SAME_SPOT_PX;
+}
 
 /** Glides the camera to whichever object the current page belongs to. */
 export function CameraRig() {
@@ -73,6 +132,10 @@ export function CameraRig() {
   const started = useRef(false);
   // The card's top edge on screen, re-measured a few times a second.
   const card = useRef({ at: -1, top: null as number | null });
+  // How far the picture is shifted up (px), eased: with the card below, the
+  // lens is shifted rather than the camera lowered, so the subject sits in the
+  // space above the card and the camera keeps its height.
+  const shift = useRef(0);
 
   useFrame((state, delta) => {
     const camera = state.camera as PerspectiveCamera;
@@ -82,6 +145,7 @@ export function CameraRig() {
 
     // the lens: the close-ups' own, unless the overview below zooms in
     let fov = STATION_FOV;
+    let lift = 0;
     let snap = false;
     const first = !started.current;
     started.current = true;
@@ -89,7 +153,10 @@ export function CameraRig() {
       // Same test as FocusCard's layout: phones, and any screen taller than wide.
       const phone = size.width < 768;
       const cardBelow = phone || size.height >= size.width;
-      const view =
+      // a station's own item (a trophy lifted out of the cabinet) has its own close-up
+      const item = pathname !== station.href;
+      const view: View =
+        (cardBelow && item && "itemView" in station && station.itemView) ||
         (phone && "phoneView" in station && station.phoneView) ||
         (cardBelow && !phone && "tallView" in station && station.tallView) ||
         station.view;
@@ -102,23 +169,31 @@ export function CameraRig() {
         dir.subVectors(look, pos);
         const dist = dir.length();
         right.crossVectors(dir.normalize(), up).normalize();
-        const shift = ((CARD_PX / 2) / (size.width / 2)) * dist * tanHalf * aspect * k;
-        look.addScaledVector(right, shift);
+        const shiftBy = ((CARD_PX / 2) / (size.width / 2)) * dist * tanHalf * aspect * k;
+        look.addScaledVector(right, shiftBy);
       } else {
-        // The card sits at the bottom, so lift the object into the space above
-        // it: lower the camera (and its target) until the target sits midway
-        // between the Back button and the card.
+        // The card sits at the bottom, so the subject goes in the space above
+        // it, between the Back button and the card's top edge.
         const now = state.clock.elapsedTime;
         if (now - card.current.at > 0.25) {
           const el = document.querySelector("[data-focus-card]");
           card.current = { at: now, top: el ? el.getBoundingClientRect().top : null };
         }
         const top = phone ? BACK_BUTTON_PX.phone : BACK_BUTTON_PX.tall;
-        const bottom = Math.max((card.current.top ?? size.height * 0.55) - 16, top + 120);
-        const above = 1 - (top + bottom) / size.height; // the midpoint, -1 (bottom) to 1 (top)
-        const drop = Math.max(0, above) * pos.distanceTo(look) * tanHalf;
-        pos.y -= drop;
-        look.y -= drop;
+        const bottom = Math.max((card.current.top ?? size.height * 0.55) - 16, top + 80);
+        // Back away along the view's line until the subject fits that space:
+        // on a phone it's often less than a third of the screen.
+        if (view.fit) {
+          const [w, h] = view.fit;
+          const near = pos.distanceTo(look);
+          const fitH = (h * size.height) / (2 * MAX_TAN * FILL * (bottom - top));
+          const fitW = w / (2 * MAX_TAN * aspect * FILL);
+          const d = MathUtils.clamp(Math.max(fitH, fitW), near, view.maxDistance ?? near);
+          dir.subVectors(pos, look).normalize();
+          pos.copy(look).addScaledVector(dir, d);
+        }
+        // and shift the lens so the subject's middle is that space's middle
+        lift = size.height / 2 - (top + bottom) / 2;
       }
     } else {
       pos.set(...homeView.position);
@@ -142,30 +217,48 @@ export function CameraRig() {
       look.set(pos.x + fx * ahead, pos.y + Math.sin(pitch) * LOOK_DISTANCE, pos.z + fz * ahead);
       snap = first;
     }
+    goal.copy(pos);
+    goalLook.copy(look);
 
     // In and out of the tunnel along its corridor (see TUNNEL_FRONT). Reduced
     // motion cuts straight to the spot, so there's no path to plan.
     const reduced = prefersReducedMotion();
     const cam = camera.position;
+    let lookRate = MOVE_RATE;
     if (!reduced) {
       const off = Math.abs(cam.x - TUNNEL.x);
+      const out = cam.z - ROOM.BACK; // how far into the room (negative: in the corridor)
       const inside = cam.z < INSIDE && off < TUNNEL.width * 0.75;
       if (pos.z < ROOM.BACK && !inside) {
-        // Heading in: aim at the corridor's axis, and only let the target slide
-        // down it as the camera lines up with the opening (smoothly, so the
-        // move never stops and starts). Already facing down the corridor.
-        // (Simulated from every spot: the camera crosses the opening within
-        // 0.2 m of its middle, clear of both walls.)
-        const lined = 1 - MathUtils.smoothstep(off, 0.25, 1.3);
+        // Heading in: make for the spot in front of the opening, and only let
+        // the target slide down the corridor as the camera comes round in
+        // front of it (smoothly, so the move never stops and starts). The
+        // camera turns to the doorway first, like an operator walking up to
+        // it, rather than sliding sideways along the wall with the door at
+        // the edge of the picture; once lined up it looks down the corridor.
+        // (Simulated from every station: the camera is within 0.26 m of the
+        // corridor's line for its last 1.2 m to the door, and never nearer the
+        // lockers, the boot room or the door's sides than 0.5 m.)
+        const angle = Math.atan2(off, Math.max(out, 0.01));
+        const lined = 1 - MathUtils.smoothstep(angle, LINED_UP[0], LINED_UP[1]);
         pos.x = TUNNEL.x;
         pos.z = TUNNEL_FRONT + (Math.max(pos.z, MOUTH) - TUNNEL_FRONT) * lined;
+        // (aimed well beyond the doorway, on the line through it, so the turn
+        // isn't slowed by sweeping the aim along the wall)
+        door.set(TUNNEL.x - cam.x, 0, ROOM.BACK - cam.z).normalize().multiplyScalar(6);
+        look.lerp(door.add(dir.set(TUNNEL.x, look.y, ROOM.BACK)), 1 - lined);
+        lookRate = TURN_TO_DOOR;
       } else if (pos.z < ROOM.BACK) {
         // In the corridor: walk on down it (see MOUTH).
         pos.z = Math.max(pos.z, cam.z - WALK_LEAD);
-      } else if (inside) {
-        // Heading out: back out along the corridor, still facing down it.
-        pos.set(TUNNEL.x, cam.y, Math.min(TUNNEL_FRONT - 0.4, cam.z + BACK_LEAD));
-        look.set(TUNNEL.x, cam.y - 0.15, cam.z - 4.5);
+      } else if (out < BACK_OUT[1] && off < 0.9) {
+        // Heading out: back out along the corridor at a brisk pace (see
+        // MOUTH), still facing down it, and turn to where it's going once well
+        // clear of the door (rather than a slab of the wall beside it filling
+        // the picture).
+        const w = MathUtils.smoothstep(out, BACK_OUT[0], BACK_OUT[1]);
+        pos.lerp(dir.set(TUNNEL.x, cam.y, Math.min(TUNNEL_FRONT + 0.8, cam.z + BACK_LEAD)), 1 - w);
+        look.lerp(dir.set(TUNNEL.x, cam.y - 0.15, cam.z - 4.5), 1 - w);
       }
     }
 
@@ -191,15 +284,28 @@ export function CameraRig() {
     // Reduced motion: cut straight to the spot instead of gliding. A long frame
     // counts for up to a quarter of a second: capped at a twentieth, a visitor
     // without a GPU (about one frame a second) waited ~40 s for each move.
-    const t = reduced || snap ? 1 : 1 - Math.exp(-Math.min(delta, 0.25) * 1.9);
+    const t = reduced || snap ? 1 : 1 - Math.exp(-Math.min(delta, 0.25) * MOVE_RATE);
     camera.position.lerp(pos, t);
-    // the lens zooms along with the move
-    if (Math.abs(camera.fov - fov) > 1e-3) {
-      camera.fov += (fov - camera.fov) * t;
-      camera.updateProjectionMatrix();
-    }
-    currentLook.current.lerp(look, t);
+    // the lens zooms along with the move, and shifts with it
+    const zoom = Math.abs(camera.fov - fov) > 1e-3;
+    if (zoom) camera.fov += (fov - camera.fov) * t;
+    shift.current += (lift - shift.current) * t;
+    if (lift === 0 && Math.abs(shift.current) < 0.5) shift.current = 0;
+    const v = camera.view;
+    if (shift.current !== 0) {
+      if (!v?.enabled || Math.abs(v.offsetY - shift.current) > 0.05 || v.fullWidth !== size.width || v.fullHeight !== size.height) {
+        // (which also updates the projection)
+        camera.setViewOffset(size.width, size.height, 0, shift.current, size.width, size.height);
+      } else if (zoom) camera.updateProjectionMatrix();
+    } else if (v?.enabled) camera.clearViewOffset();
+    else if (zoom) camera.updateProjectionMatrix();
+    currentLook.current.lerp(look, lookRate === MOVE_RATE ? t : 1 - Math.exp(-Math.min(delta, 0.25) * lookRate));
     camera.lookAt(currentLook.current);
+
+    // Still on its way to a station? (see ignoreClick)
+    const moving = !!station && !reduced && (camera.position.distanceTo(goal) > 0.3 || currentLook.current.distanceTo(goalLook) > 0.5);
+    if (travel.moving && !moving) travel.href = null;
+    travel.moving = moving;
   });
 
   return null;

@@ -14,6 +14,7 @@ import {
 import { MiniBall } from "./Props";
 import { playCue } from "@/lib/sound";
 import { KICK_BALL } from "@/lib/events";
+import { useRoomReady } from "@/lib/roomReady";
 
 // A real size-5 ball (22 cm across): the old, half-again-bigger one read as a toy.
 const R = 0.11;
@@ -87,6 +88,7 @@ export function Ball() {
   const underside = useUndersideTexture();
   const [hovered, setHovered] = useState(false);
   const [kicked, setKicked] = useState(false);
+  const roomReady = useRoomReady();
   useCursor(hovered);
 
   // Push the ball along `dir` (on the floor), plus a bit of lift.
@@ -200,19 +202,26 @@ export function Ball() {
           <sphereGeometry args={[R * 1.012, 32, 16]} />
           <meshBasicMaterial color="#000" alphaMap={underside} transparent opacity={0.8} depthWrite={false} />
         </mesh>
-        <Html
-          position={[0, R + 0.25, 0]}
-          center
-          style={{ pointerEvents: "none" }}
-        >
-          <div
-            className={`whitespace-nowrap rounded-[3px] bg-lily px-3 py-1 text-sm font-semibold text-navy shadow-lg transition ${
-              hovered && !kicked ? "opacity-100" : "opacity-0"
-            }`}
+        {/* Mounted once the room is ready, like the hover labels (Hotspot.tsx).
+            Mounted with the room's first frame, it was placed before the canvas
+            was listening for the pointer and then moved; on a second visit to
+            the room (models cached) that move left its old copy to be removed
+            twice, and leaving for the simple view threw "removeChild". */}
+        {roomReady && (
+          <Html
+            position={[0, R + 0.25, 0]}
+            center
+            style={{ pointerEvents: "none" }}
           >
-            Kick me
-          </div>
-        </Html>
+            <div
+              className={`whitespace-nowrap rounded-[3px] bg-lily px-3 py-1 text-sm font-semibold text-navy shadow-lg transition ${
+                hovered && !kicked ? "opacity-100" : "opacity-0"
+              }`}
+            >
+              Kick me
+            </div>
+          </Html>
+        )}
       </group>
     </>
   );
