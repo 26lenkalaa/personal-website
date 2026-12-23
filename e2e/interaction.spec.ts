@@ -83,12 +83,17 @@ test.describe("the trophy cabinet", () => {
     test.slow(); // a hover sweep, slow on a busy machine
     const { x, y } = await objectPoint(page, behind.title);
     const hits: { x: number; y: number }[] = [];
-    for (let dy = 0; dy <= 160 && hits.length < 8; dy += 10) {
-      for (const dx of [-12, 0, 12]) {
-        await page.mouse.move(x + dx, y + dy);
-        await page.waitForTimeout(30);
-        if ((await shownLabel(page)) === behind.title) hits.push({ x: x + dx, y: y + dy });
+    // Hover shows on the next drawn frame: quick on a GPU, up to about a second
+    // on CI's GPU-less machines, so each sweep waits longer than the one before.
+    for (const wait of [30, 250, 900]) {
+      for (let dy = 0; dy <= 160 && hits.length < 8; dy += 10) {
+        for (const dx of [-12, 0, 12]) {
+          await page.mouse.move(x + dx, y + dy);
+          await page.waitForTimeout(wait);
+          if ((await shownLabel(page)) === behind.title) hits.push({ x: x + dx, y: y + dy });
+        }
       }
+      if (hits.length) break;
     }
     expect(hits.length, `${behind.title} never showed its label`).toBeGreaterThan(0);
     // Click in the middle of where it showed, when it's showing there: the
@@ -104,7 +109,7 @@ test.describe("the trophy cabinet", () => {
           await page.waitForTimeout(300);
           return new URL(page.url()).pathname;
         },
-        { timeout: 20_000 },
+        { timeout: 60_000 },
       )
       .toMatch(new RegExp(`/projects/${behind.slug}/?$`));
   });
