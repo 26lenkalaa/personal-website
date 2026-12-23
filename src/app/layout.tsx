@@ -55,7 +55,8 @@ export const metadata: Metadata = {
 
 // Phone browsers paint their toolbar in this colour: the HUD's navy, instead
 // of a light bar over a dark site.
-export const viewport: Viewport = { themeColor: "#0c1636" };
+// cover: iOS then reports the safe-area insets the dock and corners use (home indicator, notch)
+export const viewport: Viewport = { themeColor: "#0c1636", viewportFit: "cover" };
 
 // Without JavaScript the room can't load, but every card and the post are in
 // the page's HTML. Their entrance animations start them hidden (they fade in
