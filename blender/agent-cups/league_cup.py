@@ -1,7 +1,9 @@
 """The League Cup (Mappin & Webb): an open three-handled silver cup with a thick rolled rim,
 a slightly tapering upper drum, a rope-moulded waist, a bulbous gadrooned lower bowl and a
-short moulded foot, on a round black plinth. Long white satin streamers hang from the
-handles and pool on the floor round the plinth.
+short moulded foot, on a round black plinth. Long white satin streamers can hang from the
+handles and pool round the plinth (RIBBONS=1), but they read as drips and white streaks at
+the bench's distance, so the room's cup has none (round 9). HANDLE_K thickens the handles
+(1.7 by default: at 3-4 mm they read as wire).
 Origin at the bottom centre of the plinth; front faces Blender -Y."""
 import sys, os, math
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -17,6 +19,8 @@ plinth_m.use_backface_culling = True
 white_m.use_backface_culling = False  # the streamers are single sheets: export double-sided
 
 Z0 = 0.04   # the cup stands on the plinth
+RIBBONS = os.environ.get("RIBBONS", "0") == "1"
+HANDLE_K = float(os.environ.get("HANDLE_K", "1.7"))
 
 
 def revolve(profile, segs, name, mat, disp=None, z0=0.0, sharp=None):
@@ -147,6 +151,7 @@ EAR = [  # (radial, height above the foot, half-thickness in plane, half-width a
     (0.0640, 0.1716, 0.0032, 0.0038),
     (0.0587, 0.1720, 0.0032, 0.0038),  # ends inside the drum wall
 ]
+EAR = [(r, z, a * HANDLE_K, b * (1 + (HANDLE_K - 1) * 0.7)) for r, z, a, b in EAR]
 ANGLES = (-90, 30, 150)
 handles = []
 for i, deg in enumerate(ANGLES):
@@ -371,7 +376,11 @@ for o in [plinth, foot, lower] + handles:  # closed solids: outward normals give
     print("VOLUME", o.name, "%.3e" % vol)
 
 join([foot, lower, upper, rope_band, chased] + handles, "LeagueCup")
-join(streamers + wraps, "Ribbons")
+if RIBBONS:
+    join(streamers + wraps, "Ribbons")
+else:
+    for o in streamers + wraps:
+        bpy.data.objects.remove(o, do_unlink=True)
 bpy.context.view_layer.update()
 report()
 tag = os.environ.get("TAG", "league")
