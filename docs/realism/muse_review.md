@@ -207,3 +207,8 @@ Actions (round 10):
 - Green cleats: olive-lime through deep green to navy, in knit, on a pale sole (they were highlighter yellow-green with a matching sole). The knit's sheen and flecks now follow each boot's colour.
 - /simple/ URL: kept. Renaming the address would break links already shared; the page is named consistently everywhere it's shown.
 - Blender tag: a checker artefact again. The live simple view's Clubhouse tags start with Blender.
+- Bug hunt of the live site, run alongside this review (full notes in the session's BUGS.md):
+  - Fixed: a page opened at its `index.html` address threw a hydration error, and loaded the room on posts and the simple view. `usePath()` now treats it as the same page everywhere.
+  - Fixed: on a phone held sideways, the 404 card hid the bottom link bar.
+  - Checked clean, including what the reviewer couldn't verify: share metadata (all pages; the og image is 1200×630), sound really playing, a mouse click kicking the ball, tuck persistence, keyboard use, back/forward spam, phones.
+  - Left open (low): on a sideways phone the 404 card overlaps the name strip's corner by about 3 px; two links share the name "Back to the room" (the corner and the card's close button).
