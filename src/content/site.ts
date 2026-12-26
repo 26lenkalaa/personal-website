@@ -15,7 +15,7 @@ export const site = {
   // Shown under my name in the room's corner and the simple view.
   standing: "Northeastern Honors · Class of 2030",
   club: "Tottenham Hotspur",
-  email: "abhi.lenkala@gmail.com",
+  email: "lenkala.a@northeastern.edu",
   links: [
     { label: "GitHub", href: "https://github.com/26lenkalaa" },
     { label: "LinkedIn", href: "https://www.linkedin.com/in/abhinav-lenkala" },
@@ -40,7 +40,7 @@ export const site = {
     "GitHub Actions",
     "Python",
     "pandas",
-    "FastAPI",
+    "Express",
     "React",
     "Next.js",
     "Claude API",
@@ -51,13 +51,13 @@ export const site = {
       when: "Oct 2026 – now",
       role: "Education Member",
       org: "TAMID Group at Northeastern",
-      note: "Building web apps and REST APIs in Next.js and FastAPI, plus a DCF model for Chipotle.",
+      note: "Building TaBet with two teammates, plus web apps and REST APIs in Next.js, Express and Flask.",
     },
     {
       when: "Sep 2026 – now",
       role: "Analyst",
       org: "AI at Northeastern (AINU)",
-      note: "Researching AI and energy stocks for a student investment team, with LLM research workflows to back the models.",
+      note: "Researching AI companies for a student investment team, using LLMs to pull and structure the data.",
     },
     {
       when: "2023 – 2025",

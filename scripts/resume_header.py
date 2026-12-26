@@ -33,7 +33,7 @@ ITALIC = os.path.join(FONT_DIR, "Times New Roman Italic.ttf")
 # Text and link for each piece of the contact line, in order.
 CONTACT = [
     ("Boston, MA", None),
-    ("abhi.lenkala@gmail.com", "mailto:abhi.lenkala@gmail.com"),
+    ("lenkala.a@northeastern.edu", "mailto:lenkala.a@northeastern.edu"),
     ("linkedin.com/in/abhinav-lenkala", "https://www.linkedin.com/in/abhinav-lenkala"),
     ("github.com/26lenkalaa", "https://github.com/26lenkalaa"),
 ]
