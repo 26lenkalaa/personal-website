@@ -185,12 +185,12 @@ function usePitchTexture() {
     ctx.strokeStyle = "rgba(14,24,62,0.7)";
     tri("SQL", "PostgreSQL", "Python");
     tri("PostgreSQL", "pandas", "Python");
-    tri("SQLite", "pandas", "FastAPI");
+    tri("SQLite", "pandas", "Express");
     tri("Python", "React", "Next.js");
-    tri("pandas", "FastAPI", "Next.js");
+    tri("pandas", "Express", "Next.js");
     // the rondo: a circle of short passes round the midfield three
     {
-      const m = [at("Python"), at("pandas"), at("FastAPI")];
+      const m = [at("Python"), at("pandas"), at("Express")];
       const cx0 = (m[0][0] + m[1][0] + m[2][0]) / 3;
       const cy0 = (m[0][1] + m[1][1] + m[2][1]) / 3;
       ctx.strokeStyle = marker;
