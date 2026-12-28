@@ -21,7 +21,7 @@ nav a {
   margin-right: 15px;
 }
 
-/* the page you're on */
+/* the section you're in */
 .here {
   color: #ccc;
   text-decoration: none;
@@ -74,4 +74,22 @@ canvas {
 
 .gray {
   color: #999;
+}
+
+/* the tools listed under each project, kept together on small screens */
+.tags {
+  display: inline-block;
+}
+
+.tag {
+  display: inline-block;
+  border: 1px solid #444;
+  padding: 0 8px;
+  margin-right: 3px;
+  font-size: 15px;
+}
+
+footer {
+  margin-top: 60px;
+  border-top: 1px solid #444;
 }
