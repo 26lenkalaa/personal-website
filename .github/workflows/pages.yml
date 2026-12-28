@@ -1,52 +1,22 @@
-# Builds the site as static files, checks it, and publishes it to GitHub Pages
-# (https://26lenkalaa.github.io/personal-website/) on every push to main.
-name: Deploy to GitHub Pages
+# Puts these files on https://26lenkalaa.github.io/personal-website/ whenever main changes.
+name: Publish
 
 on:
   push:
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
   pages: write
   id-token: write
 
-# One run per branch: a newer push to main replaces the run before it.
-concurrency:
-  group: pages-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  build:
+  publish:
     runs-on: ubuntu-latest
+    environment: github-pages
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-        env:
-          PAGES_BASE_PATH: /personal-website
-          # visit counts (GoatCounter, cookie-free)
-          NEXT_PUBLIC_GOATCOUNTER: ${{ vars.GOATCOUNTER_CODE }}
-      - run: npm run lint
-      - run: npx playwright install --with-deps chromium webkit
-      - run: npm test
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: out
-
-  deploy:
-    # only from main: a run started by hand on another branch just tests it
-    if: github.ref == 'refs/heads/main'
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          path: .
+      - uses: actions/deploy-pages@v4
