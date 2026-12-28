@@ -56,9 +56,10 @@ img {
   margin: 35px auto;
 }
 
-/* these charts are black on white, so flip them */
 .chart {
-  filter: invert(1) hue-rotate(180deg);
+  display: block;
+  width: 560px;
+  margin: 35px auto;
 }
 
 li {
