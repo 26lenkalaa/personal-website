@@ -1,6 +1,6 @@
 body {
   background: black;
-  color: white;
+  color: #ccc;
   font-family: Georgia, serif;
   font-size: 19px;
   line-height: 1.6;
@@ -23,7 +23,7 @@ nav a {
 
 /* the page you're on */
 .here {
-  color: white;
+  color: #ccc;
   text-decoration: none;
 }
 
@@ -53,5 +53,5 @@ canvas {
 }
 
 .gray {
-  color: #bbb;
+  color: #999;
 }
