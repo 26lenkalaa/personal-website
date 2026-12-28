@@ -6,9 +6,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 
 /**
  * Privacy-friendly visit counts (GoatCounter, 26lenkalaa.goatcounter.com): no
- * cookies, no personal data, no cross-site tracking. Each section (/about,
- * /projects/<slug>, ...) counts as a page view, so it shows which parts of the
- * room visitors actually open. The account code can be overridden at build
+ * cookies, no personal data, no cross-site tracking. The account code can be overridden at build
  * time with NEXT_PUBLIC_GOATCOUNTER (the deploy passes the repository variable
  * GOATCOUNTER_CODE, if set).
  */

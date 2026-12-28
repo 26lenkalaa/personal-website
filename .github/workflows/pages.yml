@@ -1,4 +1,4 @@
-# Builds the site as static files and publishes it to GitHub Pages
+# Builds the site as static files, checks it, and publishes it to GitHub Pages
 # (https://26lenkalaa.github.io/personal-website/) on every push to main.
 name: Deploy to GitHub Pages
 
@@ -12,8 +12,7 @@ permissions:
   pages: write
   id-token: write
 
-# One run per branch: a newer push to main replaces the run before it, and a
-# test run started by hand on another branch leaves main's alone.
+# One run per branch: a newer push to main replaces the run before it.
 concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: true
@@ -31,94 +30,19 @@ jobs:
       - run: npm run build
         env:
           PAGES_BASE_PATH: /personal-website
-          # visit counts (GoatCounter, cookie-free); empty until the repository variable is set
+          # visit counts (GoatCounter, cookie-free)
           NEXT_PUBLIC_GOATCOUNTER: ${{ vars.GOATCOUNTER_CODE }}
       - run: npm run lint
-      - run: npm run test:smoke
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm test
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out
-      # the same build, for the browser test jobs below
-      - uses: actions/upload-artifact@v4
-        with:
-          name: site
-          path: out
-          retention-days: 1
-
-  # Browser tests: click through the real 3D room and pages in the built site.
-  # The setups run on separate machines at the same time, and the three with the
-  # most tests are split in half, so no one job takes much over two minutes.
-  e2e:
-    needs: build
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { project: chromium, browser: chromium, shard: 1/2 }
-          - { project: chromium, browser: chromium, shard: 2/2 }
-          - { project: android, browser: chromium, shard: 1/2 }
-          - { project: android, browser: chromium, shard: 2/2 }
-          - { project: iphone, browser: webkit, shard: 1/1 }
-    name: e2e (${{ matrix.project }} ${{ matrix.shard }})
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - uses: actions/download-artifact@v4
-        with:
-          name: site
-          path: out
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-traces-${{ matrix.project }}-${{ strategy.job-index }}
-          path: test-results/
-          retention-days: 7
-
-  # Desktop Safari renders the 3D room in software on these machines and takes
-  # 15-30+ minutes, so it runs and reports alongside the rest but doesn't hold
-  # up publishing (phone Safari, "iphone" above, still does).
-  e2e-safari:
-    needs: build
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { project: webkit, browser: webkit, shard: 1/2 }
-          - { project: webkit, browser: webkit, shard: 2/2 }
-    name: e2e (${{ matrix.project }} ${{ matrix.shard }})
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - uses: actions/download-artifact@v4
-        with:
-          name: site
-          path: out
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-traces-${{ matrix.project }}-${{ strategy.job-index }}
-          path: test-results/
-          retention-days: 7
 
   deploy:
-    # publish once the browser tests have passed (desktop Safari reports separately);
     # only from main: a run started by hand on another branch just tests it
     if: github.ref == 'refs/heads/main'
-    needs: [build, e2e]
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages

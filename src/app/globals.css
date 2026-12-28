@@ -1,245 +1,43 @@
 @import "tailwindcss";
 
-/* Phones. `phone:` is any phone, upright or on its side; `sideways:` a phone
-   on its side (too short for the desktop layout, whatever its width: an
-   844x390 iPhone is "md" wide but has a third of a laptop's height). The
-   desktop classes stay as they were; these come after them and win. */
-@custom-variant phone {
-  @media (max-width: 767px), (orientation: landscape) and (max-height: 500px) {
-    @slot;
-  }
-}
-@custom-variant sideways {
-  @media (orientation: landscape) and (max-height: 500px) {
-    @slot;
-  }
-}
-/* a phone held upright: the card sits along the bottom, the dock spans the width */
-@custom-variant upright {
-  @media (max-width: 767px) and (orientation: portrait) {
-    @slot;
-  }
+/* Black, white and blue. Black is the page, white is the text, and blue marks
+   what you can click, plus the one reed. */
+@theme {
+  --color-page: #000000;
+  --color-ink: #ffffff;
+  --color-quiet: #c3cbd8; /* captions and dates: 12:1 on black */
+  --color-line: #39414f;
+  --color-blue: #6cabff; /* 8:1 on black */
+  --font-reading: var(--font-literata), Georgia, serif;
 }
 
-:root {
-  --night: #070b1a;
-  --navy: #132257;
-  --navy-deep: #0c1636;
-  --lily: #f5f7fb;
-  --mist: #c9d1de;
-  --sky: #7fb2ff;
-  --gold: #c9a55a;
-  /* matchday-programme stock for cards and pages */
-  --paper: #f3f0e8;
-  /* One hundredth of the screen's height with the browser's toolbars showing
-     (svh), so nothing sizes itself to the taller toolbar-hidden screen and is
-     cut off, or shifts when the address bar comes and goes. */
-  --svh: 1vh;
-  /* The phone's own edges: the home indicator, the notch on its side. (Zero
-     unless the page is drawn under them, viewport-fit=cover.) */
-  --safe-b: max(0.75rem, env(safe-area-inset-bottom, 0px));
-  --safe-t: max(0.75rem, env(safe-area-inset-top, 0px));
-  --safe-l: max(0.75rem, env(safe-area-inset-left, 0px));
-  --safe-r: max(0.75rem, env(safe-area-inset-right, 0px));
-}
-@supports (height: 1svh) {
-  :root {
-    --svh: 1svh;
-  }
-}
-
-@theme inline {
-  --color-night: var(--night);
-  --color-navy: var(--navy);
-  --color-navy-deep: var(--navy-deep);
-  --color-lily: var(--lily);
-  --color-mist: var(--mist);
-  --color-sky: var(--sky);
-  --color-gold: var(--gold);
-  --color-paper: var(--paper);
-  /* headings in the motto's serif, labels in the league face, body in Plex */
-  --font-display: var(--font-cormorant);
-  --font-label: var(--font-barlow);
-  --font-sans: var(--font-cormorant);
-  --radius-sm: 3px;
-  --radius-md: 4px;
-  --radius-lg: 4px;
-  --radius-xl: 5px;
-  --radius-2xl: 5px;
-  --radius-3xl: 6px;
-  /* the coach's notes: the league face too (two typefaces in all) */
-  --font-marker: var(--font-barlow);
-}
-
-html,
-body {
-  height: 100%;
-  /* Cormorant's small x-height reads tiny at body sizes: scale it to a normal one */
-  font-size-adjust: 0.5;
-  overflow: hidden;
-  background: var(--night);
-  color: var(--lily);
-  /* no pull-to-refresh or rubber-banding of the whole page */
-  overscroll-behavior: none;
-}
-
-/* Touch: no double-tap zoom anywhere (a double tap on a card zoomed the page
-   and left the room and the bar half off screen), pinch zoom still allowed;
-   and no grey flash over whatever was tapped (the controls press in instead). */
 html {
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-/* The room takes every touch itself: a drag looks around it (see CameraRig),
-   rather than zooming or panning the page or swiping back a page. */
-[data-room] {
-  touch-action: none;
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-/* Keyboard focus is always visible: a gold ring over the dark room, navy on
-   light surfaces (cards, the team sheet, the simple view), which set
-   --focus-ring. In the base layer, so a component's own focus style wins. */
-@layer base {
-  /* The ring's colour is set ahead of time, so it shows at full strength at
-     once instead of fading in from the text colour with the element's own
-     colour transitions. */
-  * {
-    outline-color: var(--focus-ring, var(--gold));
-  }
-  :focus-visible {
-    outline: 2px solid var(--focus-ring, var(--gold));
-    outline-offset: 3px;
-  }
-  /* A finger needs 44px: the small outlined links on a card (GitHub,
-     LinkedIn, Live site, the resume download) grow to that on touch screens.
-     Full-width rows and the icon buttons are sized already. In the base layer,
-     so a link's own classes (hidden, say) still win. */
-  @media (pointer: coarse) {
-    [data-focus-card] div > a:not(.block, .flex, .grid) {
-      display: inline-flex;
-      align-items: center;
-      min-height: 2.75rem;
-    }
-  }
-}
-
-/* The card (FocusCard): where it stands and how big it gets on each kind of
-   screen. Here rather than in its class attribute because every station's
-   page carries the card in its HTML, and a project's page grew past the size
-   React writes in one piece (12.8 kB): the rest was streamed into a hidden
-   box that only JavaScript reveals, so without it the card never showed.
-   - Desktop and landscape tablets: beside the object, on the right.
-   - Portrait tablets: along the bottom, under the object.
-   - A phone held upright: a sheet just above the dock, under half the screen
-     until it's opened (data-sheet-open), then up to just under Back.
-   - A phone on its side: the full height on the right, under the sound switch. */
-@layer components {
-  .focus-card-place {
-    @apply pointer-events-none fixed inset-x-3 bottom-24 z-20 flex justify-center md:portrait:inset-x-6 md:landscape:inset-x-auto md:landscape:right-8 md:landscape:bottom-auto md:landscape:top-0 md:landscape:h-full md:landscape:items-center upright:bottom-[calc(var(--safe-b)+3.5rem)] sideways:left-auto sideways:right-[var(--safe-r)] sideways:top-16 sideways:bottom-[var(--safe-b)] sideways:h-auto sideways:items-start;
-  }
-  .focus-card {
-    --focus-ring: var(--navy);
-    @apply pointer-events-auto relative flex max-h-[min(calc(62*var(--svh)),calc(100*var(--svh)-11rem))] w-full flex-col overflow-hidden rounded-[4px] border-t-[3px] border-navy bg-paper text-navy shadow-[0_18px_40px_-20px_rgba(4,8,24,0.75)] md:portrait:max-h-[calc(46*var(--svh))] md:portrait:max-w-[600px] md:landscape:w-[380px] md:landscape:max-h-[min(calc(82*var(--svh)),calc(100*var(--svh)-12.5rem))] upright:max-h-[calc(46*var(--svh))] upright:transition-[max-height] upright:duration-300 upright:ease-out sideways:max-h-full sideways:w-[min(380px,46vw)];
-  }
-  /* opened out ("Read more"): wider beside the object, but not on a phone's side */
-  .focus-card[data-expanded] {
-    @apply md:landscape:w-[540px] sideways:w-[min(380px,46vw)];
-  }
-  .focus-card[data-sheet-open] {
-    @apply upright:max-h-[calc(100*var(--svh)-var(--safe-t)-var(--safe-b)-6.75rem)];
-  }
-
-  /* The still's stand-in until it has downloaded (StillRoom): its tiny copy,
-     blurred to a soft view of the room. The picture itself is a <style> of
-     the page's own, unlayered, so it wins over anything here. Enlarged a
-     little, so the blur doesn't darken the edges. */
-  .still-ph {
-    @apply absolute inset-0 scale-[1.08] bg-cover bg-center bg-no-repeat blur-[20px];
-  }
-
-  /* The loader over the still while the live room builds (ClubhouseCanvas):
-     a light veil, so the room shows through, and the words on a small panel
-     of their own so they read. On a card's page it keeps to the part of the
-     room the card leaves (see .focus-card-place), out of the way of what the
-     card is about: on wide screens low down beside the card, over the floor,
-     above the bottom bar; on tall ones above the card; on a phone on its
-     side, beside it. */
-  .room-loader {
-    @apply absolute inset-0 flex items-center justify-center bg-night/25 p-4 transition-opacity;
-  }
-  .room-loader[data-card] {
-    @apply md:portrait:pb-[calc(46*var(--svh)+6rem)] md:landscape:items-end md:landscape:pb-[6.5rem] md:landscape:pr-[26rem] upright:pb-[calc(46*var(--svh)+var(--safe-b)+3.5rem)] upright:pt-[calc(var(--safe-t)+2.75rem)] sideways:items-center sideways:pb-4 sideways:pr-[calc(min(380px,46vw)+var(--safe-r))] sideways:pt-14;
-  }
-  .room-loader-panel {
-    @apply w-[min(21rem,100%)] rounded-[4px] bg-night/90 px-3 pb-5 pt-5 shadow-[0_18px_40px_-20px_rgba(4,8,24,0.75)] ring-1 ring-lily/10;
-  }
-
-  /* The still's note (StillRoom): the invitation to the live room, or why it
-     didn't come up. On a wide screen, the empty top-right corner, or on a
-     card's page low down beside the card, over the floor (where the loader
-     was). On a portrait tablet's card page, under the top corners. On a
-     phone upright, above the bottom bar's hint, or on a card's page (the card
-     has the bottom) under the top corners. On its side, between the top
-     corners, or beside the card under Back. */
-  .room-note {
-    @apply absolute bottom-[112px] left-1/2 z-10 flex w-max max-w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 flex-col items-center gap-1.5 text-center md:bottom-auto md:left-auto md:right-4 md:top-4 md:translate-x-0 md:items-end md:text-right sideways:left-1/2 sideways:right-auto sideways:top-[var(--safe-t)] sideways:-translate-x-1/2 sideways:items-center sideways:text-center;
-  }
-  .room-note[data-card] {
-    @apply md:portrait:left-1/2 md:portrait:right-auto md:portrait:top-20 md:portrait:-translate-x-1/2 md:portrait:items-center md:portrait:text-center md:landscape:bottom-[6.5rem] md:landscape:left-[calc(50%-13rem)] md:landscape:right-auto md:landscape:top-auto md:landscape:-translate-x-1/2 md:landscape:items-center md:landscape:text-center upright:bottom-auto upright:top-[calc(var(--safe-t)+3.75rem)] sideways:bottom-auto sideways:left-[var(--safe-l)] sideways:top-16 sideways:max-w-[calc(100vw-min(380px,46vw)-var(--safe-l)-var(--safe-r)-1rem)] sideways:translate-x-0 sideways:items-start sideways:text-left;
-  }
+  background: var(--color-page);
+  color: var(--color-ink);
+  color-scheme: dark;
+  -webkit-text-size-adjust: 100%;
 }
 
 ::selection {
-  background: var(--sky);
-  color: var(--navy-deep);
+  background: #1f5fbf;
+  color: #ffffff;
 }
 
-/* Serif headings: a touch tighter, and never synthesised bolder than the cut */
-.font-display {
-  letter-spacing: -0.005em;
-  font-synthesis: none;
-}
-
-/* Loading ball: falls with gravity (ease-in), bounces back up (ease-out).
-   Only transforms, so the browser runs it smoothly even while the page is busy. */
-@keyframes bounce-ball {
-  0%,
-  100% {
-    transform: translate3d(-50%, 0, 0);
-    animation-timing-function: cubic-bezier(0.45, 0, 0.8, 0.4);
-  }
-  50% {
-    transform: translate3d(-50%, 56px, 0);
-    animation-timing-function: cubic-bezier(0.2, 0.6, 0.55, 1);
-  }
-}
-@keyframes spin-ball {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes ball-shadow {
-  0%,
-  100% {
-    transform: translate3d(-50%, 0, 0) scale(0.45);
-    opacity: 0.18;
-    animation-timing-function: cubic-bezier(0.45, 0, 0.8, 0.4);
-  }
-  50% {
-    transform: translate3d(-50%, 0, 0) scale(1);
-    opacity: 0.5;
-    animation-timing-function: cubic-bezier(0.2, 0.6, 0.55, 1);
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-blue);
+    outline-offset: 4px;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
+@utility link {
+  color: var(--color-blue);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--color-blue) 50%, transparent);
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color 0.15s;
+  &:hover {
+    text-decoration-color: currentColor;
   }
 }

@@ -1,4 +1,4 @@
-// Each post is a book on the shelf, and gets its own page at /blog/<slug>.
+// Each post is listed under Writing and has its own page at /blog/<slug>.
 export type Post = {
   slug: string;
   title: string;
