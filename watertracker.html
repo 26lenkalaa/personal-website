@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WaterTracker, Abhinav Lenkala</title>
+  <meta name="description" content="I study AI and math at Northeastern and build data tools, forecasting models and things for the web.">
+  <meta property="og:title" content="WaterTracker, Abhinav Lenkala">
+  <meta property="og:image" content="https://26lenkalaa.github.io/personal-website/preview.jpg">
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="projects.html">Projects</a>
+    <a href="writing.html">Writing</a>
+    <a href="contact.html">Contact</a>
+  </nav>
+
+  <h1>WaterTracker</h1>
+  <p class="gray">
+    September to October 2026.
+    <a href="https://github.com/26lenkalaa/WaterTracker">Code</a>
+  </p>
+  <p>
+    WaterTracker runs on my Mac and talks to me over iMessage. There's no app,
+    account or server.
+  </p>
+  <img src="watertracker.jpg" alt="iMessage thread: a reminder to drink water showing 0 of 128 ounces, then a follow-up an hour later">
+  <p class="gray">A reminder, then a follow-up when I hadn't answered after an hour.</p>
+
+  <img src="watertracker-diagram.svg" class="diagram" alt="Diagram: a reminder loop texts my phone, my reply is read from the Messages database, Claude or a set of fixed rules works out the amount, and it goes into a log.">
+
+  <h2>The reminders</h2>
+  <p>
+    A small Python program starts when I log in and keeps running in the
+    background. It compares what I've had so far with an even pace for the time
+    of day, and texts me more when I'm behind. Texts go out through Messages,
+    using AppleScript.
+  </p>
+
+  <h2>Reading my replies</h2>
+  <p>
+    Messages keeps every text in a SQLite database on the Mac. The program
+    checks it for new replies, then has to work out what I meant, because I
+    might write "drank 500ml and a bottle at the gym".
+  </p>
+  <p>
+    The first version used fixed rules for this. I switched to the Claude API,
+    which sends back a structured answer the program can log. The rules are
+    still there as a backup.
+  </p>
+
+  <h2>The log</h2>
+  <p>
+    Everything goes into a JSON file on my Mac. From the terminal I can see
+    today or the past week, fix a mistake, or change my goal. Checking today
+    used to take 317 milliseconds, mostly from loading the Claude library.
+    Loading it only when it's needed cut that to 37.
+  </p>
+
+  <h2>The hard part</h2>
+  <p>
+    macOS protects your messages. The program needs one permission to send
+    texts and another to read them, and when the second one is missing,
+    reminders still arrive but replies get ignored. So there's a "doctor"
+    command that checks the setup and says what's wrong.
+  </p>
+
+  <h2>How I built it</h2>
+  <p>
+    I directed Claude Code to write it. I set the requirements, tested it on a
+    real phone, and reported the failures that led to most of the fixes. It has
+    284 tests.
+  </p>
+
+  <!-- counts visits, without cookies -->
+  <script data-goatcounter="https://26lenkalaa.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>

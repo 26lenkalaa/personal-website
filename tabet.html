@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TaBet, Abhinav Lenkala</title>
+  <meta name="description" content="I study AI and math at Northeastern and build data tools, forecasting models and things for the web.">
+  <meta property="og:title" content="TaBet, Abhinav Lenkala">
+  <meta property="og:image" content="https://26lenkalaa.github.io/personal-website/preview.jpg">
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="projects.html">Projects</a>
+    <a href="writing.html">Writing</a>
+    <a href="contact.html">Contact</a>
+  </nav>
+
+  <h1>TaBet</h1>
+  <p class="gray">
+    November 2026 to now.
+    <a href="https://ta-bet-ml-model-edition.vercel.app">Live site</a>,
+    <a href="https://github.com/26lenkalaa/TaBet">code</a>
+  </p>
+  <p>
+    TaBet forecasts four sports. Each one has its own model, and they share one
+    website and one backend. All four follow the same rules:
+  </p>
+  <ul>
+    <li>A forecast only uses what was known before the game.</li>
+    <li>The betting odds are there to compare against. No model ever sees them.</li>
+    <li>A model is only scored on games it hadn't seen.</li>
+  </ul>
+
+  <img src="tabet-diagram.svg" class="diagram" alt="Diagram: game data and lineups go into my model. A logger saves its forecasts and the betting odds every 30 minutes, then a database and API pass them to the website.">
+
+  <h2>The model</h2>
+  <p>
+    Mine starts from Dixon-Coles, a standard method that rates every team's
+    attack and defense from past results, then turns two teams' ratings into
+    the chance of each result. I added two things to it:
+  </p>
+  <ul>
+    <li>
+      <b>Scoring chances.</b> How good a team's shots were says more than how
+      many went in, so I use shot quality, adjusted for how strong the opponent
+      was.
+    </li>
+    <li>
+      <b>Lineups.</b> The model uses the predicted starters the day before, then
+      runs again when the real lineup comes out just before the game.
+    </li>
+  </ul>
+  <p>It's trained on more than 4,000 games going back to 2015.</p>
+
+  <h2>How good is it?</h2>
+  <p>
+    I score it with log loss, which looks at how much probability a forecast
+    gave to what really happened. Lower is better. The bar to beat is the
+    closing odds, the last prices before a game starts.
+  </p>
+  <p>
+    On 760 games from 2024 to 2026, a version using only past results was 0.015
+    behind the odds. Adding shots and lineups cut that to 0.008. It doesn't beat
+    the odds, and the site says so.
+  </p>
+  <img src="tabet-chart.jpg" class="chart" alt="Line chart of the model's gap to the betting odds from 2022 to 2026, falling from about 0.035 to under 0.02">
+  <p class="gray">
+    The model's average gap since 2022, a longer stretch than the 760 games
+    above. Orange compares it with the closing odds, ending at 0.019, and green
+    with earlier odds, ending at 0.014. Lower is better.
+  </p>
+
+  <h2>Testing new ideas</h2>
+  <p>
+    I've tried 15 model designs. Before each test I write down what would count
+    as a success, so I can't change my mind afterwards. Most ideas failed,
+    and I report those too. One new rating model beat the standard one in two
+    of three of these tests, one of them on 44,352 games.
+  </p>
+
+  <h2>Running it live</h2>
+  <p>Every 30 minutes, a GitHub Actions job:</p>
+  <ul>
+    <li>saves a forecast about a day before each game, and again once the lineup is out,</li>
+    <li>saves the betting odds at the same moment,</li>
+    <li>warns me if a run fails or a game gets missed.</li>
+  </ul>
+  <p>
+    The database blocks any change to a saved forecast, so nothing can be
+    edited after the game.
+  </p>
+
+  <h2>The backend</h2>
+  <p>
+    An Express API on Vercel reads from a Postgres database on Supabase. The
+    public can read the data but not write to it, answers are cached so pages
+    load quickly, and my pages fall back to a saved copy if the API is down.
+    More than 270 tests check the model and the API.
+  </p>
+
+  <!-- counts visits, without cookies -->
+  <script data-goatcounter="https://26lenkalaa.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>
