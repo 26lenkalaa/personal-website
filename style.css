@@ -43,7 +43,26 @@ h2 + p {
 }
 
 img {
+  max-width: 100%;
+}
+
+.photo {
   border-radius: 50%;
+}
+
+.diagram {
+  display: block;
+  width: 420px;
+  margin: 35px auto;
+}
+
+/* these charts are black on white, so flip them */
+.chart {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+li {
+  margin-bottom: 6px;
 }
 
 canvas {

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 322" font-family="Georgia, serif" text-anchor="middle" fill="#ccc">
+  <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#999"/></marker>
+
+  <rect x="2" y="2" width="172" height="54" stroke="#777" fill="none"/>
+  <text x="88" y="24" font-size="15">Plate reader file</text>
+  <text x="88" y="43" font-size="13" fill="#999">light at each wavelength</text>
+  <rect x="186" y="2" width="172" height="54" stroke="#777" fill="none"/>
+  <text x="272" y="24" font-size="15">Plate map</text>
+  <text x="272" y="43" font-size="13" fill="#999">which samples go together</text>
+  <rect x="2" y="90" width="356" height="54" stroke="#777" fill="none"/>
+  <text x="180" y="112" font-size="15">One ratio per sample</text>
+  <text x="180" y="131" font-size="13" fill="#999">the same two wavelengths for all</text>
+  <rect x="2" y="178" width="356" height="54" stroke="#777" fill="none"/>
+  <text x="180" y="200" font-size="15">Sort into groups</text>
+  <text x="180" y="219" font-size="13" fill="#999">from the weakest sample to the strongest</text>
+  <rect x="2" y="266" width="172" height="54" stroke="#6cabff" fill="none"/>
+  <text x="88" y="288" font-size="15">Line fit</text>
+  <text x="88" y="307" font-size="13" fill="#999">where does it break?</text>
+  <rect x="186" y="266" width="172" height="54" stroke="#777" fill="none" stroke-dasharray="5 4"/>
+  <text x="272" y="288" font-size="15">Classifier</text>
+  <text x="272" y="307" font-size="13" fill="#999">an experiment</text>
+
+  <path d="M88 59 L88 86" stroke="#999" marker-end="url(#tip)"/>
+  <path d="M272 59 L272 86" stroke="#999" marker-end="url(#tip)"/>
+  <path d="M180 147 L180 174" stroke="#999" marker-end="url(#tip)"/>
+  <path d="M180 235 L154 262" stroke="#999" marker-end="url(#tip)"/>
+  <path d="M180 235 L206 262" stroke="#999" marker-end="url(#tip)"/>
+</svg>

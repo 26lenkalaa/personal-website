@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spectrum Analysis Pipeline, Abhinav Lenkala</title>
+  <meta name="description" content="I study AI and math at Northeastern and build data tools, forecasting models and things for the web.">
+  <meta property="og:title" content="Spectrum Analysis Pipeline, Abhinav Lenkala">
+  <meta property="og:image" content="https://26lenkalaa.github.io/personal-website/preview.jpg">
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="projects.html">Projects</a>
+    <a href="writing.html">Writing</a>
+    <a href="contact.html">Contact</a>
+  </nav>
+
+  <h1>Spectrum Analysis Pipeline</h1>
+  <p class="gray">
+    August to November 2026.
+    <a href="https://github.com/26lenkalaa/Critical-Vesicle-Concentration-Analysis-Through-ML-Model">Code</a>
+  </p>
+  <p>
+    Vesicles only form once a solution is strong enough. To find that point,
+    the lab adds a dye that changes how it absorbs light when vesicles appear,
+    fills a plate with samples from weak to strong, and measures the light each
+    one absorbs. This tool reads those measurements and finds the point.
+  </p>
+
+  <img src="spectrum-diagram.svg" class="diagram" alt="Diagram: the plate reader file and a plate map become one ratio per sample, the samples are sorted into groups, and a line fit finds the transition. A classifier is a side experiment.">
+
+  <h2>One number per sample</h2>
+  <p>
+    Each sample comes with a whole curve of light readings. The tool divides
+    the reading at one wavelength by the reading at another, and that ratio
+    goes up as vesicles form. It picks the wavelengths from the data and uses
+    the same ones for every sample.
+  </p>
+
+  <h2>Finding the point</h2>
+  <p>
+    It fits a straight line through the weakest samples, then adds one sample
+    at a time and checks how well the line still fits, using R². The first
+    sample that makes the fit drop marks the transition. That's the lab's own
+    method, automated. Each answer comes with a confidence level.
+  </p>
+  <img src="spectrum-chart.jpg" class="chart" alt="Chart of the ratio across ten samples from weakest to strongest. It climbs steeply, then levels off, with a dashed line at the transition.">
+  <p class="gray">
+    One set of samples. The ratio climbs, then levels off, and the dashed line
+    is the transition the tool found.
+  </p>
+
+  <h2>What went wrong first</h2>
+  <p>
+    The early scripts assumed the last three samples in every file were the
+    references. They weren't, so the calibration line came out flat and every
+    answer was meaningless. The lab's notes showed what each sample really was.
+    Now a short file describes each plate, and the tool only compares samples
+    that belong together.
+  </p>
+  <p>
+    They also looked for a separate peak in each sample. When a sample had no
+    peak, they were measuring noise, which is why every sample now uses the
+    same wavelengths.
+  </p>
+
+  <h2>Trying machine learning</h2>
+  <p>
+    I trained a logistic regression on the 20 samples where I knew the answer.
+    Tested on one held-out sample at a time, it was right 80% of the time,
+    against 65% for always guessing the more common answer. But it missed the
+    transition in both sets of samples, so I kept the line fit.
+  </p>
+
+  <h2>What it can't do yet</h2>
+  <p>
+    The exact strength of each sample was never confirmed, so the tool says
+    which two samples the point falls between, not a concentration.
+  </p>
+  <p>Built with pandas, NumPy, SciPy, scikit-learn and Claude Code.</p>
+
+  <!-- counts visits, without cookies -->
+  <script data-goatcounter="https://26lenkalaa.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>

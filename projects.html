@@ -23,30 +23,50 @@
 
   <h2>TaBet</h2>
   <p>
-    A live sports forecasting site I build with three teammates. I tested my
-    model on 760 past games, and its forecasts came close to matching the
-    closing betting odds.
+    A live site that forecasts games in four sports and puts each forecast next
+    to the betting odds. I build it with three teammates at TAMID. I own one of
+    the four models and the backend they all share.
   </p>
   <p>
-    <a href="https://ta-bet-ml-model-edition.vercel.app">Live site</a>,
+    My model combines team ratings, scoring chances and starting lineups. Over
+    760 past games, it came within 0.008 log loss of the closing odds, which
+    are about the hardest forecasts there are to beat.
+  </p>
+  <p>
+    <a href="tabet.html">How it works</a>,
+    <a href="https://ta-bet-ml-model-edition.vercel.app">live site</a>,
     <a href="https://github.com/26lenkalaa/TaBet">code</a>
   </p>
 
   <h2>Spectrum Analysis Pipeline</h2>
   <p>
-    A command-line tool that finds where vesicles, tiny sacs used in drug
-    delivery, start to form in a sample. It grew out of my lab research.
+    A Python command-line tool that finds the point where vesicles, tiny sacs
+    used in drug delivery, start to form in a set of samples. It grew out of my
+    lab research.
   </p>
   <p>
-    <a href="https://github.com/26lenkalaa/Critical-Vesicle-Concentration-Analysis-Through-ML-Model">Code</a>
+    It reads how much light each sample absorbs, turns that into one number per
+    sample, and finds where those numbers stop following a straight line. I
+    also trained a classifier to do the same job, but the simpler method won.
+  </p>
+  <p>
+    <a href="spectrum.html">How it works</a>,
+    <a href="https://github.com/26lenkalaa/Critical-Vesicle-Concentration-Analysis-Through-ML-Model">code</a>
   </p>
 
   <h2>WaterTracker</h2>
   <p>
-    It texts me to drink water, then turns whatever I text back into a log.
+    A bot on my Mac that texts me through the day to drink water, reads what I
+    text back, and keeps a log of how much I drank.
   </p>
   <p>
-    <a href="https://github.com/26lenkalaa/WaterTracker">Code</a>
+    The Claude API turns answers like "just had a couple glasses" into ounces,
+    with a set of fixed rules as a backup. I directed Claude Code to build it
+    and tested it on my own phone.
+  </p>
+  <p>
+    <a href="watertracker.html">How it works</a>,
+    <a href="https://github.com/26lenkalaa/WaterTracker">code</a>
   </p>
 
   <!-- counts visits, without cookies -->
