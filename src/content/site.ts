@@ -30,7 +30,7 @@ export const site = {
 
   bio: [
     "I'm a first-year at Northeastern studying Artificial Intelligence and Mathematics through Khoury College. I like projects where data, code and a real question meet, like whether a model can price a Premier League match as well as the bookmakers.",
-    "Outside class I'm an analyst with AI at Northeastern, researching how AI spending turns into real profit, and a software engineer at TAMID, where I build web apps and APIs. Before college I spent summers as a research assistant at Central Connecticut State, automating lab analysis in Python.",
+    "Outside class I'm an analyst with AI at Northeastern, researching how AI spending turns into real profit, and a software engineer at TAMID, where I work on TaBet. Before college I spent three summers as a research assistant at Central Connecticut State, writing Python to analyze lab data.",
   ],
 
   // Drawn on the tactics board as a 4-3-3: keeper first, then
@@ -54,7 +54,7 @@ export const site = {
       when: "Oct 2026 – now",
       role: "Software Engineer",
       org: "TAMID Group at Northeastern",
-      note: "Building TaBet with two teammates, plus web apps and REST APIs in Next.js, Express and Flask.",
+      note: "Building TaBet with three teammates: I own the soccer model and the shared API and database. In spring 2027 I'll also teach Software Engineering Foundations.",
     },
     {
       when: "Sep 2026 – now",
@@ -63,10 +63,10 @@ export const site = {
       note: "Researching AI companies for a student investment team, using LLMs to pull and structure the data.",
     },
     {
-      when: "2023 – 2025",
+      when: "Jun 2023 – Aug 2025",
       role: "Summer Research Assistant",
       org: "Central Connecticut State University",
-      note: "Automated plate-reader analysis with Python pipelines and prototyped an automated pH probe.",
+      note: "Studied how vesicles form in Dr. Maurer's lab, wrote Python scripts to analyze absorbance data, and prototyped an automated pH probe.",
     },
   ],
   education: [
