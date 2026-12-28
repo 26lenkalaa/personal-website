@@ -3,6 +3,9 @@
 const canvas = document.querySelector("canvas");
 const pen = canvas.getContext("2d");
 
+// true if the visitor asked their device for less motion
+const stayStill = window.matchMedia("(prefers-reduced-motion: reduce)");
+
 const reeds = [];
 for (let i = 0; i < 45; i++) {
   const gray = 50 + Math.random() * 130;
@@ -49,7 +52,9 @@ function draw(time) {
   for (const reed of reeds) {
     drawReed(reed, time);
   }
-  requestAnimationFrame(draw);
+  if (!stayStill.matches) {
+    requestAnimationFrame(draw);
+  }
 }
 
 draw(0);
