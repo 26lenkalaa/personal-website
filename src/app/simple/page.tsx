@@ -77,9 +77,11 @@ export default function Simple() {
           </div>
           <p className="mt-4 max-w-2xl text-lg leading-relaxed">{site.tagline}</p>
           <div className="mt-6 flex flex-wrap gap-2">
-            <a href={`mailto:${site.email}`} className="rounded-[3px] bg-navy px-4 py-1.5 text-sm font-semibold text-lily">
-              {site.email}
-            </a>
+            {site.emails.map((e) => (
+              <a key={e.address} href={`mailto:${e.address}`} className="rounded-[3px] bg-navy px-4 py-1.5 text-sm font-semibold text-lily">
+                {e.address}
+              </a>
+            ))}
             {site.links.map((l) => (
               <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className={pill}>
                 {l.label} <Arrow dir="out" />
@@ -247,12 +249,17 @@ export default function Simple() {
           </Section>
 
           <Section title="Contact">
-            <p className="text-navy/80">
-              Email is the best way to reach me:{" "}
-              <a href={`mailto:${site.email}`} className="font-semibold underline underline-offset-4">
-                {site.email}
-              </a>
-            </p>
+            <p className="text-navy/80">Email is the best way to reach me:</p>
+            <ul className="mt-2 space-y-1 text-navy/80">
+              {site.emails.map((e) => (
+                <li key={e.address}>
+                  {e.label}:{" "}
+                  <a href={`mailto:${e.address}`} className="font-semibold underline underline-offset-4">
+                    {e.address}
+                  </a>
+                </li>
+              ))}
+            </ul>
             <div className="mt-4 flex flex-wrap gap-2">
               {site.links.map((l) => (
                 <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className={pill}>

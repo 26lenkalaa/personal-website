@@ -15,7 +15,10 @@ export const site = {
   // Shown under my name in the room's corner and the simple view.
   standing: "Northeastern Honors · Class of 2030",
   club: "Tottenham Hotspur",
-  email: "lenkala.a@northeastern.edu",
+  emails: [
+    { label: "School", address: "lenkala.a@northeastern.edu" },
+    { label: "Personal", address: "abhi.lenkala@gmail.com" },
+  ],
   links: [
     { label: "GitHub", href: "https://github.com/26lenkalaa" },
     { label: "LinkedIn", href: "https://www.linkedin.com/in/abhinav-lenkala" },
@@ -27,7 +30,7 @@ export const site = {
 
   bio: [
     "I'm a first-year at Northeastern studying Artificial Intelligence and Mathematics through Khoury College. I like projects where data, code and a real question meet, like whether a model can price a Premier League match as well as the bookmakers.",
-    "Outside class I'm an analyst with AI at Northeastern, researching how AI spending turns into real profit, and an education member at TAMID, where I build web apps and APIs. Before college I spent summers as a research assistant at Central Connecticut State, automating lab analysis in Python.",
+    "Outside class I'm an analyst with AI at Northeastern, researching how AI spending turns into real profit, and a software engineer at TAMID, where I build web apps and APIs. Before college I spent summers as a research assistant at Central Connecticut State, automating lab analysis in Python.",
   ],
 
   // Drawn on the tactics board as a 4-3-3: keeper first, then
@@ -49,7 +52,7 @@ export const site = {
   experience: [
     {
       when: "Oct 2026 – now",
-      role: "Education Member",
+      role: "Software Engineer",
       org: "TAMID Group at Northeastern",
       note: "Building TaBet with two teammates, plus web apps and REST APIs in Next.js, Express and Flask.",
     },

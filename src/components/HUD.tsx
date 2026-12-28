@@ -238,11 +238,13 @@ export function HUD({ paths }: Props) {
               </div>
               {/* How to reach me, without opening anything first. */}
               <ul aria-label="Contact" className="mt-2 hidden flex-wrap items-center gap-x-4 gap-y-1 font-label text-[15px] font-medium tracking-[0.02em] md:flex sideways:hidden">
-                <li>
-                  <a href={`mailto:${site.email}`} className="text-lily underline decoration-lily/40 underline-offset-4 transition hover:decoration-lily">
-                    {site.email}
-                  </a>
-                </li>
+                {site.emails.map((e) => (
+                  <li key={e.address}>
+                    <a href={`mailto:${e.address}`} className="text-lily underline decoration-lily/40 underline-offset-4 transition hover:decoration-lily">
+                      {e.address}
+                    </a>
+                  </li>
+                ))}
                 {site.links.map((l) => (
                   <li key={l.href}>
                     <a

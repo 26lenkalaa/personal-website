@@ -12,12 +12,18 @@ export default function Contact() {
     // The tunnel's big screen announces a signing; this is the transfer desk.
     <FocusCard eyebrow="Transfer enquiries" title="Get in touch">
       <p>Email is the best way to reach me. I&apos;m also around on these:</p>
-      <a
-        href={`mailto:${site.email}`}
-        className="mt-4 block rounded-2xl bg-navy px-5 py-4 font-semibold text-lily transition hover:bg-navy-deep"
-      >
-        {site.email}
-      </a>
+      <div className="mt-4 space-y-2">
+        {site.emails.map((e) => (
+          <a
+            key={e.address}
+            href={`mailto:${e.address}`}
+            className="block rounded-2xl bg-navy px-5 py-3 font-semibold text-lily transition hover:bg-navy-deep"
+          >
+            <span className="block text-sm font-medium text-lily/80">{e.label}</span>
+            {e.address}
+          </a>
+        ))}
+      </div>
       <div className="mt-3 flex flex-wrap gap-2">
         {site.links.map((l) => (
           <a

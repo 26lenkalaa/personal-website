@@ -246,6 +246,7 @@ test.describe("first screen", () => {
     if (isMobile) return;
     const contact = page.getByRole("list", { name: "Contact" });
     await expect(contact.getByRole("link", { name: "lenkala.a@northeastern.edu" })).toHaveAttribute("href", "mailto:lenkala.a@northeastern.edu");
+    await expect(contact.getByRole("link", { name: "abhi.lenkala@gmail.com" })).toHaveAttribute("href", "mailto:abhi.lenkala@gmail.com");
     await expect(contact.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/26lenkalaa");
     await expect(contact.getByRole("link", { name: "LinkedIn" })).toHaveAttribute("href", "https://www.linkedin.com/in/abhinav-lenkala");
     // (the header's: the loader lists it too while the room loads)
